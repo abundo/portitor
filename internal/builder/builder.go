@@ -1138,7 +1138,9 @@ func pairLinks(d *data, firewallID uint, peer bool, ha *fwconfig.HA, addf func(s
 		if ifc.HaRole == models.ClusterLink {
 			if out.link == "" {
 				this, other := fwconfig.HALinkAddress(ha.Node, 0), fwconfig.HALinkAddress(otherNode(ha.Node), 0)
-				out = haPair{link: ifc.Name, this: this.String(), peer: other.String()}
+				// Fields, not a new haPair: the management interface may
+				// come first, and its gateway is set already.
+				out.link, out.this, out.peer = ifc.Name, this.String(), other.String()
 			}
 			ifc.Ipv4Mode = fwconfig.ModeStatic
 			ifc.Addresses = models.StringList{netip.PrefixFrom(fwconfig.HALinkAddress(ha.Node, 0), fwconfig.HALinkBits).String()}

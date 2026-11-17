@@ -305,6 +305,24 @@ func TestPlanLinkSettingsMAC(t *testing.T) {
 	}
 }
 
+// A cluster secondary runs the primary's document by interface name. One it
+// doesn't have is never skipped: the plan still raises it, which fails on the
+// host, so the apply reports it and a joint commit rolls back (the pair's
+// check action names it beforehand, web/hacheck.go interfaceCheck).
+func TestPlanLinkSettingsMissingNIC(t *testing.T) {
+	want := []fwconfig.Interface{
+		{Name: "ens18", Kind: fwconfig.KindPhysical, Enabled: true, MAC: "02:11:22:33:44:55"},
+		{Name: "ens19", Kind: fwconfig.KindPhysical, Enabled: true, MAC: "02:11:22:33:44:66"},
+	}
+	var got []string
+	for _, c := range planLinkSettings("", want, map[string]ipLink{"ens18": {Address: "02:11:22:33:44:55", Flags: []string{"UP"}}}) {
+		got = append(got, strings.Join(c.Args, " "))
+	}
+	if !slices.Equal(got, []string{"link set dev ens19 address 02:11:22:33:44:66", "link set dev ens19 up"}) {
+		t.Errorf("missing ens19: %q", got)
+	}
+}
+
 func newTestHA(t *testing.T, node string) *haManager {
 	t.Helper()
 	dir := t.TempDir()

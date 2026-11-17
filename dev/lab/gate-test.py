@@ -8,6 +8,13 @@ The gate is a netdev table that keeps a passive standby's traffic interfaces
 silent with their carrier up. Everything runs in namespaces this script makes,
 so it changes nothing on the host. It needs python3 (3.12+), ip, nft and ping;
 run it as root, or as a user that may make user namespaces.
+
+    gate-test.py            every check, as measured for the design
+    gate-test.py --ship     what the agent relies on, for a kernel the ISO ships
+                            (iso/test.sh runs it in the installed guest): needs
+                            GATE_RULES (render.Gate's ruleset); the bare kernel's
+                            behaviour on device changes, which the agent repairs
+                            (gate.check, the second layer), is reported as INFO
 """
 
 import errno
@@ -29,6 +36,15 @@ PACKET_QDISC_BYPASS = 20
 LLDP = 0x88cc
 TEST_ETHERTYPE = 0x88b5  # local experimental
 results = []
+SHIP = "--ship" in sys.argv[1:]
+# What the bare netdev gate does on device changes differs by kernel (6.12
+# fails open, 7.2 doesn't). The agent doesn't rely on it: it reloads the gate,
+# and its second layer and repair are what test_churn checks. With --ship
+# these are facts to report, not failures.
+KERNEL_FACTS = {
+    "a device deleted and made again stays gated",
+    "a device moved back to a namespace with a gate is held",
+}
 
 
 def need_ns():
@@ -141,6 +157,9 @@ def ping(ns, addr, extra=""):
 
 
 def report(name, ok, detail=""):
+    if SHIP and name in KERNEL_FACTS:
+        info(name, ("holds" if ok else "fails open, repaired by the agent") + (f" ({detail})" if detail else ""))
+        return
     results.append(ok)
     print(f"{'PASS' if ok else 'FAIL'}  {name}{': ' + detail if detail else ''}", flush=True)
 
@@ -418,9 +437,9 @@ table arp probe {
                 while not stop.is_set():
                     sh("sb", "ip link set a0 up; ip link set a0.5 up", check=False)
 
-            threads = [threading.Thread(target=capture, daemon=True), threading.Thread(target=watch, daemon=True)]
+            threads = [threading.Thread(target=capture, name="capture", daemon=True), threading.Thread(target=watch, name="watch", daemon=True)]
             if rogue:
-                threads.append(threading.Thread(target=hammer, daemon=True))
+                threads.append(threading.Thread(target=hammer, name="hammer", daemon=True))
             for t in threads:
                 t.start()
             pinger = subprocess.Popen(["ip", "netns", "exec", "peer", "ping", "-q", "-i", "0.002", "-W", "1", target],
@@ -443,8 +462,13 @@ table arp probe {
             pinger.wait()
             stop.set()
             mon.terminate()
+            # The watch repairs until it has read every buffered link event:
+            # wait for it, or its repairs run into the next test (as on a
+            # slower kernel, 6.12, they did: the gate deleted under it).
             for t in threads:
-                t.join(2)
+                t.join(60 if t.name == "watch" else 2)
+                if t.is_alive():
+                    report(f"churn: the {t.name} thread ended", False)
             import json
             ingress = 0
             for fam in ("inet", "arp"):
@@ -517,6 +541,8 @@ def test_failover():
 
 
 def main():
+    if SHIP and not os.environ.get("GATE_RULES"):
+        sys.exit("--ship needs GATE_RULES: the agent's gate (PORTITOR_GATE_OUT=<file> go test ./internal/render -run TestGate)")
     need_ns()
     for tool in ("ip", "nft", "ping"):
         if not shutil.which(tool):

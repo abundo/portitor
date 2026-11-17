@@ -400,6 +400,29 @@ func TestFirewallsHAPeerGateway(t *testing.T) {
 	}
 }
 
+// TestFirewallsHAPeerGatewayOrder: "peer" resolves whichever of the two
+// links comes first; the setup makes management before the cluster link,
+// and the link once reset the gateway resolved before it.
+func TestFirewallsHAPeerGatewayOrder(t *testing.T) {
+	env, agents, _ := twoFirewalls(t)
+	env.mustCfg("DELETE", "instance=shop", nil)
+	env.do("PUT", "/api/firewalls/1", map[string]any{"name": "firewall", "agent_url": "https://192.0.2.1:8443",
+		"agent_fingerprint": strings.Repeat("ab", 32)})
+	agents[2] = &fleetAgent{}
+	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static",
+		"addresses": []string{"192.0.2.1/24"}, "cluster-role": fwconfig.HARoleManagement, "cluster-gateway": fwconfig.HAGatewayPeer})
+	env.put("instance=main/interface=eth2", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static",
+		"cluster-role": models.ClusterLink})
+	if err := AddSecondary(t.Context(), env.srv, testSecondaryInfo(), true); err != nil {
+		t.Fatal(err)
+	}
+	for id, gw := range map[uint]string{1: "192.0.2.3", 2: "192.0.2.1"} {
+		if m := agents[id].last().Instance("main").HAInterface(fwconfig.HARoleManagement); m.HAGateway != gw {
+			t.Errorf("firewall %d: gateway %q, want %s", id, m.HAGateway, gw)
+		}
+	}
+}
+
 func TestFirewallsHADegradedCommit(t *testing.T) {
 	env, agents, pair := haPair(t)
 	agents[pair].down = true

@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 The Portitor contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# First-boot answers of iso/test-ha.sh's cluster primary (VM_ID=3 of
+# iso/vm.sh): NIC 1 WAN (QEMU's DHCP), 2 LAN, 3 management, 4 cluster link.
+role: primary
+wan: 52:54:00:00:03:01
+lan: 52:54:00:00:03:02
+address: 192.168.1.1/24
+mgmt: 52:54:00:00:03:03
+mgmt_address: 10.9.0.1/24
+ha_link: 52:54:00:00:03:04
+# QEMU's resolver on the WAN network
+dns: 10.0.2.3
+password: portitor-test
+hostname: fw1
+timezone: Europe/Stockholm
+keyboard: se

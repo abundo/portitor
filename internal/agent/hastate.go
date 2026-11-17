@@ -63,7 +63,7 @@ type haFacts struct {
 	peerSeen   time.Time
 	peerActive bool
 	peerTerm   int64
-	// noWatchdog refuses to open on a vote: a host that hangs while open
+	// noWatchdog refuses to open but by the console's vote: a host that hangs while open
 	// would keep the addresses from the one that takes over.
 	noWatchdog bool
 	// handover: the active peer has closed and told this host to open.
@@ -98,7 +98,8 @@ func (f haFacts) outranked() bool {
 //     out, and it doesn't hear an active peer, or on a handover: the peer
 //     has closed and promised to stay closed.
 //  3. At start, with neither active, the primary opens when it holds a
-//     promise. So a healthy pair runs without its witness.
+//     promise. So a healthy pair runs without its witness. Not
+//     without a watchdog (2 and 3), but by the console's vote.
 //  4. Stale: a host that hears a higher term closes.
 func haDecide(f haFacts) (haMove, string) {
 	if f.active {
@@ -123,7 +124,7 @@ func haDecide(f haFacts) (haMove, string) {
 		return haStay, ""
 	case f.valid(f.vote) && (f.forced || !f.noWatchdog):
 		return haOpen, "the witness's vote"
-	case f.primary && f.valid(f.held):
+	case f.primary && f.valid(f.held) && !f.noWatchdog:
 		return haOpen, "the primary, with the standby's promise"
 	}
 	return haStay, ""

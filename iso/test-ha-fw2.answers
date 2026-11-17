@@ -1,0 +1,15 @@
+# SPDX-FileCopyrightText: 2026 The Portitor contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# First-boot answers of iso/test-ha.sh's cluster secondary (VM_ID=4 of
+# iso/vm.sh): its NICs as the primary's, in the same order, so they have the
+# same names; only management and the cluster link are its own.
+role: secondary
+mgmt: 52:54:00:00:04:03
+mgmt_address: 10.9.0.2/24
+ha_link: 52:54:00:00:04:04
+dns: 10.0.2.3
+password: portitor-test
+hostname: fw2
+timezone: Europe/Stockholm
+keyboard: se

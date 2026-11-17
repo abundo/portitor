@@ -44,6 +44,7 @@ func TestHADecide(t *testing.T) {
 		{"stale ignores a handover", haFacts{stale: true, handover: true}, haStay},
 		{"no watchdog: no failover on a vote", haFacts{noWatchdog: true, vote: sec(4)}, haStay},
 		{"no watchdog: the console can", haFacts{noWatchdog: true, forced: true, vote: sec(4)}, haOpen},
+		{"no watchdog: nor the primary on a promise", haFacts{noWatchdog: true, primary: true, held: sec(4)}, haStay},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

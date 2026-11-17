@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 The Portitor contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# First-boot answers of iso/test-ha.sh's portitor-manager, the cluster's
+# witness (VM_ID=5 of iso/vm.sh): NIC 1 on management, NIC 2 on the
+# cluster's LAN, where it is the client that pings the cluster.
+role: web
+cluster: yes
+lan: 52:54:00:00:05:01
+address: 10.9.0.10/24
+portal: 52:54:00:00:05:02
+portal_address: 192.168.1.10/24
+dns: 10.0.2.3
+password: portitor-test
+hostname: mgr
+timezone: Europe/Stockholm
+keyboard: se

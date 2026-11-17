@@ -28,6 +28,13 @@
 # on a link to another virtual machine instead: unix datagram sockets, this
 # one's and the other's (the other's VM_LAN swapped), without QEMU's router
 # and GUI forward.
+#
+# For a firewall cluster (iso/test-ha.sh): VM_NICS replaces both NICs with a
+# list, "SUFFIX=KIND ...", each NIC 52:54:00:00:0N:SUFFIX on a link of KIND:
+# user (QEMU's NAT, as NIC 1), mcast:PORT (a segment shared by every virtual
+# machine with that PORT: UDP multicast on 239.255.43.1 over loopback), or
+# dgram:LOCAL,REMOTE (as VM_LAN). VM_QMP=1 adds a QMP socket, $VM_DIR/qmp.sock,
+# for iso/qmp.py (set_link cuts a cable; quit pulls the power).
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -47,16 +54,34 @@ else
 	lan=(-nic "user,model=virtio-net-pci,mac=$MAC:02,net=192.168.1.0/24,host=192.168.1.2,hostfwd=tcp:127.0.0.1:$GUI_PORT-192.168.1.1:443$restrict")
 fi
 
+nics=(-nic "user,model=virtio-net-pci,mac=$MAC:01$restrict" "${lan[@]}")
+if [[ -n ${VM_NICS:-} ]]; then
+	nics=()
+	for nic in $VM_NICS; do
+		sfx=${nic%%=*} kind=${nic#*=}
+		case $kind in
+		user) nics+=(-netdev "user,id=n$sfx$restrict") ;;
+		mcast:*) nics+=(-netdev "dgram,id=n$sfx,remote.type=inet,remote.host=239.255.43.1,remote.port=${kind#mcast:},local.type=inet,local.host=127.0.0.1,local.port=0") ;;
+		dgram:*)
+			l=${kind#dgram:}; local_sock=${l%%,*}
+			rm -f "$local_sock"
+			nics+=(-netdev "dgram,id=n$sfx,local.type=unix,local.path=$local_sock,remote.type=unix,remote.path=${l#*,}") ;;
+		*) echo "VM_NICS: $nic: KIND is user, mcast:PORT or dgram:LOCAL,REMOTE" >&2; exit 2 ;;
+		esac
+		nics+=(-device "virtio-net-pci,netdev=n$sfx,mac=$MAC:$sfx")
+	done
+fi
+
 args=(
 	-machine q35,accel=kvm:tcg -cpu max -m 2048 -smp 2
 	-drive "file=$DISK,if=virtio,format=qcow2"
-	-nic "user,model=virtio-net-pci,mac=$MAC:01$restrict"
-	"${lan[@]}"
+	"${nics[@]}"
 	-display none
 	-device virtio-serial
 	-chardev "socket,path=$DIR/qga.sock,server=on,wait=off,id=qga0"
 	-device "virtserialport,chardev=qga0,name=org.qemu.guest_agent.0"
 )
+[[ -z ${VM_QMP:-} ]] || args+=(-qmp "unix:$DIR/qmp.sock,server=on,wait=off")
 if [[ ${VM_SERIAL:-} == unix:* ]]; then
 	args+=(-serial "$VM_SERIAL,server=on,wait=off")
 elif [[ -n ${VM_SERIAL:-} ]]; then
@@ -84,7 +109,7 @@ run)
 	exec qemu-system-x86_64 "${args[@]}"
 	;;
 *)
-	sed -n '5,31p' "$0" | sed 's/^# \{0,1\}//'
+	sed -n '5,38p' "$0" | sed 's/^# \{0,1\}//'
 	exit 2
 	;;
 esac

@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -283,6 +284,13 @@ func (h *haManager) open(ctx context.Context, term int64, forced bool, why strin
 		if err != nil && forced {
 			slog.Warn("cluster: opening without a watchdog, by the console's vote", "err", err)
 			err = nil
+		} else if err != nil {
+			// Not again at every tick: without a watchdog this host opens
+			// by the console's vote alone, as one that has none.
+			h.mu.Lock()
+			h.wdKind = agentapi.HAWatchdogNone
+			h.mu.Unlock()
+			err = fmt.Errorf("the watchdog: %w; automatic failover to this host is refused", err)
 		}
 	}
 	if err == nil {

@@ -72,7 +72,8 @@ On Debian trixie's 6.12 a netdev chain holds a device only from when it is loade
 A device deleted and made again is not gated, nor is one moved out of a namespace
 and back, and both answer on the wire. A gate naming a missing device is refused.
 Kernel 7.2 behaves differently on all three, so `dev/lab/gate-test.py` must be run
-on each kernel the ISO ships. The agent therefore:
+on each kernel the ISO ships: `iso/test.sh` runs it (`--ship`, with `render.Gate`'s
+ruleset) in the installed guest. The agent therefore:
 
 - **Loads the gate after every move and before every up,** in the device's
   current namespace. The kernel takes a device down when it moves, so the order
@@ -564,8 +565,17 @@ the standby sends something.
 - **Unit:** the state rules as pure functions over leases and a fake clock, every
   row of the failure table, and property tests that no two hosts are ever open.
 - **Packets:** a table per client behaviour above.
-- **End to end:** `iso/test-ha.sh` on QEMU, with two hosts, a witness and a client,
-  killing a host, cutting each link, hanging the agent and measuring failover.
+- **End to end:** `iso/test-ha.sh` (`make iso-e2e-ha`) on QEMU: the primary, the
+  secondary and portitor-manager as the witness and LAN client. Nothing but LLDP
+  leaves the standby's LAN (tcpdump after the egress hook) while its NIC is removed
+  from the PCI bus and found again (also raised at once by another program) and
+  while it is moved to another namespace and back; the active agent stopped (the
+  watchdog resets the host) and killed; the active host's links cut, then both
+  hosts'; each with both gates sampled every 100 ms and never open together (a
+  sample). Then a commit's durability across a promotion: a copied commit survives,
+  one the replica couldn't copy warns and is lost (`docs/cluster.md`). `iso/test.sh`
+  restores a backup on a fresh install and checks a secret (a WireGuard key) came
+  back.
 - **Lab:** Windows, macOS, iOS, Android, Linux, printers and IoT on the lab hosts.
 
 ## Risks

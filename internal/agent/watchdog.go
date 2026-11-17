@@ -29,8 +29,7 @@ import (
 // one a host has.
 const (
 	watchdogDevice = "/dev/watchdog"
-	// watchdogNoWayOut says whether the device can be stopped at all.
-	watchdogNoWayOut = "/sys/class/watchdog/watchdog0/nowayout"
+	watchdogSys    = "/sys/class/watchdog"
 )
 
 type watchdog struct {
@@ -38,6 +37,7 @@ type watchdog struct {
 	run  Runner
 	f    *os.File
 	kind string // agentapi.HAWatchdog*, "" until looked for
+	dev  string // the device used, found by detect
 }
 
 // Linux's WDIOC ioctls.
@@ -61,9 +61,10 @@ func watchdogKind(identity []byte) string {
 	return agentapi.HAWatchdogHardware
 }
 
-// detect finds out what the host has, loading softdog when it has
-// nothing. It has to open the device to ask, and closes it with the magic
-// character.
+// detect finds the device to use: the host's watchdog, or softdog when it
+// has none, or one that can't be stopped (nowayout) or won't take
+// haWatchdogTimeout (Intel's iTCO counts no lower than a few seconds).
+// It opens each to ask, and closes it with the magic character.
 func (w *watchdog) detect(ctx context.Context) string {
 	if w.kind != "" {
 		return w.kind
@@ -72,43 +73,89 @@ func (w *watchdog) detect(ctx context.Context) string {
 		w.kind = agentapi.HAWatchdogSoft
 		return w.kind
 	}
-	if _, err := os.Stat(watchdogDevice); err != nil {
-		if _, err := w.run.Run(ctx, "", "modprobe", "softdog"); err != nil {
-			slog.Warn("ha: no watchdog, and softdog can't be loaded", "err", err)
+	if _, err := os.Stat(watchdogDevice); err == nil {
+		kind, err := w.try(watchdogDevice, "watchdog0")
+		if err == nil {
+			w.kind, w.dev = kind, watchdogDevice
+			return w.kind
+		}
+		slog.Warn("ha: the watchdog can't be used; trying softdog", "err", err)
+	}
+	if _, err := w.run.Run(ctx, "", "modprobe", "softdog"); err != nil {
+		slog.Warn("ha: no usable watchdog, and softdog can't be loaded: automatic failover to this host is refused", "err", err)
+		w.kind = agentapi.HAWatchdogNone
+		return w.kind
+	}
+	// udev makes the device node a moment after the module loads.
+	var err error
+	for range 20 {
+		var name string
+		if name, err = softdogName(); err == nil {
+			dev := "/dev/" + name
+			if _, err = os.Stat(dev); err == nil {
+				if _, err = w.try(dev, name); err == nil {
+					w.kind, w.dev = agentapi.HAWatchdogSoft, dev
+					return w.kind
+				}
+				break
+			}
+		}
+		select {
+		case <-ctx.Done():
+			err = ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+			continue
+		}
+		break
+	}
+	slog.Warn("ha: no usable watchdog: automatic failover to this host is refused", "err", err)
+	w.kind = agentapi.HAWatchdogNone
+	return w.kind
+}
+
+// softdogName is the name (watchdogN) softdog's device has.
+func softdogName() (string, error) {
+	ents, err := os.ReadDir(watchdogSys)
+	if err != nil {
+		return "", err
+	}
+	for _, e := range ents {
+		b, err := os.ReadFile(watchdogSys + "/" + e.Name() + "/identity")
+		if err == nil && watchdogKind(b) == agentapi.HAWatchdogSoft {
+			return e.Name(), nil
 		}
 	}
+	return "", errors.New("softdog has no device")
+}
+
+// try tells whether dev (sysfs name) can be used and what it is.
+func (w *watchdog) try(dev, name string) (string, error) {
 	// With nowayout, just opening the device to ask would reset the host
 	// when the agent closed it, and a closing gate couldn't disarm it.
-	if b, err := os.ReadFile(watchdogNoWayOut); err == nil && string(bytes.TrimSpace(b)) == "1" {
-		slog.Warn("ha: the watchdog can't be stopped (nowayout): automatic failover to this host is refused")
-		w.kind = agentapi.HAWatchdogNone
-		return w.kind
+	if b, err := os.ReadFile(watchdogSys + "/" + name + "/nowayout"); err == nil && string(bytes.TrimSpace(b)) == "1" {
+		return "", fmt.Errorf("%s can't be stopped (nowayout)", dev)
 	}
-	f, err := w.openDevice()
+	f, err := openDevice(dev)
 	if err != nil {
-		slog.Warn("ha: no watchdog: automatic failover to this host is refused", "err", err)
-		w.kind = agentapi.HAWatchdogNone
-		return w.kind
+		return "", fmt.Errorf("%s: %w", dev, err)
 	}
 	defer disarm(f)
 	var info watchdogInfo
 	if _, _, e := unix.Syscall(unix.SYS_IOCTL, f.Fd(), wdiocGetSupport, uintptr(unsafe.Pointer(&info))); e != 0 {
-		w.kind = agentapi.HAWatchdogHardware
-		return w.kind
+		return agentapi.HAWatchdogHardware, nil
 	}
-	w.kind = watchdogKind(info.Identity[:])
-	return w.kind
+	return watchdogKind(info.Identity[:]), nil
 }
 
-func (w *watchdog) openDevice() (*os.File, error) {
-	f, err := os.OpenFile(watchdogDevice, os.O_WRONLY, 0)
+func openDevice(dev string) (*os.File, error) {
+	f, err := os.OpenFile(dev, os.O_WRONLY, 0)
 	if err != nil {
 		return nil, err
 	}
 	secs := int32(haWatchdogTimeout / time.Second)
 	if _, _, e := unix.Syscall(unix.SYS_IOCTL, f.Fd(), wdiocSetTimeout, uintptr(unsafe.Pointer(&secs))); e != 0 {
 		disarm(f)
-		return nil, fmt.Errorf("set the timeout: %w", e)
+		return nil, fmt.Errorf("set the timeout of %ds: %w", secs, e)
 	}
 	return f, nil
 }
@@ -123,7 +170,10 @@ func (w *watchdog) arm() error {
 	if w.dry || w.f != nil {
 		return nil
 	}
-	f, err := w.openDevice()
+	if w.dev == "" {
+		return errors.New("no usable watchdog")
+	}
+	f, err := openDevice(w.dev)
 	if err != nil {
 		return err
 	}

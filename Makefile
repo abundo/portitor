@@ -17,7 +17,7 @@ GORELEASER ?= $(or $(shell command -v goreleaser),$(shell go env GOPATH)/bin/gor
 
 .PHONY: build portitor-manager portitor-agent frontend release test lint fmt \
 	install-agent install-web dev-agent dev-web dev-portal dev-seed \
-	lab-up lab-install lab-seed lab-deploy lab-down lab-clean iso iso-test iso-e2e iso-e2e-split iso-e2e-update iso-e2e-split-update test-all release-check clean
+	lab-up lab-install lab-seed lab-deploy lab-down lab-clean iso iso-test iso-e2e iso-e2e-split iso-e2e-ha iso-e2e-update iso-e2e-split-update test-all release-check clean
 
 build: portitor-manager portitor-agent
 
@@ -111,7 +111,8 @@ iso-test:
 	iso/build.sh --test
 
 # Builds a test ISO, installs it in iso/vm.sh's virtual machine and checks the
-# first-boot setup (about 5 minutes). KEEP=1 leaves the VM running.
+# first-boot setup, runs the gate test on the ISO's kernel and restores a backup
+# on a fresh install (about 15 minutes). KEEP=1 leaves the VM running.
 iso-e2e:
 	iso/test.sh
 
@@ -120,6 +121,14 @@ iso-e2e:
 # 7 minutes). KEEP=1 leaves both running.
 iso-e2e-split:
 	iso/test-split.sh
+
+# A firewall cluster: primary, secondary and portitor-manager as its witness in
+# three virtual machines; the gate held through NIC and namespace changes, agent
+# stops and kills, cable cuts (never both open), and a commit's durability
+# across a promotion (about 40 minutes). KEEP=1 leaves them running, REUSE=1
+# reuses an earlier run's installs, ONLY="..." picks scenarios.
+iso-e2e-ha:
+	iso/test-ha.sh
 
 # An update from the latest GitHub release (FROM=vX.Y.Z for another) to this
 # tree: installs the old release's ISO, checks and deploys, updates with this
