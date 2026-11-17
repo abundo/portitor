@@ -171,6 +171,7 @@ if [[ -n $test ]]; then
 d-i partman-auto/disk string /dev/vda
 d-i partman/confirm boolean true
 d-i partman/confirm_nooverwrite boolean true
+d-i finish-install/reboot_in_progress note
 PRESEED
 	# The installer and the installed system (what follows ---) on the
 	# serial console, and no waiting in the boot menus. (Every installed system

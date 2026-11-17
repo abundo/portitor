@@ -39,7 +39,10 @@ You can add a portitor-manager later without reinstalling the firewall.
    and boot the machine from it.
 3. The installer runs by itself. It asks which disk to install on, and asks again
    before it erases it.
-4. The machine reboots into the **first-boot setup**.
+4. When the installer says the installation is complete, remove the USB stick, or
+   unmount the ISO from the virtual machine's CD drive, and press *Continue*.
+   Otherwise the machine may boot the installer again instead of the new system.
+5. The machine reboots into the **first-boot setup**.
 
 ## The first-boot setup
 
