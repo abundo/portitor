@@ -562,3 +562,26 @@ func TestOldRoutingPaths(t *testing.T) {
 		t.Errorf("a route by id: %v", err)
 	}
 }
+
+func TestHelpSplitsCommands(t *testing.T) {
+	s, _, _ := newTest(t)
+	run(t, s, "configure")
+	isCmd := func(w string) bool {
+		return slices.ContainsFunc(commands, func(c struct{ name, help string }) bool { return c.name == w })
+	}
+	_, items := s.Suggest(context.Background(), "")
+	sep := slices.IndexFunc(items, Item.separator)
+	if sep < 0 {
+		t.Fatalf("no separator in %v", items)
+	}
+	for _, it := range items[sep+1:] {
+		if !isCmd(it.Word) {
+			t.Errorf("%q after the separator is no command", it.Word)
+		}
+	}
+	for _, it := range items[:sep] {
+		if isCmd(it.Word) {
+			t.Errorf("command %q before the separator", it.Word)
+		}
+	}
+}

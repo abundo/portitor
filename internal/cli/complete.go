@@ -22,7 +22,11 @@ type Item struct {
 	Help string
 }
 
-func (i Item) placeholder() bool { return strings.HasPrefix(i.Word, "<") }
+func (i Item) placeholder() bool { return strings.HasPrefix(i.Word, "<") || i.separator() }
+
+// separator is the empty item between the configuration's words and the
+// commands at the start of a line: WriteHelp shows it as a blank line.
+func (i Item) separator() bool { return i.Word == "" }
 
 // Suggest lists what may follow line: the word being typed (partial) and
 // the words that fit there.
@@ -63,11 +67,16 @@ func (s *Session) Suggest(ctx context.Context, line string) (partial string, ite
 		return partial, filter(items, partial)
 	}
 	if len(toks) == 0 {
+		// what can be configured first, then the commands
+		items = filter(s.pathItems(ctx, nil), partial)
+		var cmds []Item
 		for _, c := range commands {
-			items = append(items, Item{c.name, c.help})
+			cmds = append(cmds, Item{c.name, c.help})
 		}
-		items = append(items, s.pathItems(ctx, nil)...)
-		return partial, filter(items, partial)
+		if cmds = filter(cmds, partial); len(items) > 0 && len(cmds) > 0 {
+			items = append(items, Item{})
+		}
+		return partial, append(items, cmds...)
 	}
 	cmd := s.commandOf(toks[0])
 	args := toks[1:]
@@ -374,6 +383,10 @@ func WriteHelp(w io.Writer, items []Item) {
 	}
 	width = min(width, 28)
 	for _, it := range items {
+		if it.separator() {
+			fmt.Fprint(w, "\r\n")
+			continue
+		}
 		help := it.Help
 		if len(help) > 100 {
 			help = help[:97] + "..."
