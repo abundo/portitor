@@ -91,6 +91,13 @@ func (v *View) ID(p datastore.Path) (uint, bool) {
 	if err != nil || n == nil {
 		return 0, false
 	}
+	// An entry whose leaves are another's row's (px:same-row-as: vpn
+	// wireguard <interface>) has that row's id.
+	if leaf := n.S.Ext["same-row-as"]; leaf != "" && n.IsEntry() {
+		if n = v.Tree.Referenced(n, n.S.Child(leaf), n.Leaves[leaf]); n == nil {
+			return 0, false
+		}
+	}
 	id, ok := v.Index[n]
 	return uint(id), ok
 }
@@ -220,23 +227,27 @@ func LoadWith(tree *datastore.Tree, ids sqlmap.IDs) (*View, error) {
 	if len(settings) > 0 {
 		v.Settings = settings[0]
 	}
-	// The top level's row is the host's, the default instance: on the
-	// firewall that is no other's HA secondary (there is one per tree).
-	if id, ok := idx[tree.Root]; ok {
-		var fw uint
-		for _, f := range v.Firewalls {
-			if f.HAPrimaryID == nil {
-				fw = f.ID
-				break
-			}
+	// Every instance runs on the firewall that is no other's HA secondary
+	// (there is one per tree); the top level's row is the host's, the
+	// default instance.
+	var fw uint
+	for _, f := range v.Firewalls {
+		if f.HAPrimaryID == nil {
+			fw = f.ID
+			break
 		}
+	}
+	for i := range v.Instances {
+		v.Instances[i].FirewallID = fw
+	}
+	if id, ok := idx[tree.Root]; ok {
 		for i := range v.Instances {
 			if in := &v.Instances[i]; int64(in.ID) == id {
-				in.IsDefault, in.FirewallID = true, fw
+				in.IsDefault = true
 			}
 		}
 		// No host yet (a new installation, before its first firewall).
-		if tree.Root.Leaf("host-name") == "" {
+		if tree.Root.Leaf("hostname") == "" {
 			v.Instances = slices.DeleteFunc(v.Instances, func(in models.Instance) bool { return in.IsDefault })
 		}
 	}

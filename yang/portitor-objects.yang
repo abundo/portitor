@@ -12,193 +12,201 @@ submodule portitor-objects {
   revision 2026-11-08 { description "First version, from the SQLite schema."; }
 
   grouping objects {
-    list object-folder {
-      key "id";
-      px:table "object_folders";
-      description "ObjectFolder is a folder in the GUI for hosts (AddressObject.FolderID), address lists (AddressList.FolderID) or IP lists (IpList.FolderID), by Kind. Folders nest (ParentID, nil at the top) and mean nothing to the firewall.";
-      leaf id {
-        type uint32;
-      }
-      leaf kind {
-        type enumeration { enum "hosts"; enum "address_lists"; enum "ip_lists"; }
-        mandatory true;
-        description "ObjectFolder*";
-      }
-      leaf parent {
-        type leafref { path "/object-folder/id"; }
-        px:column "parent_id";
-      }
-      leaf name {
-        type name;
-        mandatory true;
-      }
-    }
-    list host {
-      key "name";
-      px:table "address_objects";
-      description "AddressObject is a named host or prefix. Its name can stand in for addresses wherever an address list is entered; the builder expands it. Addresses may mix IPv4 and IPv6 (a host with both, say).";
-      leaf name {
-        type name;
-      }
-      leaf-list addresses {
-        type address-or-prefix;
-        ordered-by user;
-      }
-      leaf description {
-        type text;
-      }
-      leaf folder {
-        type leafref { path "/object-folder/id"; }
-        px:column "folder_id";
-      }
-    }
-    list address-list {
-      key "name";
-      px:table "address_lists";
-      description "AddressList is a named list of addresses, prefixes and the names of hosts (AddressObject) or other address lists, which it holds as they change. Its name is unique among hosts and address lists together, so address fields refer to either by plain name. A filter rule using one matches it as an nftables set; anywhere else it is expanded.";
-      leaf name {
-        type name;
-      }
-      leaf-list entries {
-        type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type address-or-prefix; }
-        ordered-by user;
-      }
-      leaf description {
-        type text;
-      }
-      leaf folder {
-        type leafref { path "/object-folder/id"; }
-        px:column "folder_id";
-      }
-    }
-    list ip-list {
-      key "name";
-      action update {
-        px:action "operation";
-        description "Downloads the IP list on every firewall now.";
-        output {
-          leaf started {
-            type string;
-            description "What the firewall started on.";
-          }
+    container objects {
+      list folder {
+        px:moved-from "object-folder";
+        key "id";
+        px:table "object_folders";
+        description "ObjectFolder is a folder in the GUI for hosts (AddressObject.FolderID), address lists (AddressList.FolderID) or IP lists (IpList.FolderID), by Kind. Folders nest (ParentID, nil at the top) and mean nothing to the firewall.";
+        leaf id {
+          type uint32;
+        }
+        leaf kind {
+          type enumeration { enum "hosts"; enum "address_lists"; enum "ip_lists"; }
+          mandatory true;
+          description "ObjectFolder*";
+        }
+        leaf parent {
+          type leafref { path "/objects/folder/id"; }
+          px:column "parent_id";
+        }
+        leaf name {
+          type name;
+          mandatory true;
         }
       }
-      action schedule {
-        px:action "change";
-        description "Adds a task downloading the list on schedule on each firewall but a cluster secondary, named after the list (and the firewall, with several).";
-        input {
-          leaf schedule {
-            type string;
-            mandatory true;
-            description "When, as crontab(5): 0 */6 * * *.";
+      list host {
+        px:moved-from "host";
+        key "name";
+        px:table "address_objects";
+        description "AddressObject is a named host or prefix. Its name can stand in for addresses wherever an address list is entered; the builder expands it. Addresses may mix IPv4 and IPv6 (a host with both, say).";
+        leaf name {
+          type name;
+        }
+        leaf-list addresses {
+          type address-or-prefix;
+          ordered-by user;
+        }
+        leaf description {
+          type text;
+        }
+        leaf folder {
+          type leafref { path "/objects/folder/id"; }
+          px:column "folder_id";
+        }
+      }
+      list address-list {
+        px:moved-from "address-list";
+        key "name";
+        px:table "address_lists";
+        description "AddressList is a named list of addresses, prefixes and the names of hosts (AddressObject) or other address lists, which it holds as they change. Its name is unique among hosts and address lists together, so address fields refer to either by plain name. A filter rule using one matches it as an nftables set; anywhere else it is expanded.";
+        leaf name {
+          type name;
+        }
+        leaf-list entries {
+          type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type address-or-prefix; }
+          ordered-by user;
+        }
+        leaf description {
+          type text;
+        }
+        leaf folder {
+          type leafref { path "/objects/folder/id"; }
+          px:column "folder_id";
+        }
+      }
+      list ip-list {
+        px:moved-from "ip-list";
+        key "name";
+        action update {
+          px:action "operation";
+          description "Downloads the IP list on every firewall now.";
+          output {
+            leaf started {
+              type string;
+              description "What the firewall started on.";
+            }
           }
         }
-        output {
-          leaf-list tasks {
-            type string;
-            ordered-by user;
+        action schedule {
+          px:action "change";
+          description "Adds a task downloading the list on schedule on each firewall but a cluster secondary, named after the list (and the firewall, with several).";
+          input {
+            leaf schedule {
+              type string;
+              mandatory true;
+              description "When, as crontab(5): 0 */6 * * *.";
+            }
+          }
+          output {
+            leaf-list tasks {
+              type string;
+              ordered-by user;
+            }
           }
         }
-      }
-      px:table "ip_lists";
-      description "IpList is an address list the agent downloads (fwconfig.IPList). Rules use it by name as \"@name\" in their address lists.";
-      leaf name {
-        type string;
-      }
-      leaf description {
-        type text;
-      }
-      leaf source {
-        type enumeration { enum "crowdsec"; enum "url"; enum "country"; }
-        default "url";
-        description "fwconfig.IPList*";
-      }
-      leaf url {
-        type string;
-      }
-      leaf username {
-        type string;
-      }
-      leaf password {
-        type string;
-        px:secret;
-        description "Password and ApiKey are set through NewPassword and NewApiKey and never sent back.";
-      }
-      leaf api-key {
-        type string;
-        px:secret;
-      }
-      leaf folder {
-        type leafref { path "/object-folder/id"; }
-        px:column "folder_id";
-      }
-      leaf-list countries {
-        type string;
-        ordered-by user;
-        description "Countries are ISO 3166-1 alpha-2 codes (source country).";
-      }
-    }
-    list service {
-      key "name";
-      px:table "services";
-      description "Service is a named protocol match that rules refer to by name, next to the predefined ones (netobj.Predefined); the builder expands the names. Type says which fields apply: Ports (tcp, udp, sctp), IcmpType and IcmpCode (icmp, icmp6), or IpProtocol (ip).";
-      leaf name {
-        type lowercase-name;
-      }
-      leaf description {
-        type text;
-      }
-      leaf type {
-        type enumeration { enum "tcp/udp/sctp"; enum "icmp"; enum "icmp6"; enum "ip"; }
-        mandatory true;
-      }
-      list port {
-        key "protocol dst-lo dst-hi src-lo src-hi";
-        ordered-by user;
-        px:json "ports";
-        leaf protocol {
+        px:table "ip_lists";
+        description "IpList is an address list the agent downloads (fwconfig.IPList). Rules use it by name as \"@name\" in their address lists.";
+        leaf name {
           type string;
-          description "tcp, udp or sctp";
         }
-        leaf dst-lo {
+        leaf description {
+          type text;
+        }
+        leaf source {
+          type enumeration { enum "crowdsec"; enum "url"; enum "country"; }
+          default "url";
+          description "fwconfig.IPList*";
+        }
+        leaf url {
+          type string;
+        }
+        leaf username {
+          type string;
+        }
+        leaf password {
+          type string;
+          px:secret;
+          description "Password and ApiKey are set through NewPassword and NewApiKey and never sent back.";
+        }
+        leaf api-key {
+          type string;
+          px:secret;
+        }
+        leaf folder {
+          type leafref { path "/objects/folder/id"; }
+          px:column "folder_id";
+        }
+        leaf-list countries {
+          type string;
+          ordered-by user;
+          description "Countries are ISO 3166-1 alpha-2 codes (source country).";
+        }
+      }
+      list service {
+        px:moved-from "service";
+        key "name";
+        px:table "services";
+        description "Service is a named protocol match that rules refer to by name, next to the predefined ones (netobj.Predefined); the builder expands the names. Type says which fields apply: Ports (tcp, udp, sctp), IcmpType and IcmpCode (icmp, icmp6), or IpProtocol (ip).";
+        leaf name {
+          type lowercase-name;
+        }
+        leaf description {
+          type text;
+        }
+        leaf type {
+          type enumeration { enum "tcp/udp/sctp"; enum "icmp"; enum "icmp6"; enum "ip"; }
+          mandatory true;
+        }
+        list port {
+          key "protocol dst-lo dst-hi src-lo src-hi";
+          ordered-by user;
+          px:json "ports";
+          leaf protocol {
+            type string;
+            description "tcp, udp or sctp";
+          }
+          leaf dst-lo {
+            type int32;
+          }
+          leaf dst-hi {
+            type int32;
+          }
+          leaf src-lo {
+            type int32;
+          }
+          leaf src-hi {
+            type int32;
+          }
+        }
+        leaf icmp-type {
+          type string;
+          description "IcmpType is an ICMP or ICMPv6 type name and IcmpCode its code; empty or nil matches any.";
+        }
+        leaf icmp-code {
           type int32;
+          px:nullable;
         }
-        leaf dst-hi {
+        leaf ip-protocol {
           type int32;
+          description "IpProtocol is an IP protocol number; 0 matches any.";
         }
-        leaf src-lo {
+      }
+      list port-name {
+        px:moved-from "port-name";
+        key "name";
+        px:table "port_names";
+        description "PortName is a custom port name NAT port fields take next to the built-in ones (fwconfig.Services); the builder writes its number.";
+        leaf name {
+          type lowercase-name;
+        }
+        leaf port {
           type int32;
+          mandatory true;
         }
-        leaf src-hi {
-          type int32;
+        leaf description {
+          type text;
         }
-      }
-      leaf icmp-type {
-        type string;
-        description "IcmpType is an ICMP or ICMPv6 type name and IcmpCode its code; empty or nil matches any.";
-      }
-      leaf icmp-code {
-        type int32;
-        px:nullable;
-      }
-      leaf ip-protocol {
-        type int32;
-        description "IpProtocol is an IP protocol number; 0 matches any.";
-      }
-    }
-    list port-name {
-      key "name";
-      px:table "port_names";
-      description "PortName is a custom port name NAT port fields take next to the built-in ones (fwconfig.Services); the builder writes its number.";
-      leaf name {
-        type lowercase-name;
-      }
-      leaf port {
-        type int32;
-        mandatory true;
-      }
-      leaf description {
-        type text;
       }
     }
     list task {
@@ -235,7 +243,7 @@ submodule portitor-objects {
         description "fwconfig.Task*";
       }
       leaf ip-list {
-        type leafref { path "/ip-list/name"; }
+        type leafref { path "/objects/ip-list/name"; }
         px:column "ip_list_id";
       }
       leaf command {
@@ -246,7 +254,7 @@ submodule portitor-objects {
         description "seconds; 0 is the default";
       }
       leaf firewall {
-        type leafref { path "/firewall/name"; }
+        type leafref { path "/system/firewall/name"; }
         px:column "firewall_id";
         description "FirewallID is the firewall the task runs on.";
       }

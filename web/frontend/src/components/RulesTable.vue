@@ -45,8 +45,8 @@ const props = defineProps({
   // (agentapi.ChainDrops; {} when not deployed), or null when unknown.
   drops: { type: Object, default: null },
   // What the chain's built-in rows log: { policy, invalid } (the
-  // instance's log_drops and log_invalid hold the chain) and auto, the
-  // services of the auto rules that log (log_auto).
+  // virtual firewall's log drops and invalid hold the chain) and auto, the
+  // services of the auto rules that log (log auto).
   logBuiltin: { type: Object, default: () => ({ policy: false, invalid: false, auto: [] }) },
   // insert(kind, index): add a 'rule', 'comment' or 'group' at index of rows.
   insert: { type: Function, required: true },

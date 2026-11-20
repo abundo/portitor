@@ -18,7 +18,7 @@ func TestAgentIperf(t *testing.T) {
 	env := newEnv(t)
 	fake := &iperfAgent{}
 	env.srv.newAgent = func(*models.Firewall) (agentAPI, error) { return fake, nil }
-	env.post("host", map[string]any{"name": "gw", "addresses": []string{"192.0.2.1", "2001:db8::1"}})
+	env.post("objects/host", map[string]any{"name": "gw", "addresses": []string{"192.0.2.1", "2001:db8::1"}})
 	for _, c := range []struct {
 		body   map[string]any
 		code   int

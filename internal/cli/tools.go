@@ -53,8 +53,8 @@ func (s *Session) parseTools(args []token) (parsed, *schema.Action, []token, err
 		if args[i].quoted {
 			break
 		}
-		if p.node.Child(args[i].text) != nil {
-			continue // a child, not an action
+		if p.node.Child(args[i].text) != nil || p.node.Moved(args[i].text) != nil || p.node.Renamed(args[i].text) != nil {
+			continue // a child (by its name of before 1.1.0 too), not an action
 		}
 		a, err := actionOf(p.node, args[i].text)
 		if err != nil {

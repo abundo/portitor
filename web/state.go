@@ -51,7 +51,7 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 	state := func(name string) *datastore.Node {
 		in := instNode(tree, name)
 		if in == nil {
-			in = root.AddEntry(root.S.Child("instance"), map[string]string{"name": name})
+			in = root.AddEntry(root.S.Child(datastore.VFList), map[string]string{"name": name})
 		}
 		return in.AddContainer(in.S.Child("state"))
 	}
@@ -119,7 +119,7 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 		// one running it.
 		owner := map[string]string{}
 		for _, in := range instNodes(tree) {
-			for _, r := range in.Lists["rule"] {
+			for _, r := range in.ListAt("firewall/rules/rule") {
 				owner[r.Leaves["id"]] = nodeName(in)
 			}
 		}
@@ -170,7 +170,7 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 			}
 		}
 	}
-	if anyInstance(root, func(in *datastore.Node) bool { return len(in.Lists["vrrp-router"]) > 0 }) {
+	if anyInstance(root, func(in *datastore.Node) bool { return len(in.ListAt("routing/vrrp/router")) > 0 }) {
 		var r agentapi.VRRPResponse
 		if get("/api/agent/vrrp", &r) {
 			for _, v := range r.Instances {
@@ -179,7 +179,7 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 			}
 		}
 	}
-	if anyInstance(root, func(in *datastore.Node) bool { return len(in.Lists["bfd-interface"]) > 0 }) {
+	if anyInstance(root, func(in *datastore.Node) bool { return len(in.ListAt("routing/bfd/interface")) > 0 }) {
 		var r agentapi.BFDResponse
 		if get("/api/agent/bfd", &r) {
 			for _, b := range r.Instances {
@@ -188,7 +188,7 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 			}
 		}
 	}
-	if anyInstance(root, func(in *datastore.Node) bool { return in.Leaves["ntp-enabled"] == "true" }) {
+	if anyInstance(root, func(in *datastore.Node) bool { return in.LeafAt("ntp/enabled") == "true" }) {
 		var r agentapi.NTPResponse
 		if get("/api/agent/ntp", &r) {
 			for _, x := range r.Instances {
@@ -197,7 +197,7 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 			}
 		}
 	}
-	if anyInstance(root, func(in *datastore.Node) bool { return in.Leaves["nat64"] == "true" }) {
+	if anyInstance(root, func(in *datastore.Node) bool { return in.LeafAt("firewall/nat64/enabled") == "true" }) {
 		var r agentapi.NAT64Response
 		if get("/api/agent/nat64", &r) {
 			for _, x := range r.Instances {
@@ -206,7 +206,7 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 			}
 		}
 	}
-	if anyInstance(root, func(in *datastore.Node) bool { return anyEntry(in, "interface", "kind", "openvpn") }) {
+	if anyInstance(root, func(in *datastore.Node) bool { return anyEntry(in, "interface", "type", "openvpn") }) {
 		var r agentapi.OpenVPNResponse
 		if get("/api/agent/openvpn", &r) {
 			for _, x := range r.Servers {
@@ -214,7 +214,7 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 			}
 		}
 	}
-	if anyInstance(root, func(in *datastore.Node) bool { return len(in.Lists["rate-limit"]) > 0 }) {
+	if anyInstance(root, func(in *datastore.Node) bool { return len(in.ListAt("firewall/rate-limit/rate")) > 0 }) {
 		var r agentapi.RateLimitsResponse
 		if get("/api/agent/rate-limits", &r) {
 			for inst, limits := range r.Instances {
@@ -283,7 +283,10 @@ func withKeys(v any, keys map[string]any) map[string]any {
 // state asks FRR only then.
 func (s *Server) bgpConfigured(root *datastore.Node) bool {
 	for _, in := range instNodes(&datastore.Tree{Root: root}) {
-		for _, b := range in.Lists["bgp"] {
+		if in.LeafAt("routing/bgp/enabled") == "true" {
+			return true
+		}
+		for _, b := range in.ListAt("routing/bgp/vrf") {
 			if b.Leaves["enabled"] == "true" {
 				return true
 			}

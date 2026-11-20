@@ -247,7 +247,7 @@ func directoryServer(v *confview.View, id uint) *models.LdapServer {
 // tree, committed on write).
 func (s *Server) directoryServers() *treeResource[models.LdapServer, *models.LdapServer] {
 	return &treeResource[models.LdapServer, *models.LdapServer]{
-		s: s, list: "ldap-server", table: "ldap_servers",
+		s: s, list: "aaa/directory/server", table: "ldap_servers",
 		rows:    func(v *confview.View) []models.LdapServer { return v.LdapServers },
 		named:   func(l *models.LdapServer) string { return l.Name },
 		prepare: prepareLdapServer, present: presentLdapServer,
@@ -348,7 +348,7 @@ func prepareLdapRoleMapping(v *confview.View, m, _ *models.LdapRoleMapping) erro
 // tree, committed on write).
 func (s *Server) roleMappings() *treeResource[models.LdapRoleMapping, *models.LdapRoleMapping] {
 	return &treeResource[models.LdapRoleMapping, *models.LdapRoleMapping]{
-		s: s, list: "ldap-role-mapping", table: "ldap_role_mappings",
+		s: s, list: "aaa/directory/role-map", table: "ldap_role_mappings",
 		rows:    func(v *confview.View) []models.LdapRoleMapping { return v.LdapRoleMappings },
 		named:   func(m *models.LdapRoleMapping) string { return strconv.FormatUint(uint64(m.ID), 10) },
 		prepare: prepareLdapRoleMapping,

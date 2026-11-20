@@ -101,12 +101,13 @@ const sourceColumns = [
   { id: 'auth', header: 'Auth' },
 ]
 
-// The instance's ntp_* fields, and its interfaces' ntp_serve.
+// The virtual firewall's ntp container (servers its server list), and its
+// interfaces' ntp_serve.
 const form = reactive({
-  ntp_enabled: false,
-  ntp_servers: [],
-  ntp_allow: [],
-  ntp_rate_limit: false,
+  enabled: false,
+  servers: [],
+  allow: [],
+  rate_limit: false,
   ifaces: [], // { name, label, description, ntp_serve }
 })
 const pageForm = usePageForm(form)
@@ -126,16 +127,17 @@ async function load() {
   const inst = fromEntry(await config.get(vfPath()))
   const ifs = inst.interface ?? []
   loaded = ifs
+  const n = inst.ntp ?? {}
   Object.assign(form, {
-    ntp_enabled: inst.ntp_enabled ?? false,
-    ntp_servers: (inst.ntp_server ?? []).map((s) => ({
+    enabled: n.enabled ?? false,
+    servers: (n.server ?? []).map((s) => ({
       address: s.address,
       pool: !!s.pool,
       iburst: !!s.iburst,
       nts: !!s.nts,
     })),
-    ntp_allow: inst.ntp_allow ?? [],
-    ntp_rate_limit: inst.ntp_rate_limit ?? false,
+    allow: n.allow ?? [],
+    rate_limit: n.rate_limit ?? false,
     ifaces: ifs.map((i) => ({
       name: i.name,
       label: i.label,
@@ -157,8 +159,8 @@ async function save() {
   try {
     // The servers replace the list (a merge would keep removed ones);
     // the rest is merged into the virtual firewall and its interfaces.
-    const { ifaces, ntp_servers: servers, ...ntp } = form
-    await config.put(`${vfPath()}/ntp-server`, servers.filter((s) => s.address).map(toEntry))
+    const { ifaces, servers, ...ntp } = form
+    await config.put(`${vfPath()}/ntp/server`, servers.filter((s) => s.address).map(toEntry))
     const changed = ifaces.filter((i) => {
       const o = loaded.find((x) => x.name === i.name)
       return o && !!o.ntp_serve !== i.ntp_serve
@@ -166,7 +168,7 @@ async function save() {
     await config.patch(
       vfPath(),
       toEntry({
-        ...ntp,
+        ntp,
         ...(changed.length
           ? { interface: changed.map((i) => ({ name: i.name, ntp_serve: i.ntp_serve })) }
           : {}),
@@ -298,7 +300,7 @@ async function save() {
             </p>
             <fieldset :disabled="readOnly" class="space-y-3">
               <UFormField label="Enabled" :ui="inlineField">
-                <USwitch v-model="form.ntp_enabled" />
+                <USwitch v-model="form.enabled" />
               </UFormField>
               <UFormField
                 label="Servers"
@@ -306,7 +308,7 @@ async function save() {
                 :ui="inlineField"
               >
                 <EntriesEditor
-                  v-model="form.ntp_servers"
+                  v-model="form.servers"
                   :columns="serverColumns"
                   :new-entry="() => ({ address: '', pool: false, iburst: true, nts: false })"
                   :disabled="readOnly"
@@ -367,9 +369,9 @@ async function save() {
                 help="Prefixes or hosts by name. Empty: any client on those interfaces."
                 :ui="inlineField"
               >
-                <AddrInput v-model="form.ntp_allow" multiple placeholder="192.168.1.0/24" />
+                <AddrInput v-model="form.allow" multiple placeholder="192.168.1.0/24" />
               </UFormField>
-              <ServiceRateLimit v-model="form.ntp_rate_limit" service="NTP server" />
+              <ServiceRateLimit v-model="form.rate_limit" service="NTP server" />
             </fieldset>
           </form>
         </div>

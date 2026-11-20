@@ -20,7 +20,7 @@ import (
 func TestIPListsAndTasks(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=wan", map[string]any{"kind": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("instance=main/interface=wan", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 	fw := firstFirewall(t, env).Name
 
 	const key = "bouncer-key-0123456789"
@@ -32,11 +32,11 @@ func TestIPListsAndTasks(t *testing.T) {
 	} {
 		c := maps.Clone(cs)
 		c[field] = v
-		if rec := env.cfg("PUT", "ip-list=crowdsec", c); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "objects/ip-list=crowdsec", c); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad %s accepted: %d %s", field, rec.Code, rec.Body)
 		}
 	}
-	if rec := env.cfg("PUT", "ip-list=Crowd%0ASec", cs); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "objects/ip-list=Crowd%0ASec", cs); rec.Code != http.StatusBadRequest {
 		t.Errorf("bad name accepted: %d %s", rec.Code, rec.Body)
 	}
 	// A key or password over http:// only to a loopback address.
@@ -44,7 +44,7 @@ func TestIPListsAndTasks(t *testing.T) {
 		{"source": "crowdsec", "url": "http://192.0.2.10:8080", "api-key": key},
 		{"url": "http://lists.example/drop.txt", "username": "u", "password": "p"},
 	} {
-		if rec := env.cfg("PUT", "ip-list=remote", c); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unencrypted") {
+		if rec := env.cfg("PUT", "objects/ip-list=remote", c); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unencrypted") {
 			t.Errorf("credentials over http accepted: %v: %d %s", c["url"], rec.Code, rec.Body)
 		}
 	}
@@ -54,7 +54,7 @@ func TestIPListsAndTasks(t *testing.T) {
 		{"source": "crowdsec", "url": "http://[::1]:8080", "api-key": key},
 		{"url": "http://lists.example/drop.txt"}, // no credentials
 	} {
-		path := fmt.Sprintf("ip-list=ok%d", i)
+		path := fmt.Sprintf("objects/ip-list=ok%d", i)
 		env.put(path, c)
 		env.mustCfg("DELETE", path, nil)
 	}
@@ -64,28 +64,28 @@ func TestIPListsAndTasks(t *testing.T) {
 		{"source": "country"},
 		{"source": "country", "countries": []string{"Sweden"}},
 	} {
-		if rec := env.cfg("PUT", "ip-list=geo", c); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "objects/ip-list=geo", c); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad country list %v accepted: %d %s", c, rec.Code, rec.Body)
 		}
 	}
-	env.put("ip-list=geo", map[string]any{"source": "country", "url": "https://example.com/x", "countries": []string{"se", " NO", "SE"}})
-	if g := env.node("ip-list=geo"); g.Leaf("url") != "" || strings.Join(g.LeafLists["countries"], " ") != "SE NO" {
+	env.put("objects/ip-list=geo", map[string]any{"source": "country", "url": "https://example.com/x", "countries": []string{"se", " NO", "SE"}})
+	if g := env.node("objects/ip-list=geo"); g.Leaf("url") != "" || strings.Join(g.LeafLists["countries"], " ") != "SE NO" {
 		t.Errorf("country list stored as %q %v", g.Leaf("url"), g.LeafLists["countries"])
 	}
-	env.mustCfg("DELETE", "ip-list=geo", nil)
+	env.mustCfg("DELETE", "objects/ip-list=geo", nil)
 
-	env.put("ip-list=crowdsec", cs)
-	if rec := env.do("GET", "/api/config/candidate/ip-list", nil); strings.Contains(rec.Body.String(), key) {
+	env.put("objects/ip-list=crowdsec", cs)
+	if rec := env.do("GET", "/api/config/candidate/objects/ip-list", nil); strings.Contains(rec.Body.String(), key) {
 		t.Errorf("the key read back: %s", rec.Body)
 	}
-	env.put("ip-list=drop", map[string]any{"url": "https://example.com/drop.txt", "username": "u", "password": "p"})
+	env.put("objects/ip-list=drop", map[string]any{"url": "https://example.com/drop.txt", "username": "u", "password": "p"})
 
 	// Rules take IP lists; NAT rules and other address fields don't.
-	rule := env.post("instance=main/rule", map[string]any{"chain": "input", "in-interfaces": []string{"wan"}, "src-addrs": []string{"@crowdsec", "@drop", "192.0.2.0/24"}, "action": "drop"})
-	if rec := env.cfg("POST", "instance=main/rule", map[string]any{"chain": "input", "src-addrs": []string{"@nope"}, "action": "drop"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no IP list nope") {
+	rule := env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "in-interfaces": []string{"wan"}, "src-addrs": []string{"@crowdsec", "@drop", "192.0.2.0/24"}, "action": "drop"})
+	if rec := env.cfg("POST", "instance=main/firewall/rules/rule", map[string]any{"chain": "input", "src-addrs": []string{"@nope"}, "action": "drop"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no IP list nope") {
 		t.Errorf("unknown list: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("POST", "instance=main/nat-rule", map[string]any{"kind": "masquerade", "out-interfaces": []string{"wan"}, "src-addrs": []string{"@drop"}}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("POST", "instance=main/firewall/nat/rule", map[string]any{"kind": "masquerade", "out-interfaces": []string{"wan"}, "src-addrs": []string{"@drop"}}); rec.Code != http.StatusBadRequest {
 		t.Errorf("list in NAT: %d %s", rec.Code, rec.Body)
 	}
 
@@ -108,11 +108,11 @@ func TestIPListsAndTasks(t *testing.T) {
 
 	// Renaming a list rewrites the rules and tasks; deleting one in use is
 	// refused.
-	env.mustCfg("POST", "ip-list=crowdsec?action=rename", map[string]any{"keys": []string{"cs"}})
-	if got := env.node("instance=main/rule=" + rule).LeafLists["src-addrs"]; strings.Join(got, " ") != "@cs @drop 192.0.2.0/24" {
+	env.mustCfg("POST", "objects/ip-list=crowdsec?action=rename", map[string]any{"keys": []string{"cs"}})
+	if got := env.node("instance=main/firewall/rules/rule=" + rule).LeafLists["src-addrs"]; strings.Join(got, " ") != "@cs @drop 192.0.2.0/24" {
 		t.Errorf("rule after rename: %v", got)
 	}
-	if rec := env.cfg("DELETE", "ip-list=cs", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "objects/ip-list=cs", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete in use: %d %s", rec.Code, rec.Body)
 	}
 
@@ -140,7 +140,7 @@ func TestIPListsAndTasks(t *testing.T) {
 	if rec := env.do("POST", "/api/config/candidate/task=backup?action=run", map[string]any{}); rec.Code != http.StatusAccepted || fake.ran != "backup" {
 		t.Errorf("run: %d %s %q", rec.Code, rec.Body, fake.ran)
 	}
-	if rec := env.do("POST", "/api/config/candidate/ip-list=drop?action=update", map[string]any{}); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "not deployed") {
+	if rec := env.do("POST", "/api/config/candidate/objects/ip-list=drop?action=update", map[string]any{}); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "not deployed") {
 		t.Errorf("refresh error: %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("POST", "/api/config/candidate/task=nope?action=run", map[string]any{}); rec.Code != http.StatusNotFound {
@@ -149,7 +149,7 @@ func TestIPListsAndTasks(t *testing.T) {
 	// A viewer runs neither.
 	env.create("/api/users", map[string]string{"username": "vic", "password": "a long password", "role": "viewer"})
 	env.login("vic", "a long password")
-	for _, p := range []string{"ip-list=drop?action=update", "task=backup?action=run"} {
+	for _, p := range []string{"objects/ip-list=drop?action=update", "task=backup?action=run"} {
 		if rec := env.do("POST", "/api/config/candidate/"+p, map[string]any{}); rec.Code != http.StatusForbidden {
 			t.Errorf("a viewer's %s: %d %s", p, rec.Code, rec.Body)
 		}
@@ -201,11 +201,11 @@ func TestIPListRefreshTasks(t *testing.T) {
 		}
 		return out
 	}
-	env.put("ip-list=drop", map[string]any{"url": "https://example.com/drop.txt"})
-	if rec := env.cfg("POST", "ip-list=drop?action=schedule", map[string]any{"schedule": "61 * * * *"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "refresh schedule") {
+	env.put("objects/ip-list=drop", map[string]any{"url": "https://example.com/drop.txt"})
+	if rec := env.cfg("POST", "objects/ip-list=drop?action=schedule", map[string]any{"schedule": "61 * * * *"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "refresh schedule") {
 		t.Errorf("bad schedule: %d %s", rec.Code, rec.Body)
 	}
-	env.mustCfg("POST", "ip-list=drop?action=schedule", map[string]any{"schedule": "17  3 * * *"})
+	env.mustCfg("POST", "objects/ip-list=drop?action=schedule", map[string]any{"schedule": "17  3 * * *"})
 	if task := env.node("task=drop"); task == nil || task.Leaf("schedule") != "17 3 * * *" || !on(task, "enabled") || task.Leaf("kind") != "iplist" || task.Leaf("ip-list") != "drop" {
 		t.Fatalf("tasks: %v", tasks())
 	}

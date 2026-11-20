@@ -346,3237 +346,3237 @@ ptNat64Prefix OBJECT-TYPE
         "/state/nat64/prefix"
     ::= { pt 5 }
 
-ptInstanceTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceEntry
+ptVirtualFirewallTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A virtual firewall: its own network namespace, routing table, firewall, DNS and DHCP server. The firewall's host (its root namespace) is not one of them: its configuration is at the top level. (/instance)"
+        "A virtual firewall: its own network namespace, routing table, firewall, DNS and DHCP server. The firewall's host (its root namespace) is not one of them: its configuration is at the top level. (/virtual-firewall)"
     ::= { portitorMIB 3 }
 
-ptInstanceEntry OBJECT-TYPE
-    SYNTAX PtInstanceEntry
+ptVirtualFirewallEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance."
-    INDEX { ptInstanceName }
-    ::= { ptInstanceTable 1 }
+        "A row of /virtual-firewall."
+    INDEX { ptVirtualFirewallName }
+    ::= { ptVirtualFirewallTable 1 }
 
-PtInstanceEntry ::= SEQUENCE {
-    ptInstanceName DisplayString,
-    ptInstanceStateVrrpError DisplayString,
-    ptInstanceStateBfdError DisplayString,
-    ptInstanceStateNtpError DisplayString,
-    ptInstanceStateNat64Error DisplayString,
-    ptInstanceStateNat64Prefix DisplayString
+PtVirtualFirewallEntry ::= SEQUENCE {
+    ptVirtualFirewallName DisplayString,
+    ptVirtualFirewallStateVrrpError DisplayString,
+    ptVirtualFirewallStateBfdError DisplayString,
+    ptVirtualFirewallStateNtpError DisplayString,
+    ptVirtualFirewallStateNat64Error DisplayString,
+    ptVirtualFirewallStateNat64Prefix DisplayString
 }
 
-ptInstanceName OBJECT-TYPE
+ptVirtualFirewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallEntry 1 }
 
-ptInstanceStateVrrpError OBJECT-TYPE
+ptVirtualFirewallStateVrrpError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/error"
-    ::= { ptInstanceEntry 2 }
+        "/virtual-firewall/state/vrrp/error"
+    ::= { ptVirtualFirewallEntry 2 }
 
-ptInstanceStateBfdError OBJECT-TYPE
+ptVirtualFirewallStateBfdError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/error"
-    ::= { ptInstanceEntry 3 }
+        "/virtual-firewall/state/bfd/error"
+    ::= { ptVirtualFirewallEntry 3 }
 
-ptInstanceStateNtpError OBJECT-TYPE
+ptVirtualFirewallStateNtpError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/error"
-    ::= { ptInstanceEntry 4 }
+        "/virtual-firewall/state/ntp/error"
+    ::= { ptVirtualFirewallEntry 4 }
 
-ptInstanceStateNat64Error OBJECT-TYPE
+ptVirtualFirewallStateNat64Error OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/error"
-    ::= { ptInstanceEntry 5 }
+        "/virtual-firewall/state/nat64/error"
+    ::= { ptVirtualFirewallEntry 5 }
 
-ptInstanceStateNat64Prefix OBJECT-TYPE
+ptVirtualFirewallStateNat64Prefix OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/prefix"
-    ::= { ptInstanceEntry 6 }
+        "/virtual-firewall/state/nat64/prefix"
+    ::= { ptVirtualFirewallEntry 6 }
 
-ptInstanceInterfacesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceInterfacesEntry
+ptVirtualFirewallInterfacesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallInterfacesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "The devices of the virtual firewall, configured ones and those made for them (VRFs, VRRP, NAT64). (/instance/state/interfaces)"
+        "The devices of the virtual firewall, configured ones and those made for them (VRFs, VRRP, NAT64). (/virtual-firewall/state/interfaces)"
     ::= { portitorMIB 4 }
 
-ptInstanceInterfacesEntry OBJECT-TYPE
-    SYNTAX PtInstanceInterfacesEntry
+ptVirtualFirewallInterfacesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallInterfacesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/interfaces."
-    INDEX { ptInstanceInterfacesInstanceName, ptInstanceInterfacesName }
-    ::= { ptInstanceInterfacesTable 1 }
+        "A row of /virtual-firewall/state/interfaces."
+    INDEX { ptVirtualFirewallInterfacesVirtual-firewallName, ptVirtualFirewallInterfacesName }
+    ::= { ptVirtualFirewallInterfacesTable 1 }
 
-PtInstanceInterfacesEntry ::= SEQUENCE {
-    ptInstanceInterfacesInstanceName DisplayString,
-    ptInstanceInterfacesName DisplayString,
-    ptInstanceInterfacesKind DisplayString,
-    ptInstanceInterfacesState DisplayString,
-    ptInstanceInterfacesMtu Integer32,
-    ptInstanceInterfacesMac DisplayString,
-    ptInstanceInterfacesAddresses DisplayString,
-    ptInstanceInterfacesRxBytes Counter64,
-    ptInstanceInterfacesTxBytes Counter64,
-    ptInstanceInterfacesRxPackets Counter64,
-    ptInstanceInterfacesTxPackets Counter64,
-    ptInstanceInterfacesRxErrors Counter64,
-    ptInstanceInterfacesTxErrors Counter64,
-    ptInstanceInterfacesRxDropped Counter64,
-    ptInstanceInterfacesTxDropped Counter64,
-    ptInstanceInterfacesRxOverErrors Counter64,
-    ptInstanceInterfacesRxMulticast Counter64,
-    ptInstanceInterfacesTxCarrierErrors Counter64,
-    ptInstanceInterfacesTxCollisions Counter64
+PtVirtualFirewallInterfacesEntry ::= SEQUENCE {
+    ptVirtualFirewallInterfacesVirtual-firewallName DisplayString,
+    ptVirtualFirewallInterfacesName DisplayString,
+    ptVirtualFirewallInterfacesKind DisplayString,
+    ptVirtualFirewallInterfacesState DisplayString,
+    ptVirtualFirewallInterfacesMtu Integer32,
+    ptVirtualFirewallInterfacesMac DisplayString,
+    ptVirtualFirewallInterfacesAddresses DisplayString,
+    ptVirtualFirewallInterfacesRxBytes Counter64,
+    ptVirtualFirewallInterfacesTxBytes Counter64,
+    ptVirtualFirewallInterfacesRxPackets Counter64,
+    ptVirtualFirewallInterfacesTxPackets Counter64,
+    ptVirtualFirewallInterfacesRxErrors Counter64,
+    ptVirtualFirewallInterfacesTxErrors Counter64,
+    ptVirtualFirewallInterfacesRxDropped Counter64,
+    ptVirtualFirewallInterfacesTxDropped Counter64,
+    ptVirtualFirewallInterfacesRxOverErrors Counter64,
+    ptVirtualFirewallInterfacesRxMulticast Counter64,
+    ptVirtualFirewallInterfacesTxCarrierErrors Counter64,
+    ptVirtualFirewallInterfacesTxCollisions Counter64
 }
 
-ptInstanceInterfacesInstanceName OBJECT-TYPE
+ptVirtualFirewallInterfacesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceInterfacesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallInterfacesEntry 1 }
 
-ptInstanceInterfacesName OBJECT-TYPE
+ptVirtualFirewallInterfacesName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/name"
-    ::= { ptInstanceInterfacesEntry 2 }
+        "/virtual-firewall/state/interfaces/name"
+    ::= { ptVirtualFirewallInterfacesEntry 2 }
 
-ptInstanceInterfacesKind OBJECT-TYPE
+ptVirtualFirewallInterfacesKind OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/kind"
-    ::= { ptInstanceInterfacesEntry 3 }
+        "/virtual-firewall/state/interfaces/kind"
+    ::= { ptVirtualFirewallInterfacesEntry 3 }
 
-ptInstanceInterfacesState OBJECT-TYPE
+ptVirtualFirewallInterfacesState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "The operational state: up, down, unknown, lowerlayerdown. (/instance/state/interfaces/state)"
-    ::= { ptInstanceInterfacesEntry 4 }
+        "The operational state: up, down, unknown, lowerlayerdown. (/virtual-firewall/state/interfaces/state)"
+    ::= { ptVirtualFirewallInterfacesEntry 4 }
 
-ptInstanceInterfacesMtu OBJECT-TYPE
+ptVirtualFirewallInterfacesMtu OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/mtu"
-    ::= { ptInstanceInterfacesEntry 5 }
+        "/virtual-firewall/state/interfaces/mtu"
+    ::= { ptVirtualFirewallInterfacesEntry 5 }
 
-ptInstanceInterfacesMac OBJECT-TYPE
+ptVirtualFirewallInterfacesMac OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/mac"
-    ::= { ptInstanceInterfacesEntry 6 }
+        "/virtual-firewall/state/interfaces/mac"
+    ::= { ptVirtualFirewallInterfacesEntry 6 }
 
-ptInstanceInterfacesAddresses OBJECT-TYPE
+ptVirtualFirewallInterfacesAddresses OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/addresses"
-    ::= { ptInstanceInterfacesEntry 7 }
+        "/virtual-firewall/state/interfaces/addresses"
+    ::= { ptVirtualFirewallInterfacesEntry 7 }
 
-ptInstanceInterfacesRxBytes OBJECT-TYPE
+ptVirtualFirewallInterfacesRxBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/rx-bytes"
-    ::= { ptInstanceInterfacesEntry 8 }
+        "/virtual-firewall/state/interfaces/rx-bytes"
+    ::= { ptVirtualFirewallInterfacesEntry 8 }
 
-ptInstanceInterfacesTxBytes OBJECT-TYPE
+ptVirtualFirewallInterfacesTxBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/tx-bytes"
-    ::= { ptInstanceInterfacesEntry 9 }
+        "/virtual-firewall/state/interfaces/tx-bytes"
+    ::= { ptVirtualFirewallInterfacesEntry 9 }
 
-ptInstanceInterfacesRxPackets OBJECT-TYPE
+ptVirtualFirewallInterfacesRxPackets OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/rx-packets"
-    ::= { ptInstanceInterfacesEntry 10 }
+        "/virtual-firewall/state/interfaces/rx-packets"
+    ::= { ptVirtualFirewallInterfacesEntry 10 }
 
-ptInstanceInterfacesTxPackets OBJECT-TYPE
+ptVirtualFirewallInterfacesTxPackets OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/tx-packets"
-    ::= { ptInstanceInterfacesEntry 11 }
+        "/virtual-firewall/state/interfaces/tx-packets"
+    ::= { ptVirtualFirewallInterfacesEntry 11 }
 
-ptInstanceInterfacesRxErrors OBJECT-TYPE
+ptVirtualFirewallInterfacesRxErrors OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/rx-errors"
-    ::= { ptInstanceInterfacesEntry 12 }
+        "/virtual-firewall/state/interfaces/rx-errors"
+    ::= { ptVirtualFirewallInterfacesEntry 12 }
 
-ptInstanceInterfacesTxErrors OBJECT-TYPE
+ptVirtualFirewallInterfacesTxErrors OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/tx-errors"
-    ::= { ptInstanceInterfacesEntry 13 }
+        "/virtual-firewall/state/interfaces/tx-errors"
+    ::= { ptVirtualFirewallInterfacesEntry 13 }
 
-ptInstanceInterfacesRxDropped OBJECT-TYPE
+ptVirtualFirewallInterfacesRxDropped OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/rx-dropped"
-    ::= { ptInstanceInterfacesEntry 14 }
+        "/virtual-firewall/state/interfaces/rx-dropped"
+    ::= { ptVirtualFirewallInterfacesEntry 14 }
 
-ptInstanceInterfacesTxDropped OBJECT-TYPE
+ptVirtualFirewallInterfacesTxDropped OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/tx-dropped"
-    ::= { ptInstanceInterfacesEntry 15 }
+        "/virtual-firewall/state/interfaces/tx-dropped"
+    ::= { ptVirtualFirewallInterfacesEntry 15 }
 
-ptInstanceInterfacesRxOverErrors OBJECT-TYPE
+ptVirtualFirewallInterfacesRxOverErrors OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/rx-over-errors"
-    ::= { ptInstanceInterfacesEntry 16 }
+        "/virtual-firewall/state/interfaces/rx-over-errors"
+    ::= { ptVirtualFirewallInterfacesEntry 16 }
 
-ptInstanceInterfacesRxMulticast OBJECT-TYPE
+ptVirtualFirewallInterfacesRxMulticast OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/rx-multicast"
-    ::= { ptInstanceInterfacesEntry 17 }
+        "/virtual-firewall/state/interfaces/rx-multicast"
+    ::= { ptVirtualFirewallInterfacesEntry 17 }
 
-ptInstanceInterfacesTxCarrierErrors OBJECT-TYPE
+ptVirtualFirewallInterfacesTxCarrierErrors OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/tx-carrier-errors"
-    ::= { ptInstanceInterfacesEntry 18 }
+        "/virtual-firewall/state/interfaces/tx-carrier-errors"
+    ::= { ptVirtualFirewallInterfacesEntry 18 }
 
-ptInstanceInterfacesTxCollisions OBJECT-TYPE
+ptVirtualFirewallInterfacesTxCollisions OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/interfaces/tx-collisions"
-    ::= { ptInstanceInterfacesEntry 19 }
+        "/virtual-firewall/state/interfaces/tx-collisions"
+    ::= { ptVirtualFirewallInterfacesEntry 19 }
 
-ptInstanceRoutesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceRoutesEntry
+ptVirtualFirewallRoutesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallRoutesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "The main table's routes. (/instance/state/routes)"
+        "The main table's routes. (/virtual-firewall/state/routes)"
     ::= { portitorMIB 5 }
 
-ptInstanceRoutesEntry OBJECT-TYPE
-    SYNTAX PtInstanceRoutesEntry
+ptVirtualFirewallRoutesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallRoutesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/routes."
-    INDEX { ptInstanceRoutesInstanceName, ptInstanceRoutesIndex }
-    ::= { ptInstanceRoutesTable 1 }
+        "A row of /virtual-firewall/state/routes."
+    INDEX { ptVirtualFirewallRoutesVirtual-firewallName, ptVirtualFirewallRoutesIndex }
+    ::= { ptVirtualFirewallRoutesTable 1 }
 
-PtInstanceRoutesEntry ::= SEQUENCE {
-    ptInstanceRoutesInstanceName DisplayString,
-    ptInstanceRoutesIndex Unsigned32,
-    ptInstanceRoutesDst DisplayString,
-    ptInstanceRoutesGateway DisplayString,
-    ptInstanceRoutesDev DisplayString,
-    ptInstanceRoutesProtocol DisplayString,
-    ptInstanceRoutesMetric Integer32
+PtVirtualFirewallRoutesEntry ::= SEQUENCE {
+    ptVirtualFirewallRoutesVirtual-firewallName DisplayString,
+    ptVirtualFirewallRoutesIndex Unsigned32,
+    ptVirtualFirewallRoutesDst DisplayString,
+    ptVirtualFirewallRoutesGateway DisplayString,
+    ptVirtualFirewallRoutesDev DisplayString,
+    ptVirtualFirewallRoutesProtocol DisplayString,
+    ptVirtualFirewallRoutesMetric Integer32
 }
 
-ptInstanceRoutesInstanceName OBJECT-TYPE
+ptVirtualFirewallRoutesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceRoutesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallRoutesEntry 1 }
 
-ptInstanceRoutesIndex OBJECT-TYPE
+ptVirtualFirewallRoutesIndex OBJECT-TYPE
     SYNTAX Unsigned32 (1..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
         "a row number"
-    ::= { ptInstanceRoutesEntry 2 }
+    ::= { ptVirtualFirewallRoutesEntry 2 }
 
-ptInstanceRoutesDst OBJECT-TYPE
+ptVirtualFirewallRoutesDst OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/routes/dst"
-    ::= { ptInstanceRoutesEntry 3 }
+        "/virtual-firewall/state/routes/dst"
+    ::= { ptVirtualFirewallRoutesEntry 3 }
 
-ptInstanceRoutesGateway OBJECT-TYPE
+ptVirtualFirewallRoutesGateway OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/routes/gateway"
-    ::= { ptInstanceRoutesEntry 4 }
+        "/virtual-firewall/state/routes/gateway"
+    ::= { ptVirtualFirewallRoutesEntry 4 }
 
-ptInstanceRoutesDev OBJECT-TYPE
+ptVirtualFirewallRoutesDev OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/routes/dev"
-    ::= { ptInstanceRoutesEntry 5 }
+        "/virtual-firewall/state/routes/dev"
+    ::= { ptVirtualFirewallRoutesEntry 5 }
 
-ptInstanceRoutesProtocol OBJECT-TYPE
+ptVirtualFirewallRoutesProtocol OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/routes/protocol"
-    ::= { ptInstanceRoutesEntry 6 }
+        "/virtual-firewall/state/routes/protocol"
+    ::= { ptVirtualFirewallRoutesEntry 6 }
 
-ptInstanceRoutesMetric OBJECT-TYPE
+ptVirtualFirewallRoutesMetric OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/routes/metric"
-    ::= { ptInstanceRoutesEntry 7 }
+        "/virtual-firewall/state/routes/metric"
+    ::= { ptVirtualFirewallRoutesEntry 7 }
 
-ptInstanceWireguardTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceWireguardEntry
+ptVirtualFirewallWireguardTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallWireguardEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard"
+        "/virtual-firewall/state/wireguard"
     ::= { portitorMIB 6 }
 
-ptInstanceWireguardEntry OBJECT-TYPE
-    SYNTAX PtInstanceWireguardEntry
+ptVirtualFirewallWireguardEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallWireguardEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/wireguard."
-    INDEX { ptInstanceWireguardInstanceName, ptInstanceWireguardInterface }
-    ::= { ptInstanceWireguardTable 1 }
+        "A row of /virtual-firewall/state/wireguard."
+    INDEX { ptVirtualFirewallWireguardVirtual-firewallName, ptVirtualFirewallWireguardInterface }
+    ::= { ptVirtualFirewallWireguardTable 1 }
 
-PtInstanceWireguardEntry ::= SEQUENCE {
-    ptInstanceWireguardInstanceName DisplayString,
-    ptInstanceWireguardInterface DisplayString,
-    ptInstanceWireguardPublicKey DisplayString,
-    ptInstanceWireguardListenPort Integer32
+PtVirtualFirewallWireguardEntry ::= SEQUENCE {
+    ptVirtualFirewallWireguardVirtual-firewallName DisplayString,
+    ptVirtualFirewallWireguardInterface DisplayString,
+    ptVirtualFirewallWireguardPublicKey DisplayString,
+    ptVirtualFirewallWireguardListenPort Integer32
 }
 
-ptInstanceWireguardInstanceName OBJECT-TYPE
+ptVirtualFirewallWireguardVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceWireguardEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallWireguardEntry 1 }
 
-ptInstanceWireguardInterface OBJECT-TYPE
+ptVirtualFirewallWireguardInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/interface"
-    ::= { ptInstanceWireguardEntry 2 }
+        "/virtual-firewall/state/wireguard/interface"
+    ::= { ptVirtualFirewallWireguardEntry 2 }
 
-ptInstanceWireguardPublicKey OBJECT-TYPE
+ptVirtualFirewallWireguardPublicKey OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/public-key"
-    ::= { ptInstanceWireguardEntry 3 }
+        "/virtual-firewall/state/wireguard/public-key"
+    ::= { ptVirtualFirewallWireguardEntry 3 }
 
-ptInstanceWireguardListenPort OBJECT-TYPE
+ptVirtualFirewallWireguardListenPort OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/listen-port"
-    ::= { ptInstanceWireguardEntry 4 }
+        "/virtual-firewall/state/wireguard/listen-port"
+    ::= { ptVirtualFirewallWireguardEntry 4 }
 
-ptInstanceWireguardPeersTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceWireguardPeersEntry
+ptVirtualFirewallWireguardPeersTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallWireguardPeersEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/peers"
+        "/virtual-firewall/state/wireguard/peers"
     ::= { portitorMIB 7 }
 
-ptInstanceWireguardPeersEntry OBJECT-TYPE
-    SYNTAX PtInstanceWireguardPeersEntry
+ptVirtualFirewallWireguardPeersEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallWireguardPeersEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/wireguard/peers."
-    INDEX { ptInstanceWireguardPeersInstanceName, ptInstanceWireguardPeersWireguardInterface, ptInstanceWireguardPeersPublicKey }
-    ::= { ptInstanceWireguardPeersTable 1 }
+        "A row of /virtual-firewall/state/wireguard/peers."
+    INDEX { ptVirtualFirewallWireguardPeersVirtual-firewallName, ptVirtualFirewallWireguardPeersWireguardInterface, ptVirtualFirewallWireguardPeersPublicKey }
+    ::= { ptVirtualFirewallWireguardPeersTable 1 }
 
-PtInstanceWireguardPeersEntry ::= SEQUENCE {
-    ptInstanceWireguardPeersInstanceName DisplayString,
-    ptInstanceWireguardPeersWireguardInterface DisplayString,
-    ptInstanceWireguardPeersPublicKey DisplayString,
-    ptInstanceWireguardPeersEndpoint DisplayString,
-    ptInstanceWireguardPeersAllowedIps DisplayString,
-    ptInstanceWireguardPeersLatestHandshake DisplayString,
-    ptInstanceWireguardPeersRxBytes Counter64,
-    ptInstanceWireguardPeersTxBytes Counter64,
-    ptInstanceWireguardPeersKeepalive Integer32
+PtVirtualFirewallWireguardPeersEntry ::= SEQUENCE {
+    ptVirtualFirewallWireguardPeersVirtual-firewallName DisplayString,
+    ptVirtualFirewallWireguardPeersWireguardInterface DisplayString,
+    ptVirtualFirewallWireguardPeersPublicKey DisplayString,
+    ptVirtualFirewallWireguardPeersEndpoint DisplayString,
+    ptVirtualFirewallWireguardPeersAllowedIps DisplayString,
+    ptVirtualFirewallWireguardPeersLatestHandshake DisplayString,
+    ptVirtualFirewallWireguardPeersRxBytes Counter64,
+    ptVirtualFirewallWireguardPeersTxBytes Counter64,
+    ptVirtualFirewallWireguardPeersKeepalive Integer32
 }
 
-ptInstanceWireguardPeersInstanceName OBJECT-TYPE
+ptVirtualFirewallWireguardPeersVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceWireguardPeersEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallWireguardPeersEntry 1 }
 
-ptInstanceWireguardPeersWireguardInterface OBJECT-TYPE
+ptVirtualFirewallWireguardPeersWireguardInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/interface"
-    ::= { ptInstanceWireguardPeersEntry 2 }
+        "/virtual-firewall/state/wireguard/interface"
+    ::= { ptVirtualFirewallWireguardPeersEntry 2 }
 
-ptInstanceWireguardPeersPublicKey OBJECT-TYPE
+ptVirtualFirewallWireguardPeersPublicKey OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/peers/public-key"
-    ::= { ptInstanceWireguardPeersEntry 3 }
+        "/virtual-firewall/state/wireguard/peers/public-key"
+    ::= { ptVirtualFirewallWireguardPeersEntry 3 }
 
-ptInstanceWireguardPeersEndpoint OBJECT-TYPE
+ptVirtualFirewallWireguardPeersEndpoint OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/peers/endpoint"
-    ::= { ptInstanceWireguardPeersEntry 4 }
+        "/virtual-firewall/state/wireguard/peers/endpoint"
+    ::= { ptVirtualFirewallWireguardPeersEntry 4 }
 
-ptInstanceWireguardPeersAllowedIps OBJECT-TYPE
+ptVirtualFirewallWireguardPeersAllowedIps OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/peers/allowed-ips"
-    ::= { ptInstanceWireguardPeersEntry 5 }
+        "/virtual-firewall/state/wireguard/peers/allowed-ips"
+    ::= { ptVirtualFirewallWireguardPeersEntry 5 }
 
-ptInstanceWireguardPeersLatestHandshake OBJECT-TYPE
+ptVirtualFirewallWireguardPeersLatestHandshake OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/peers/latest-handshake"
-    ::= { ptInstanceWireguardPeersEntry 6 }
+        "/virtual-firewall/state/wireguard/peers/latest-handshake"
+    ::= { ptVirtualFirewallWireguardPeersEntry 6 }
 
-ptInstanceWireguardPeersRxBytes OBJECT-TYPE
+ptVirtualFirewallWireguardPeersRxBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/peers/rx-bytes"
-    ::= { ptInstanceWireguardPeersEntry 7 }
+        "/virtual-firewall/state/wireguard/peers/rx-bytes"
+    ::= { ptVirtualFirewallWireguardPeersEntry 7 }
 
-ptInstanceWireguardPeersTxBytes OBJECT-TYPE
+ptVirtualFirewallWireguardPeersTxBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/peers/tx-bytes"
-    ::= { ptInstanceWireguardPeersEntry 8 }
+        "/virtual-firewall/state/wireguard/peers/tx-bytes"
+    ::= { ptVirtualFirewallWireguardPeersEntry 8 }
 
-ptInstanceWireguardPeersKeepalive OBJECT-TYPE
+ptVirtualFirewallWireguardPeersKeepalive OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/wireguard/peers/keepalive"
-    ::= { ptInstanceWireguardPeersEntry 9 }
+        "/virtual-firewall/state/wireguard/peers/keepalive"
+    ::= { ptVirtualFirewallWireguardPeersEntry 9 }
 
-ptInstanceServicesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceServicesEntry
+ptVirtualFirewallServicesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallServicesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "The virtual firewall's daemons (named, dhcpd, frr, ...). (/instance/state/services)"
+        "The virtual firewall's daemons (named, dhcpd, frr, ...). (/virtual-firewall/state/services)"
     ::= { portitorMIB 8 }
 
-ptInstanceServicesEntry OBJECT-TYPE
-    SYNTAX PtInstanceServicesEntry
+ptVirtualFirewallServicesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallServicesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/services."
-    INDEX { ptInstanceServicesInstanceName, ptInstanceServicesName }
-    ::= { ptInstanceServicesTable 1 }
+        "A row of /virtual-firewall/state/services."
+    INDEX { ptVirtualFirewallServicesVirtual-firewallName, ptVirtualFirewallServicesName }
+    ::= { ptVirtualFirewallServicesTable 1 }
 
-PtInstanceServicesEntry ::= SEQUENCE {
-    ptInstanceServicesInstanceName DisplayString,
-    ptInstanceServicesName DisplayString,
-    ptInstanceServicesState DisplayString
+PtVirtualFirewallServicesEntry ::= SEQUENCE {
+    ptVirtualFirewallServicesVirtual-firewallName DisplayString,
+    ptVirtualFirewallServicesName DisplayString,
+    ptVirtualFirewallServicesState DisplayString
 }
 
-ptInstanceServicesInstanceName OBJECT-TYPE
+ptVirtualFirewallServicesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceServicesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallServicesEntry 1 }
 
-ptInstanceServicesName OBJECT-TYPE
+ptVirtualFirewallServicesName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/services/name"
-    ::= { ptInstanceServicesEntry 2 }
+        "/virtual-firewall/state/services/name"
+    ::= { ptVirtualFirewallServicesEntry 2 }
 
-ptInstanceServicesState OBJECT-TYPE
+ptVirtualFirewallServicesState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "systemd's: active, inactive, failed, ... (/instance/state/services/state)"
-    ::= { ptInstanceServicesEntry 3 }
+        "systemd's: active, inactive, failed, ... (/virtual-firewall/state/services/state)"
+    ::= { ptVirtualFirewallServicesEntry 3 }
 
-ptInstanceDhcpClientLeasesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceDhcpClientLeasesEntry
+ptVirtualFirewallDhcpClientLeasesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallDhcpClientLeasesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "What the DHCP clients got. (/instance/state/dhcp-client-leases)"
+        "What the DHCP clients got. (/virtual-firewall/state/dhcp-client-leases)"
     ::= { portitorMIB 9 }
 
-ptInstanceDhcpClientLeasesEntry OBJECT-TYPE
-    SYNTAX PtInstanceDhcpClientLeasesEntry
+ptVirtualFirewallDhcpClientLeasesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallDhcpClientLeasesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/dhcp-client-leases."
-    INDEX { ptInstanceDhcpClientLeasesInstanceName, ptInstanceDhcpClientLeasesInterface, ptInstanceDhcpClientLeasesFamily }
-    ::= { ptInstanceDhcpClientLeasesTable 1 }
+        "A row of /virtual-firewall/state/dhcp-client-leases."
+    INDEX { ptVirtualFirewallDhcpClientLeasesVirtual-firewallName, ptVirtualFirewallDhcpClientLeasesInterface, ptVirtualFirewallDhcpClientLeasesFamily }
+    ::= { ptVirtualFirewallDhcpClientLeasesTable 1 }
 
-PtInstanceDhcpClientLeasesEntry ::= SEQUENCE {
-    ptInstanceDhcpClientLeasesInstanceName DisplayString,
-    ptInstanceDhcpClientLeasesInterface DisplayString,
-    ptInstanceDhcpClientLeasesFamily DisplayString,
-    ptInstanceDhcpClientLeasesState DisplayString,
-    ptInstanceDhcpClientLeasesAddress DisplayString,
-    ptInstanceDhcpClientLeasesPrefixes DisplayString,
-    ptInstanceDhcpClientLeasesRouter DisplayString,
-    ptInstanceDhcpClientLeasesDns DisplayString,
-    ptInstanceDhcpClientLeasesServer DisplayString,
-    ptInstanceDhcpClientLeasesObtained DisplayString,
-    ptInstanceDhcpClientLeasesExpires DisplayString,
-    ptInstanceDhcpClientLeasesLastError DisplayString
+PtVirtualFirewallDhcpClientLeasesEntry ::= SEQUENCE {
+    ptVirtualFirewallDhcpClientLeasesVirtual-firewallName DisplayString,
+    ptVirtualFirewallDhcpClientLeasesInterface DisplayString,
+    ptVirtualFirewallDhcpClientLeasesFamily DisplayString,
+    ptVirtualFirewallDhcpClientLeasesState DisplayString,
+    ptVirtualFirewallDhcpClientLeasesAddress DisplayString,
+    ptVirtualFirewallDhcpClientLeasesPrefixes DisplayString,
+    ptVirtualFirewallDhcpClientLeasesRouter DisplayString,
+    ptVirtualFirewallDhcpClientLeasesDns DisplayString,
+    ptVirtualFirewallDhcpClientLeasesServer DisplayString,
+    ptVirtualFirewallDhcpClientLeasesObtained DisplayString,
+    ptVirtualFirewallDhcpClientLeasesExpires DisplayString,
+    ptVirtualFirewallDhcpClientLeasesLastError DisplayString
 }
 
-ptInstanceDhcpClientLeasesInstanceName OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceDhcpClientLeasesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 1 }
 
-ptInstanceDhcpClientLeasesInterface OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-client-leases/interface"
-    ::= { ptInstanceDhcpClientLeasesEntry 2 }
+        "/virtual-firewall/state/dhcp-client-leases/interface"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 2 }
 
-ptInstanceDhcpClientLeasesFamily OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesFamily OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "ipv4 or ipv6. (/instance/state/dhcp-client-leases/family)"
-    ::= { ptInstanceDhcpClientLeasesEntry 3 }
+        "ipv4 or ipv6. (/virtual-firewall/state/dhcp-client-leases/family)"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 3 }
 
-ptInstanceDhcpClientLeasesState OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "requesting, bound or error. (/instance/state/dhcp-client-leases/state)"
-    ::= { ptInstanceDhcpClientLeasesEntry 4 }
+        "requesting, bound or error. (/virtual-firewall/state/dhcp-client-leases/state)"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 4 }
 
-ptInstanceDhcpClientLeasesAddress OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesAddress OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-client-leases/address"
-    ::= { ptInstanceDhcpClientLeasesEntry 5 }
+        "/virtual-firewall/state/dhcp-client-leases/address"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 5 }
 
-ptInstanceDhcpClientLeasesPrefixes OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesPrefixes OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "Prefixes delegated (DHCPv6). (/instance/state/dhcp-client-leases/prefixes)"
-    ::= { ptInstanceDhcpClientLeasesEntry 6 }
+        "Prefixes delegated (DHCPv6). (/virtual-firewall/state/dhcp-client-leases/prefixes)"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 6 }
 
-ptInstanceDhcpClientLeasesRouter OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesRouter OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-client-leases/router"
-    ::= { ptInstanceDhcpClientLeasesEntry 7 }
+        "/virtual-firewall/state/dhcp-client-leases/router"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 7 }
 
-ptInstanceDhcpClientLeasesDns OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesDns OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-client-leases/dns"
-    ::= { ptInstanceDhcpClientLeasesEntry 8 }
+        "/virtual-firewall/state/dhcp-client-leases/dns"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 8 }
 
-ptInstanceDhcpClientLeasesServer OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesServer OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-client-leases/server"
-    ::= { ptInstanceDhcpClientLeasesEntry 9 }
+        "/virtual-firewall/state/dhcp-client-leases/server"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 9 }
 
-ptInstanceDhcpClientLeasesObtained OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesObtained OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-client-leases/obtained"
-    ::= { ptInstanceDhcpClientLeasesEntry 10 }
+        "/virtual-firewall/state/dhcp-client-leases/obtained"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 10 }
 
-ptInstanceDhcpClientLeasesExpires OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesExpires OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-client-leases/expires"
-    ::= { ptInstanceDhcpClientLeasesEntry 11 }
+        "/virtual-firewall/state/dhcp-client-leases/expires"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 11 }
 
-ptInstanceDhcpClientLeasesLastError OBJECT-TYPE
+ptVirtualFirewallDhcpClientLeasesLastError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-client-leases/last-error"
-    ::= { ptInstanceDhcpClientLeasesEntry 12 }
+        "/virtual-firewall/state/dhcp-client-leases/last-error"
+    ::= { ptVirtualFirewallDhcpClientLeasesEntry 12 }
 
-ptInstanceDhcpServerLeasesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceDhcpServerLeasesEntry
+ptVirtualFirewallDhcpServerLeasesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallDhcpServerLeasesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "What the DHCP server gave out. (/instance/state/dhcp-server-leases)"
+        "What the DHCP server gave out. (/virtual-firewall/state/dhcp-server-leases)"
     ::= { portitorMIB 10 }
 
-ptInstanceDhcpServerLeasesEntry OBJECT-TYPE
-    SYNTAX PtInstanceDhcpServerLeasesEntry
+ptVirtualFirewallDhcpServerLeasesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallDhcpServerLeasesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/dhcp-server-leases."
-    INDEX { ptInstanceDhcpServerLeasesInstanceName, ptInstanceDhcpServerLeasesAddress }
-    ::= { ptInstanceDhcpServerLeasesTable 1 }
+        "A row of /virtual-firewall/state/dhcp-server-leases."
+    INDEX { ptVirtualFirewallDhcpServerLeasesVirtual-firewallName, ptVirtualFirewallDhcpServerLeasesAddress }
+    ::= { ptVirtualFirewallDhcpServerLeasesTable 1 }
 
-PtInstanceDhcpServerLeasesEntry ::= SEQUENCE {
-    ptInstanceDhcpServerLeasesInstanceName DisplayString,
-    ptInstanceDhcpServerLeasesAddress DisplayString,
-    ptInstanceDhcpServerLeasesMac DisplayString,
-    ptInstanceDhcpServerLeasesHostname DisplayString,
-    ptInstanceDhcpServerLeasesExpires DisplayString
+PtVirtualFirewallDhcpServerLeasesEntry ::= SEQUENCE {
+    ptVirtualFirewallDhcpServerLeasesVirtual-firewallName DisplayString,
+    ptVirtualFirewallDhcpServerLeasesAddress DisplayString,
+    ptVirtualFirewallDhcpServerLeasesMac DisplayString,
+    ptVirtualFirewallDhcpServerLeasesHostname DisplayString,
+    ptVirtualFirewallDhcpServerLeasesExpires DisplayString
 }
 
-ptInstanceDhcpServerLeasesInstanceName OBJECT-TYPE
+ptVirtualFirewallDhcpServerLeasesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceDhcpServerLeasesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallDhcpServerLeasesEntry 1 }
 
-ptInstanceDhcpServerLeasesAddress OBJECT-TYPE
+ptVirtualFirewallDhcpServerLeasesAddress OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-server-leases/address"
-    ::= { ptInstanceDhcpServerLeasesEntry 2 }
+        "/virtual-firewall/state/dhcp-server-leases/address"
+    ::= { ptVirtualFirewallDhcpServerLeasesEntry 2 }
 
-ptInstanceDhcpServerLeasesMac OBJECT-TYPE
+ptVirtualFirewallDhcpServerLeasesMac OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-server-leases/mac"
-    ::= { ptInstanceDhcpServerLeasesEntry 3 }
+        "/virtual-firewall/state/dhcp-server-leases/mac"
+    ::= { ptVirtualFirewallDhcpServerLeasesEntry 3 }
 
-ptInstanceDhcpServerLeasesHostname OBJECT-TYPE
+ptVirtualFirewallDhcpServerLeasesHostname OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-server-leases/hostname"
-    ::= { ptInstanceDhcpServerLeasesEntry 4 }
+        "/virtual-firewall/state/dhcp-server-leases/hostname"
+    ::= { ptVirtualFirewallDhcpServerLeasesEntry 4 }
 
-ptInstanceDhcpServerLeasesExpires OBJECT-TYPE
+ptVirtualFirewallDhcpServerLeasesExpires OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/dhcp-server-leases/expires"
-    ::= { ptInstanceDhcpServerLeasesEntry 5 }
+        "/virtual-firewall/state/dhcp-server-leases/expires"
+    ::= { ptVirtualFirewallDhcpServerLeasesEntry 5 }
 
-ptInstanceIpNeighboursTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceIpNeighboursEntry
+ptVirtualFirewallIpNeighboursTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallIpNeighboursEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "ARP and neighbour discovery. (/instance/state/ip-neighbours)"
+        "ARP and neighbour discovery. (/virtual-firewall/state/ip-neighbours)"
     ::= { portitorMIB 11 }
 
-ptInstanceIpNeighboursEntry OBJECT-TYPE
-    SYNTAX PtInstanceIpNeighboursEntry
+ptVirtualFirewallIpNeighboursEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallIpNeighboursEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/ip-neighbours."
-    INDEX { ptInstanceIpNeighboursInstanceName, ptInstanceIpNeighboursInterface, ptInstanceIpNeighboursAddress }
-    ::= { ptInstanceIpNeighboursTable 1 }
+        "A row of /virtual-firewall/state/ip-neighbours."
+    INDEX { ptVirtualFirewallIpNeighboursVirtual-firewallName, ptVirtualFirewallIpNeighboursInterface, ptVirtualFirewallIpNeighboursAddress }
+    ::= { ptVirtualFirewallIpNeighboursTable 1 }
 
-PtInstanceIpNeighboursEntry ::= SEQUENCE {
-    ptInstanceIpNeighboursInstanceName DisplayString,
-    ptInstanceIpNeighboursInterface DisplayString,
-    ptInstanceIpNeighboursAddress DisplayString,
-    ptInstanceIpNeighboursFamily DisplayString,
-    ptInstanceIpNeighboursMac DisplayString,
-    ptInstanceIpNeighboursState DisplayString,
-    ptInstanceIpNeighboursRouter TruthValue,
-    ptInstanceIpNeighboursVrf DisplayString
+PtVirtualFirewallIpNeighboursEntry ::= SEQUENCE {
+    ptVirtualFirewallIpNeighboursVirtual-firewallName DisplayString,
+    ptVirtualFirewallIpNeighboursInterface DisplayString,
+    ptVirtualFirewallIpNeighboursAddress DisplayString,
+    ptVirtualFirewallIpNeighboursFamily DisplayString,
+    ptVirtualFirewallIpNeighboursMac DisplayString,
+    ptVirtualFirewallIpNeighboursState DisplayString,
+    ptVirtualFirewallIpNeighboursRouter TruthValue,
+    ptVirtualFirewallIpNeighboursVrf DisplayString
 }
 
-ptInstanceIpNeighboursInstanceName OBJECT-TYPE
+ptVirtualFirewallIpNeighboursVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceIpNeighboursEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallIpNeighboursEntry 1 }
 
-ptInstanceIpNeighboursInterface OBJECT-TYPE
+ptVirtualFirewallIpNeighboursInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ip-neighbours/interface"
-    ::= { ptInstanceIpNeighboursEntry 2 }
+        "/virtual-firewall/state/ip-neighbours/interface"
+    ::= { ptVirtualFirewallIpNeighboursEntry 2 }
 
-ptInstanceIpNeighboursAddress OBJECT-TYPE
+ptVirtualFirewallIpNeighboursAddress OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ip-neighbours/address"
-    ::= { ptInstanceIpNeighboursEntry 3 }
+        "/virtual-firewall/state/ip-neighbours/address"
+    ::= { ptVirtualFirewallIpNeighboursEntry 3 }
 
-ptInstanceIpNeighboursFamily OBJECT-TYPE
+ptVirtualFirewallIpNeighboursFamily OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ip-neighbours/family"
-    ::= { ptInstanceIpNeighboursEntry 4 }
+        "/virtual-firewall/state/ip-neighbours/family"
+    ::= { ptVirtualFirewallIpNeighboursEntry 4 }
 
-ptInstanceIpNeighboursMac OBJECT-TYPE
+ptVirtualFirewallIpNeighboursMac OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ip-neighbours/mac"
-    ::= { ptInstanceIpNeighboursEntry 5 }
+        "/virtual-firewall/state/ip-neighbours/mac"
+    ::= { ptVirtualFirewallIpNeighboursEntry 5 }
 
-ptInstanceIpNeighboursState OBJECT-TYPE
+ptVirtualFirewallIpNeighboursState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "reachable, stale, delay, probe, failed, incomplete, permanent, noarp. (/instance/state/ip-neighbours/state)"
-    ::= { ptInstanceIpNeighboursEntry 6 }
+        "reachable, stale, delay, probe, failed, incomplete, permanent, noarp. (/virtual-firewall/state/ip-neighbours/state)"
+    ::= { ptVirtualFirewallIpNeighboursEntry 6 }
 
-ptInstanceIpNeighboursRouter OBJECT-TYPE
+ptVirtualFirewallIpNeighboursRouter OBJECT-TYPE
     SYNTAX TruthValue
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ip-neighbours/router"
-    ::= { ptInstanceIpNeighboursEntry 7 }
+        "/virtual-firewall/state/ip-neighbours/router"
+    ::= { ptVirtualFirewallIpNeighboursEntry 7 }
 
-ptInstanceIpNeighboursVrf OBJECT-TYPE
+ptVirtualFirewallIpNeighboursVrf OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ip-neighbours/vrf"
-    ::= { ptInstanceIpNeighboursEntry 8 }
+        "/virtual-firewall/state/ip-neighbours/vrf"
+    ::= { ptVirtualFirewallIpNeighboursEntry 8 }
 
-ptInstanceLldpNeighboursTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceLldpNeighboursEntry
+ptVirtualFirewallLldpNeighboursTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallLldpNeighboursEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours"
+        "/virtual-firewall/state/lldp-neighbours"
     ::= { portitorMIB 12 }
 
-ptInstanceLldpNeighboursEntry OBJECT-TYPE
-    SYNTAX PtInstanceLldpNeighboursEntry
+ptVirtualFirewallLldpNeighboursEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallLldpNeighboursEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/lldp-neighbours."
-    INDEX { ptInstanceLldpNeighboursInstanceName, ptInstanceLldpNeighboursInterface, ptInstanceLldpNeighboursSourceMac }
-    ::= { ptInstanceLldpNeighboursTable 1 }
+        "A row of /virtual-firewall/state/lldp-neighbours."
+    INDEX { ptVirtualFirewallLldpNeighboursVirtual-firewallName, ptVirtualFirewallLldpNeighboursInterface, ptVirtualFirewallLldpNeighboursSourceMac }
+    ::= { ptVirtualFirewallLldpNeighboursTable 1 }
 
-PtInstanceLldpNeighboursEntry ::= SEQUENCE {
-    ptInstanceLldpNeighboursInstanceName DisplayString,
-    ptInstanceLldpNeighboursInterface DisplayString,
-    ptInstanceLldpNeighboursSourceMac DisplayString,
-    ptInstanceLldpNeighboursChassisId DisplayString,
-    ptInstanceLldpNeighboursChassisIdSubtype DisplayString,
-    ptInstanceLldpNeighboursPortId DisplayString,
-    ptInstanceLldpNeighboursPortIdSubtype DisplayString,
-    ptInstanceLldpNeighboursTtl Integer32,
-    ptInstanceLldpNeighboursPortDescription DisplayString,
-    ptInstanceLldpNeighboursSystemName DisplayString,
-    ptInstanceLldpNeighboursSystemDescription DisplayString
+PtVirtualFirewallLldpNeighboursEntry ::= SEQUENCE {
+    ptVirtualFirewallLldpNeighboursVirtual-firewallName DisplayString,
+    ptVirtualFirewallLldpNeighboursInterface DisplayString,
+    ptVirtualFirewallLldpNeighboursSourceMac DisplayString,
+    ptVirtualFirewallLldpNeighboursChassisId DisplayString,
+    ptVirtualFirewallLldpNeighboursChassisIdSubtype DisplayString,
+    ptVirtualFirewallLldpNeighboursPortId DisplayString,
+    ptVirtualFirewallLldpNeighboursPortIdSubtype DisplayString,
+    ptVirtualFirewallLldpNeighboursTtl Integer32,
+    ptVirtualFirewallLldpNeighboursPortDescription DisplayString,
+    ptVirtualFirewallLldpNeighboursSystemName DisplayString,
+    ptVirtualFirewallLldpNeighboursSystemDescription DisplayString
 }
 
-ptInstanceLldpNeighboursInstanceName OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceLldpNeighboursEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 1 }
 
-ptInstanceLldpNeighboursInterface OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/interface"
-    ::= { ptInstanceLldpNeighboursEntry 2 }
+        "/virtual-firewall/state/lldp-neighbours/interface"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 2 }
 
-ptInstanceLldpNeighboursSourceMac OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursSourceMac OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/source-mac"
-    ::= { ptInstanceLldpNeighboursEntry 3 }
+        "/virtual-firewall/state/lldp-neighbours/source-mac"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 3 }
 
-ptInstanceLldpNeighboursChassisId OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursChassisId OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/chassis-id"
-    ::= { ptInstanceLldpNeighboursEntry 4 }
+        "/virtual-firewall/state/lldp-neighbours/chassis-id"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 4 }
 
-ptInstanceLldpNeighboursChassisIdSubtype OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursChassisIdSubtype OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/chassis-id-subtype"
-    ::= { ptInstanceLldpNeighboursEntry 5 }
+        "/virtual-firewall/state/lldp-neighbours/chassis-id-subtype"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 5 }
 
-ptInstanceLldpNeighboursPortId OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursPortId OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/port-id"
-    ::= { ptInstanceLldpNeighboursEntry 6 }
+        "/virtual-firewall/state/lldp-neighbours/port-id"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 6 }
 
-ptInstanceLldpNeighboursPortIdSubtype OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursPortIdSubtype OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/port-id-subtype"
-    ::= { ptInstanceLldpNeighboursEntry 7 }
+        "/virtual-firewall/state/lldp-neighbours/port-id-subtype"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 7 }
 
-ptInstanceLldpNeighboursTtl OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursTtl OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/ttl"
-    ::= { ptInstanceLldpNeighboursEntry 8 }
+        "/virtual-firewall/state/lldp-neighbours/ttl"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 8 }
 
-ptInstanceLldpNeighboursPortDescription OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursPortDescription OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/port-description"
-    ::= { ptInstanceLldpNeighboursEntry 9 }
+        "/virtual-firewall/state/lldp-neighbours/port-description"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 9 }
 
-ptInstanceLldpNeighboursSystemName OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursSystemName OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/system-name"
-    ::= { ptInstanceLldpNeighboursEntry 10 }
+        "/virtual-firewall/state/lldp-neighbours/system-name"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 10 }
 
-ptInstanceLldpNeighboursSystemDescription OBJECT-TYPE
+ptVirtualFirewallLldpNeighboursSystemDescription OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/lldp-neighbours/system-description"
-    ::= { ptInstanceLldpNeighboursEntry 11 }
+        "/virtual-firewall/state/lldp-neighbours/system-description"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 11 }
 
-ptInstanceRulesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceRulesEntry
+ptVirtualFirewallRulesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallRulesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "The traffic of the connections each filter rule accepted, since it was last applied. (/instance/state/rules)"
+        "The traffic of the connections each filter rule accepted, since it was last applied. (/virtual-firewall/state/rules)"
     ::= { portitorMIB 13 }
 
-ptInstanceRulesEntry OBJECT-TYPE
-    SYNTAX PtInstanceRulesEntry
+ptVirtualFirewallRulesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallRulesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/rules."
-    INDEX { ptInstanceRulesInstanceName, ptInstanceRulesId }
-    ::= { ptInstanceRulesTable 1 }
+        "A row of /virtual-firewall/state/rules."
+    INDEX { ptVirtualFirewallRulesVirtual-firewallName, ptVirtualFirewallRulesId }
+    ::= { ptVirtualFirewallRulesTable 1 }
 
-PtInstanceRulesEntry ::= SEQUENCE {
-    ptInstanceRulesInstanceName DisplayString,
-    ptInstanceRulesId Unsigned32,
-    ptInstanceRulesOrigPackets Counter64,
-    ptInstanceRulesOrigBytes Counter64,
-    ptInstanceRulesReplyPackets Counter64,
-    ptInstanceRulesReplyBytes Counter64
+PtVirtualFirewallRulesEntry ::= SEQUENCE {
+    ptVirtualFirewallRulesVirtual-firewallName DisplayString,
+    ptVirtualFirewallRulesId Unsigned32,
+    ptVirtualFirewallRulesOrigPackets Counter64,
+    ptVirtualFirewallRulesOrigBytes Counter64,
+    ptVirtualFirewallRulesReplyPackets Counter64,
+    ptVirtualFirewallRulesReplyBytes Counter64
 }
 
-ptInstanceRulesInstanceName OBJECT-TYPE
+ptVirtualFirewallRulesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceRulesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallRulesEntry 1 }
 
-ptInstanceRulesId OBJECT-TYPE
+ptVirtualFirewallRulesId OBJECT-TYPE
     SYNTAX Unsigned32 (0..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/rules/id"
-    ::= { ptInstanceRulesEntry 2 }
+        "/virtual-firewall/state/rules/id"
+    ::= { ptVirtualFirewallRulesEntry 2 }
 
-ptInstanceRulesOrigPackets OBJECT-TYPE
+ptVirtualFirewallRulesOrigPackets OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rules/orig-packets"
-    ::= { ptInstanceRulesEntry 3 }
+        "/virtual-firewall/state/rules/orig-packets"
+    ::= { ptVirtualFirewallRulesEntry 3 }
 
-ptInstanceRulesOrigBytes OBJECT-TYPE
+ptVirtualFirewallRulesOrigBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rules/orig-bytes"
-    ::= { ptInstanceRulesEntry 4 }
+        "/virtual-firewall/state/rules/orig-bytes"
+    ::= { ptVirtualFirewallRulesEntry 4 }
 
-ptInstanceRulesReplyPackets OBJECT-TYPE
+ptVirtualFirewallRulesReplyPackets OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rules/reply-packets"
-    ::= { ptInstanceRulesEntry 5 }
+        "/virtual-firewall/state/rules/reply-packets"
+    ::= { ptVirtualFirewallRulesEntry 5 }
 
-ptInstanceRulesReplyBytes OBJECT-TYPE
+ptVirtualFirewallRulesReplyBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rules/reply-bytes"
-    ::= { ptInstanceRulesEntry 6 }
+        "/virtual-firewall/state/rules/reply-bytes"
+    ::= { ptVirtualFirewallRulesEntry 6 }
 
-ptInstanceBgpTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceBgpEntry
+ptVirtualFirewallBgpTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallBgpEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp"
+        "/virtual-firewall/state/bgp"
     ::= { portitorMIB 14 }
 
-ptInstanceBgpEntry OBJECT-TYPE
-    SYNTAX PtInstanceBgpEntry
+ptVirtualFirewallBgpEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallBgpEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/bgp."
-    INDEX { ptInstanceBgpInstanceName, ptInstanceBgpVrf }
-    ::= { ptInstanceBgpTable 1 }
+        "A row of /virtual-firewall/state/bgp."
+    INDEX { ptVirtualFirewallBgpVirtual-firewallName, ptVirtualFirewallBgpVrf }
+    ::= { ptVirtualFirewallBgpTable 1 }
 
-PtInstanceBgpEntry ::= SEQUENCE {
-    ptInstanceBgpInstanceName DisplayString,
-    ptInstanceBgpVrf DisplayString,
-    ptInstanceBgpRouterId DisplayString,
-    ptInstanceBgpAsn Unsigned32,
-    ptInstanceBgpError DisplayString
+PtVirtualFirewallBgpEntry ::= SEQUENCE {
+    ptVirtualFirewallBgpVirtual-firewallName DisplayString,
+    ptVirtualFirewallBgpVrf DisplayString,
+    ptVirtualFirewallBgpRouterId DisplayString,
+    ptVirtualFirewallBgpAsn Unsigned32,
+    ptVirtualFirewallBgpError DisplayString
 }
 
-ptInstanceBgpInstanceName OBJECT-TYPE
+ptVirtualFirewallBgpVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceBgpEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallBgpEntry 1 }
 
-ptInstanceBgpVrf OBJECT-TYPE
+ptVirtualFirewallBgpVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "The VRF, main for the main table. (/instance/state/bgp/vrf)"
-    ::= { ptInstanceBgpEntry 2 }
+        "The VRF, main for the main table. (/virtual-firewall/state/bgp/vrf)"
+    ::= { ptVirtualFirewallBgpEntry 2 }
 
-ptInstanceBgpRouterId OBJECT-TYPE
+ptVirtualFirewallBgpRouterId OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/router-id"
-    ::= { ptInstanceBgpEntry 3 }
+        "/virtual-firewall/state/bgp/router-id"
+    ::= { ptVirtualFirewallBgpEntry 3 }
 
-ptInstanceBgpAsn OBJECT-TYPE
+ptVirtualFirewallBgpAsn OBJECT-TYPE
     SYNTAX Unsigned32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/asn"
-    ::= { ptInstanceBgpEntry 4 }
+        "/virtual-firewall/state/bgp/asn"
+    ::= { ptVirtualFirewallBgpEntry 4 }
 
-ptInstanceBgpError OBJECT-TYPE
+ptVirtualFirewallBgpError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "Why FRR could not be asked. (/instance/state/bgp/error)"
-    ::= { ptInstanceBgpEntry 5 }
+        "Why FRR could not be asked. (/virtual-firewall/state/bgp/error)"
+    ::= { ptVirtualFirewallBgpEntry 5 }
 
-ptInstanceBgpPeersTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceBgpPeersEntry
+ptVirtualFirewallBgpPeersTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallBgpPeersEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers"
+        "/virtual-firewall/state/bgp/peers"
     ::= { portitorMIB 15 }
 
-ptInstanceBgpPeersEntry OBJECT-TYPE
-    SYNTAX PtInstanceBgpPeersEntry
+ptVirtualFirewallBgpPeersEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallBgpPeersEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/bgp/peers."
-    INDEX { ptInstanceBgpPeersInstanceName, ptInstanceBgpPeersBgpVrf, ptInstanceBgpPeersAddress }
-    ::= { ptInstanceBgpPeersTable 1 }
+        "A row of /virtual-firewall/state/bgp/peers."
+    INDEX { ptVirtualFirewallBgpPeersVirtual-firewallName, ptVirtualFirewallBgpPeersBgpVrf, ptVirtualFirewallBgpPeersAddress }
+    ::= { ptVirtualFirewallBgpPeersTable 1 }
 
-PtInstanceBgpPeersEntry ::= SEQUENCE {
-    ptInstanceBgpPeersInstanceName DisplayString,
-    ptInstanceBgpPeersBgpVrf DisplayString,
-    ptInstanceBgpPeersAddress DisplayString,
-    ptInstanceBgpPeersRemoteAs Unsigned32,
-    ptInstanceBgpPeersLocalAs Unsigned32,
-    ptInstanceBgpPeersDescription DisplayString,
-    ptInstanceBgpPeersHostname DisplayString,
-    ptInstanceBgpPeersState DisplayString,
-    ptInstanceBgpPeersUptime DisplayString,
-    ptInstanceBgpPeersUptimeSecs CounterBasedGauge64,
-    ptInstanceBgpPeersMsgRcvd CounterBasedGauge64,
-    ptInstanceBgpPeersMsgSent CounterBasedGauge64
+PtVirtualFirewallBgpPeersEntry ::= SEQUENCE {
+    ptVirtualFirewallBgpPeersVirtual-firewallName DisplayString,
+    ptVirtualFirewallBgpPeersBgpVrf DisplayString,
+    ptVirtualFirewallBgpPeersAddress DisplayString,
+    ptVirtualFirewallBgpPeersRemoteAs Unsigned32,
+    ptVirtualFirewallBgpPeersLocalAs Unsigned32,
+    ptVirtualFirewallBgpPeersDescription DisplayString,
+    ptVirtualFirewallBgpPeersHostname DisplayString,
+    ptVirtualFirewallBgpPeersState DisplayString,
+    ptVirtualFirewallBgpPeersUptime DisplayString,
+    ptVirtualFirewallBgpPeersUptimeSecs CounterBasedGauge64,
+    ptVirtualFirewallBgpPeersMsgRcvd CounterBasedGauge64,
+    ptVirtualFirewallBgpPeersMsgSent CounterBasedGauge64
 }
 
-ptInstanceBgpPeersInstanceName OBJECT-TYPE
+ptVirtualFirewallBgpPeersVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceBgpPeersEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallBgpPeersEntry 1 }
 
-ptInstanceBgpPeersBgpVrf OBJECT-TYPE
+ptVirtualFirewallBgpPeersBgpVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "The VRF, main for the main table. (/instance/state/bgp/vrf)"
-    ::= { ptInstanceBgpPeersEntry 2 }
+        "The VRF, main for the main table. (/virtual-firewall/state/bgp/vrf)"
+    ::= { ptVirtualFirewallBgpPeersEntry 2 }
 
-ptInstanceBgpPeersAddress OBJECT-TYPE
+ptVirtualFirewallBgpPeersAddress OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/address"
-    ::= { ptInstanceBgpPeersEntry 3 }
+        "/virtual-firewall/state/bgp/peers/address"
+    ::= { ptVirtualFirewallBgpPeersEntry 3 }
 
-ptInstanceBgpPeersRemoteAs OBJECT-TYPE
+ptVirtualFirewallBgpPeersRemoteAs OBJECT-TYPE
     SYNTAX Unsigned32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/remote-as"
-    ::= { ptInstanceBgpPeersEntry 4 }
+        "/virtual-firewall/state/bgp/peers/remote-as"
+    ::= { ptVirtualFirewallBgpPeersEntry 4 }
 
-ptInstanceBgpPeersLocalAs OBJECT-TYPE
+ptVirtualFirewallBgpPeersLocalAs OBJECT-TYPE
     SYNTAX Unsigned32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/local-as"
-    ::= { ptInstanceBgpPeersEntry 5 }
+        "/virtual-firewall/state/bgp/peers/local-as"
+    ::= { ptVirtualFirewallBgpPeersEntry 5 }
 
-ptInstanceBgpPeersDescription OBJECT-TYPE
+ptVirtualFirewallBgpPeersDescription OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/description"
-    ::= { ptInstanceBgpPeersEntry 6 }
+        "/virtual-firewall/state/bgp/peers/description"
+    ::= { ptVirtualFirewallBgpPeersEntry 6 }
 
-ptInstanceBgpPeersHostname OBJECT-TYPE
+ptVirtualFirewallBgpPeersHostname OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/hostname"
-    ::= { ptInstanceBgpPeersEntry 7 }
+        "/virtual-firewall/state/bgp/peers/hostname"
+    ::= { ptVirtualFirewallBgpPeersEntry 7 }
 
-ptInstanceBgpPeersState OBJECT-TYPE
+ptVirtualFirewallBgpPeersState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "Idle, Connect, Active, OpenSent, OpenConfirm, Established. (/instance/state/bgp/peers/state)"
-    ::= { ptInstanceBgpPeersEntry 8 }
+        "Idle, Connect, Active, OpenSent, OpenConfirm, Established. (/virtual-firewall/state/bgp/peers/state)"
+    ::= { ptVirtualFirewallBgpPeersEntry 8 }
 
-ptInstanceBgpPeersUptime OBJECT-TYPE
+ptVirtualFirewallBgpPeersUptime OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/uptime"
-    ::= { ptInstanceBgpPeersEntry 9 }
+        "/virtual-firewall/state/bgp/peers/uptime"
+    ::= { ptVirtualFirewallBgpPeersEntry 9 }
 
-ptInstanceBgpPeersUptimeSecs OBJECT-TYPE
+ptVirtualFirewallBgpPeersUptimeSecs OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/uptime-secs"
-    ::= { ptInstanceBgpPeersEntry 10 }
+        "/virtual-firewall/state/bgp/peers/uptime-secs"
+    ::= { ptVirtualFirewallBgpPeersEntry 10 }
 
-ptInstanceBgpPeersMsgRcvd OBJECT-TYPE
+ptVirtualFirewallBgpPeersMsgRcvd OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/msg-rcvd"
-    ::= { ptInstanceBgpPeersEntry 11 }
+        "/virtual-firewall/state/bgp/peers/msg-rcvd"
+    ::= { ptVirtualFirewallBgpPeersEntry 11 }
 
-ptInstanceBgpPeersMsgSent OBJECT-TYPE
+ptVirtualFirewallBgpPeersMsgSent OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bgp/peers/msg-sent"
-    ::= { ptInstanceBgpPeersEntry 12 }
+        "/virtual-firewall/state/bgp/peers/msg-sent"
+    ::= { ptVirtualFirewallBgpPeersEntry 12 }
 
-ptInstanceOspfTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceOspfEntry
+ptVirtualFirewallOspfTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallOspfEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "OSPFv2 (version 2) and OSPFv3 (version 3) of the main table (vrf main) and the VRFs. (/instance/state/ospf)"
+        "OSPFv2 (version 2) and OSPFv3 (version 3) of the main table (vrf main) and the VRFs. (/virtual-firewall/state/ospf)"
     ::= { portitorMIB 16 }
 
-ptInstanceOspfEntry OBJECT-TYPE
-    SYNTAX PtInstanceOspfEntry
+ptVirtualFirewallOspfEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallOspfEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/ospf."
-    INDEX { ptInstanceOspfInstanceName, ptInstanceOspfVersion, ptInstanceOspfVrf }
-    ::= { ptInstanceOspfTable 1 }
+        "A row of /virtual-firewall/state/ospf."
+    INDEX { ptVirtualFirewallOspfVirtual-firewallName, ptVirtualFirewallOspfVersion, ptVirtualFirewallOspfVrf }
+    ::= { ptVirtualFirewallOspfTable 1 }
 
-PtInstanceOspfEntry ::= SEQUENCE {
-    ptInstanceOspfInstanceName DisplayString,
-    ptInstanceOspfVersion Unsigned32,
-    ptInstanceOspfVrf DisplayString,
-    ptInstanceOspfRouterId DisplayString,
-    ptInstanceOspfError DisplayString
+PtVirtualFirewallOspfEntry ::= SEQUENCE {
+    ptVirtualFirewallOspfVirtual-firewallName DisplayString,
+    ptVirtualFirewallOspfVersion Unsigned32,
+    ptVirtualFirewallOspfVrf DisplayString,
+    ptVirtualFirewallOspfRouterId DisplayString,
+    ptVirtualFirewallOspfError DisplayString
 }
 
-ptInstanceOspfInstanceName OBJECT-TYPE
+ptVirtualFirewallOspfVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceOspfEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallOspfEntry 1 }
 
-ptInstanceOspfVersion OBJECT-TYPE
+ptVirtualFirewallOspfVersion OBJECT-TYPE
     SYNTAX Unsigned32 (0..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/version"
-    ::= { ptInstanceOspfEntry 2 }
+        "/virtual-firewall/state/ospf/version"
+    ::= { ptVirtualFirewallOspfEntry 2 }
 
-ptInstanceOspfVrf OBJECT-TYPE
+ptVirtualFirewallOspfVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/vrf"
-    ::= { ptInstanceOspfEntry 3 }
+        "/virtual-firewall/state/ospf/vrf"
+    ::= { ptVirtualFirewallOspfEntry 3 }
 
-ptInstanceOspfRouterId OBJECT-TYPE
+ptVirtualFirewallOspfRouterId OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/router-id"
-    ::= { ptInstanceOspfEntry 4 }
+        "/virtual-firewall/state/ospf/router-id"
+    ::= { ptVirtualFirewallOspfEntry 4 }
 
-ptInstanceOspfError OBJECT-TYPE
+ptVirtualFirewallOspfError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/error"
-    ::= { ptInstanceOspfEntry 5 }
+        "/virtual-firewall/state/ospf/error"
+    ::= { ptVirtualFirewallOspfEntry 5 }
 
-ptInstanceOspfAreasTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceOspfAreasEntry
+ptVirtualFirewallOspfAreasTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallOspfAreasEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/areas"
+        "/virtual-firewall/state/ospf/areas"
     ::= { portitorMIB 17 }
 
-ptInstanceOspfAreasEntry OBJECT-TYPE
-    SYNTAX PtInstanceOspfAreasEntry
+ptVirtualFirewallOspfAreasEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallOspfAreasEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/ospf/areas."
-    INDEX { ptInstanceOspfAreasInstanceName, ptInstanceOspfAreasOspfVersion, ptInstanceOspfAreasOspfVrf, ptInstanceOspfAreasId }
-    ::= { ptInstanceOspfAreasTable 1 }
+        "A row of /virtual-firewall/state/ospf/areas."
+    INDEX { ptVirtualFirewallOspfAreasVirtual-firewallName, ptVirtualFirewallOspfAreasOspfVersion, ptVirtualFirewallOspfAreasOspfVrf, ptVirtualFirewallOspfAreasId }
+    ::= { ptVirtualFirewallOspfAreasTable 1 }
 
-PtInstanceOspfAreasEntry ::= SEQUENCE {
-    ptInstanceOspfAreasInstanceName DisplayString,
-    ptInstanceOspfAreasOspfVersion Unsigned32,
-    ptInstanceOspfAreasOspfVrf DisplayString,
-    ptInstanceOspfAreasId DisplayString,
-    ptInstanceOspfAreasInterfaces Integer32,
-    ptInstanceOspfAreasFullAdjacencies Integer32,
-    ptInstanceOspfAreasLsas Integer32
+PtVirtualFirewallOspfAreasEntry ::= SEQUENCE {
+    ptVirtualFirewallOspfAreasVirtual-firewallName DisplayString,
+    ptVirtualFirewallOspfAreasOspfVersion Unsigned32,
+    ptVirtualFirewallOspfAreasOspfVrf DisplayString,
+    ptVirtualFirewallOspfAreasId DisplayString,
+    ptVirtualFirewallOspfAreasInterfaces Integer32,
+    ptVirtualFirewallOspfAreasFullAdjacencies Integer32,
+    ptVirtualFirewallOspfAreasLsas Integer32
 }
 
-ptInstanceOspfAreasInstanceName OBJECT-TYPE
+ptVirtualFirewallOspfAreasVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceOspfAreasEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallOspfAreasEntry 1 }
 
-ptInstanceOspfAreasOspfVersion OBJECT-TYPE
+ptVirtualFirewallOspfAreasOspfVersion OBJECT-TYPE
     SYNTAX Unsigned32 (0..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/version"
-    ::= { ptInstanceOspfAreasEntry 2 }
+        "/virtual-firewall/state/ospf/version"
+    ::= { ptVirtualFirewallOspfAreasEntry 2 }
 
-ptInstanceOspfAreasOspfVrf OBJECT-TYPE
+ptVirtualFirewallOspfAreasOspfVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/vrf"
-    ::= { ptInstanceOspfAreasEntry 3 }
+        "/virtual-firewall/state/ospf/vrf"
+    ::= { ptVirtualFirewallOspfAreasEntry 3 }
 
-ptInstanceOspfAreasId OBJECT-TYPE
+ptVirtualFirewallOspfAreasId OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/areas/id"
-    ::= { ptInstanceOspfAreasEntry 4 }
+        "/virtual-firewall/state/ospf/areas/id"
+    ::= { ptVirtualFirewallOspfAreasEntry 4 }
 
-ptInstanceOspfAreasInterfaces OBJECT-TYPE
+ptVirtualFirewallOspfAreasInterfaces OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/areas/interfaces"
-    ::= { ptInstanceOspfAreasEntry 5 }
+        "/virtual-firewall/state/ospf/areas/interfaces"
+    ::= { ptVirtualFirewallOspfAreasEntry 5 }
 
-ptInstanceOspfAreasFullAdjacencies OBJECT-TYPE
+ptVirtualFirewallOspfAreasFullAdjacencies OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/areas/full-adjacencies"
-    ::= { ptInstanceOspfAreasEntry 6 }
+        "/virtual-firewall/state/ospf/areas/full-adjacencies"
+    ::= { ptVirtualFirewallOspfAreasEntry 6 }
 
-ptInstanceOspfAreasLsas OBJECT-TYPE
+ptVirtualFirewallOspfAreasLsas OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/areas/lsas"
-    ::= { ptInstanceOspfAreasEntry 7 }
+        "/virtual-firewall/state/ospf/areas/lsas"
+    ::= { ptVirtualFirewallOspfAreasEntry 7 }
 
-ptInstanceOspfInterfacesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceOspfInterfacesEntry
+ptVirtualFirewallOspfInterfacesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallOspfInterfacesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces"
+        "/virtual-firewall/state/ospf/interfaces"
     ::= { portitorMIB 18 }
 
-ptInstanceOspfInterfacesEntry OBJECT-TYPE
-    SYNTAX PtInstanceOspfInterfacesEntry
+ptVirtualFirewallOspfInterfacesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallOspfInterfacesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/ospf/interfaces."
-    INDEX { ptInstanceOspfInterfacesInstanceName, ptInstanceOspfInterfacesOspfVersion, ptInstanceOspfInterfacesOspfVrf, ptInstanceOspfInterfacesName }
-    ::= { ptInstanceOspfInterfacesTable 1 }
+        "A row of /virtual-firewall/state/ospf/interfaces."
+    INDEX { ptVirtualFirewallOspfInterfacesVirtual-firewallName, ptVirtualFirewallOspfInterfacesOspfVersion, ptVirtualFirewallOspfInterfacesOspfVrf, ptVirtualFirewallOspfInterfacesName }
+    ::= { ptVirtualFirewallOspfInterfacesTable 1 }
 
-PtInstanceOspfInterfacesEntry ::= SEQUENCE {
-    ptInstanceOspfInterfacesInstanceName DisplayString,
-    ptInstanceOspfInterfacesOspfVersion Unsigned32,
-    ptInstanceOspfInterfacesOspfVrf DisplayString,
-    ptInstanceOspfInterfacesName DisplayString,
-    ptInstanceOspfInterfacesArea DisplayString,
-    ptInstanceOspfInterfacesAddress DisplayString,
-    ptInstanceOspfInterfacesState DisplayString,
-    ptInstanceOspfInterfacesNetworkType DisplayString,
-    ptInstanceOspfInterfacesCost CounterBasedGauge64,
-    ptInstanceOspfInterfacesPriority CounterBasedGauge64,
-    ptInstanceOspfInterfacesPassive TruthValue,
-    ptInstanceOspfInterfacesNeighbors CounterBasedGauge64,
-    ptInstanceOspfInterfacesAdjacent CounterBasedGauge64,
-    ptInstanceOspfInterfacesDr DisplayString,
-    ptInstanceOspfInterfacesBdr DisplayString
+PtVirtualFirewallOspfInterfacesEntry ::= SEQUENCE {
+    ptVirtualFirewallOspfInterfacesVirtual-firewallName DisplayString,
+    ptVirtualFirewallOspfInterfacesOspfVersion Unsigned32,
+    ptVirtualFirewallOspfInterfacesOspfVrf DisplayString,
+    ptVirtualFirewallOspfInterfacesName DisplayString,
+    ptVirtualFirewallOspfInterfacesArea DisplayString,
+    ptVirtualFirewallOspfInterfacesAddress DisplayString,
+    ptVirtualFirewallOspfInterfacesState DisplayString,
+    ptVirtualFirewallOspfInterfacesNetworkType DisplayString,
+    ptVirtualFirewallOspfInterfacesCost CounterBasedGauge64,
+    ptVirtualFirewallOspfInterfacesPriority CounterBasedGauge64,
+    ptVirtualFirewallOspfInterfacesPassive TruthValue,
+    ptVirtualFirewallOspfInterfacesNeighbors CounterBasedGauge64,
+    ptVirtualFirewallOspfInterfacesAdjacent CounterBasedGauge64,
+    ptVirtualFirewallOspfInterfacesDr DisplayString,
+    ptVirtualFirewallOspfInterfacesBdr DisplayString
 }
 
-ptInstanceOspfInterfacesInstanceName OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceOspfInterfacesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 1 }
 
-ptInstanceOspfInterfacesOspfVersion OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesOspfVersion OBJECT-TYPE
     SYNTAX Unsigned32 (0..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/version"
-    ::= { ptInstanceOspfInterfacesEntry 2 }
+        "/virtual-firewall/state/ospf/version"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 2 }
 
-ptInstanceOspfInterfacesOspfVrf OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesOspfVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/vrf"
-    ::= { ptInstanceOspfInterfacesEntry 3 }
+        "/virtual-firewall/state/ospf/vrf"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 3 }
 
-ptInstanceOspfInterfacesName OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/name"
-    ::= { ptInstanceOspfInterfacesEntry 4 }
+        "/virtual-firewall/state/ospf/interfaces/name"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 4 }
 
-ptInstanceOspfInterfacesArea OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesArea OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/area"
-    ::= { ptInstanceOspfInterfacesEntry 5 }
+        "/virtual-firewall/state/ospf/interfaces/area"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 5 }
 
-ptInstanceOspfInterfacesAddress OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesAddress OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/address"
-    ::= { ptInstanceOspfInterfacesEntry 6 }
+        "/virtual-firewall/state/ospf/interfaces/address"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 6 }
 
-ptInstanceOspfInterfacesState OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/state"
-    ::= { ptInstanceOspfInterfacesEntry 7 }
+        "/virtual-firewall/state/ospf/interfaces/state"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 7 }
 
-ptInstanceOspfInterfacesNetworkType OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesNetworkType OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/network-type"
-    ::= { ptInstanceOspfInterfacesEntry 8 }
+        "/virtual-firewall/state/ospf/interfaces/network-type"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 8 }
 
-ptInstanceOspfInterfacesCost OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesCost OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/cost"
-    ::= { ptInstanceOspfInterfacesEntry 9 }
+        "/virtual-firewall/state/ospf/interfaces/cost"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 9 }
 
-ptInstanceOspfInterfacesPriority OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesPriority OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/priority"
-    ::= { ptInstanceOspfInterfacesEntry 10 }
+        "/virtual-firewall/state/ospf/interfaces/priority"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 10 }
 
-ptInstanceOspfInterfacesPassive OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesPassive OBJECT-TYPE
     SYNTAX TruthValue
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/passive"
-    ::= { ptInstanceOspfInterfacesEntry 11 }
+        "/virtual-firewall/state/ospf/interfaces/passive"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 11 }
 
-ptInstanceOspfInterfacesNeighbors OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesNeighbors OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/neighbors"
-    ::= { ptInstanceOspfInterfacesEntry 12 }
+        "/virtual-firewall/state/ospf/interfaces/neighbors"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 12 }
 
-ptInstanceOspfInterfacesAdjacent OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesAdjacent OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/adjacent"
-    ::= { ptInstanceOspfInterfacesEntry 13 }
+        "/virtual-firewall/state/ospf/interfaces/adjacent"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 13 }
 
-ptInstanceOspfInterfacesDr OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesDr OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/dr"
-    ::= { ptInstanceOspfInterfacesEntry 14 }
+        "/virtual-firewall/state/ospf/interfaces/dr"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 14 }
 
-ptInstanceOspfInterfacesBdr OBJECT-TYPE
+ptVirtualFirewallOspfInterfacesBdr OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/interfaces/bdr"
-    ::= { ptInstanceOspfInterfacesEntry 15 }
+        "/virtual-firewall/state/ospf/interfaces/bdr"
+    ::= { ptVirtualFirewallOspfInterfacesEntry 15 }
 
-ptInstanceOspfNeighborsTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceOspfNeighborsEntry
+ptVirtualFirewallOspfNeighborsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallOspfNeighborsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/neighbors"
+        "/virtual-firewall/state/ospf/neighbors"
     ::= { portitorMIB 19 }
 
-ptInstanceOspfNeighborsEntry OBJECT-TYPE
-    SYNTAX PtInstanceOspfNeighborsEntry
+ptVirtualFirewallOspfNeighborsEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallOspfNeighborsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/ospf/neighbors."
-    INDEX { ptInstanceOspfNeighborsInstanceName, ptInstanceOspfNeighborsOspfVersion, ptInstanceOspfNeighborsOspfVrf, ptInstanceOspfNeighborsIndex }
-    ::= { ptInstanceOspfNeighborsTable 1 }
+        "A row of /virtual-firewall/state/ospf/neighbors."
+    INDEX { ptVirtualFirewallOspfNeighborsVirtual-firewallName, ptVirtualFirewallOspfNeighborsOspfVersion, ptVirtualFirewallOspfNeighborsOspfVrf, ptVirtualFirewallOspfNeighborsIndex }
+    ::= { ptVirtualFirewallOspfNeighborsTable 1 }
 
-PtInstanceOspfNeighborsEntry ::= SEQUENCE {
-    ptInstanceOspfNeighborsInstanceName DisplayString,
-    ptInstanceOspfNeighborsOspfVersion Unsigned32,
-    ptInstanceOspfNeighborsOspfVrf DisplayString,
-    ptInstanceOspfNeighborsIndex Unsigned32,
-    ptInstanceOspfNeighborsRouterId DisplayString,
-    ptInstanceOspfNeighborsAddress DisplayString,
-    ptInstanceOspfNeighborsInterface DisplayString,
-    ptInstanceOspfNeighborsPriority CounterBasedGauge64,
-    ptInstanceOspfNeighborsState DisplayString,
-    ptInstanceOspfNeighborsRole DisplayString,
-    ptInstanceOspfNeighborsUptime DisplayString,
-    ptInstanceOspfNeighborsDeadTime DisplayString
+PtVirtualFirewallOspfNeighborsEntry ::= SEQUENCE {
+    ptVirtualFirewallOspfNeighborsVirtual-firewallName DisplayString,
+    ptVirtualFirewallOspfNeighborsOspfVersion Unsigned32,
+    ptVirtualFirewallOspfNeighborsOspfVrf DisplayString,
+    ptVirtualFirewallOspfNeighborsIndex Unsigned32,
+    ptVirtualFirewallOspfNeighborsRouterId DisplayString,
+    ptVirtualFirewallOspfNeighborsAddress DisplayString,
+    ptVirtualFirewallOspfNeighborsInterface DisplayString,
+    ptVirtualFirewallOspfNeighborsPriority CounterBasedGauge64,
+    ptVirtualFirewallOspfNeighborsState DisplayString,
+    ptVirtualFirewallOspfNeighborsRole DisplayString,
+    ptVirtualFirewallOspfNeighborsUptime DisplayString,
+    ptVirtualFirewallOspfNeighborsDeadTime DisplayString
 }
 
-ptInstanceOspfNeighborsInstanceName OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceOspfNeighborsEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 1 }
 
-ptInstanceOspfNeighborsOspfVersion OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsOspfVersion OBJECT-TYPE
     SYNTAX Unsigned32 (0..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/version"
-    ::= { ptInstanceOspfNeighborsEntry 2 }
+        "/virtual-firewall/state/ospf/version"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 2 }
 
-ptInstanceOspfNeighborsOspfVrf OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsOspfVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/vrf"
-    ::= { ptInstanceOspfNeighborsEntry 3 }
+        "/virtual-firewall/state/ospf/vrf"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 3 }
 
-ptInstanceOspfNeighborsIndex OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsIndex OBJECT-TYPE
     SYNTAX Unsigned32 (1..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
         "a row number"
-    ::= { ptInstanceOspfNeighborsEntry 4 }
+    ::= { ptVirtualFirewallOspfNeighborsEntry 4 }
 
-ptInstanceOspfNeighborsRouterId OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsRouterId OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/neighbors/router-id"
-    ::= { ptInstanceOspfNeighborsEntry 5 }
+        "/virtual-firewall/state/ospf/neighbors/router-id"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 5 }
 
-ptInstanceOspfNeighborsAddress OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsAddress OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/neighbors/address"
-    ::= { ptInstanceOspfNeighborsEntry 6 }
+        "/virtual-firewall/state/ospf/neighbors/address"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 6 }
 
-ptInstanceOspfNeighborsInterface OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsInterface OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/neighbors/interface"
-    ::= { ptInstanceOspfNeighborsEntry 7 }
+        "/virtual-firewall/state/ospf/neighbors/interface"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 7 }
 
-ptInstanceOspfNeighborsPriority OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsPriority OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/neighbors/priority"
-    ::= { ptInstanceOspfNeighborsEntry 8 }
+        "/virtual-firewall/state/ospf/neighbors/priority"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 8 }
 
-ptInstanceOspfNeighborsState OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "Full/DR, 2-Way/DROther, ... (/instance/state/ospf/neighbors/state)"
-    ::= { ptInstanceOspfNeighborsEntry 9 }
+        "Full/DR, 2-Way/DROther, ... (/virtual-firewall/state/ospf/neighbors/state)"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 9 }
 
-ptInstanceOspfNeighborsRole OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsRole OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/neighbors/role"
-    ::= { ptInstanceOspfNeighborsEntry 10 }
+        "/virtual-firewall/state/ospf/neighbors/role"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 10 }
 
-ptInstanceOspfNeighborsUptime OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsUptime OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/neighbors/uptime"
-    ::= { ptInstanceOspfNeighborsEntry 11 }
+        "/virtual-firewall/state/ospf/neighbors/uptime"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 11 }
 
-ptInstanceOspfNeighborsDeadTime OBJECT-TYPE
+ptVirtualFirewallOspfNeighborsDeadTime OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ospf/neighbors/dead-time"
-    ::= { ptInstanceOspfNeighborsEntry 12 }
+        "/virtual-firewall/state/ospf/neighbors/dead-time"
+    ::= { ptVirtualFirewallOspfNeighborsEntry 12 }
 
-ptInstanceIsisTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceIsisEntry
+ptVirtualFirewallIsisTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallIsisEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/isis"
+        "/virtual-firewall/state/isis"
     ::= { portitorMIB 20 }
 
-ptInstanceIsisEntry OBJECT-TYPE
-    SYNTAX PtInstanceIsisEntry
+ptVirtualFirewallIsisEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallIsisEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/isis."
-    INDEX { ptInstanceIsisInstanceName, ptInstanceIsisVrf }
-    ::= { ptInstanceIsisTable 1 }
+        "A row of /virtual-firewall/state/isis."
+    INDEX { ptVirtualFirewallIsisVirtual-firewallName, ptVirtualFirewallIsisVrf }
+    ::= { ptVirtualFirewallIsisTable 1 }
 
-PtInstanceIsisEntry ::= SEQUENCE {
-    ptInstanceIsisInstanceName DisplayString,
-    ptInstanceIsisVrf DisplayString,
-    ptInstanceIsisSystemId DisplayString,
-    ptInstanceIsisError DisplayString
+PtVirtualFirewallIsisEntry ::= SEQUENCE {
+    ptVirtualFirewallIsisVirtual-firewallName DisplayString,
+    ptVirtualFirewallIsisVrf DisplayString,
+    ptVirtualFirewallIsisSystemId DisplayString,
+    ptVirtualFirewallIsisError DisplayString
 }
 
-ptInstanceIsisInstanceName OBJECT-TYPE
+ptVirtualFirewallIsisVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceIsisEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallIsisEntry 1 }
 
-ptInstanceIsisVrf OBJECT-TYPE
+ptVirtualFirewallIsisVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/vrf"
-    ::= { ptInstanceIsisEntry 2 }
+        "/virtual-firewall/state/isis/vrf"
+    ::= { ptVirtualFirewallIsisEntry 2 }
 
-ptInstanceIsisSystemId OBJECT-TYPE
+ptVirtualFirewallIsisSystemId OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/system-id"
-    ::= { ptInstanceIsisEntry 3 }
+        "/virtual-firewall/state/isis/system-id"
+    ::= { ptVirtualFirewallIsisEntry 3 }
 
-ptInstanceIsisError OBJECT-TYPE
+ptVirtualFirewallIsisError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/error"
-    ::= { ptInstanceIsisEntry 4 }
+        "/virtual-firewall/state/isis/error"
+    ::= { ptVirtualFirewallIsisEntry 4 }
 
-ptInstanceIsisNeighborsTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceIsisNeighborsEntry
+ptVirtualFirewallIsisNeighborsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallIsisNeighborsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/neighbors"
+        "/virtual-firewall/state/isis/neighbors"
     ::= { portitorMIB 21 }
 
-ptInstanceIsisNeighborsEntry OBJECT-TYPE
-    SYNTAX PtInstanceIsisNeighborsEntry
+ptVirtualFirewallIsisNeighborsEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallIsisNeighborsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/isis/neighbors."
-    INDEX { ptInstanceIsisNeighborsInstanceName, ptInstanceIsisNeighborsIsisVrf, ptInstanceIsisNeighborsIndex }
-    ::= { ptInstanceIsisNeighborsTable 1 }
+        "A row of /virtual-firewall/state/isis/neighbors."
+    INDEX { ptVirtualFirewallIsisNeighborsVirtual-firewallName, ptVirtualFirewallIsisNeighborsIsisVrf, ptVirtualFirewallIsisNeighborsIndex }
+    ::= { ptVirtualFirewallIsisNeighborsTable 1 }
 
-PtInstanceIsisNeighborsEntry ::= SEQUENCE {
-    ptInstanceIsisNeighborsInstanceName DisplayString,
-    ptInstanceIsisNeighborsIsisVrf DisplayString,
-    ptInstanceIsisNeighborsIndex Unsigned32,
-    ptInstanceIsisNeighborsSystemId DisplayString,
-    ptInstanceIsisNeighborsInterface DisplayString,
-    ptInstanceIsisNeighborsLevel DisplayString,
-    ptInstanceIsisNeighborsState DisplayString,
-    ptInstanceIsisNeighborsHoldTime DisplayString,
-    ptInstanceIsisNeighborsSnpa DisplayString
+PtVirtualFirewallIsisNeighborsEntry ::= SEQUENCE {
+    ptVirtualFirewallIsisNeighborsVirtual-firewallName DisplayString,
+    ptVirtualFirewallIsisNeighborsIsisVrf DisplayString,
+    ptVirtualFirewallIsisNeighborsIndex Unsigned32,
+    ptVirtualFirewallIsisNeighborsSystemId DisplayString,
+    ptVirtualFirewallIsisNeighborsInterface DisplayString,
+    ptVirtualFirewallIsisNeighborsLevel DisplayString,
+    ptVirtualFirewallIsisNeighborsState DisplayString,
+    ptVirtualFirewallIsisNeighborsHoldTime DisplayString,
+    ptVirtualFirewallIsisNeighborsSnpa DisplayString
 }
 
-ptInstanceIsisNeighborsInstanceName OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceIsisNeighborsEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallIsisNeighborsEntry 1 }
 
-ptInstanceIsisNeighborsIsisVrf OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsIsisVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/vrf"
-    ::= { ptInstanceIsisNeighborsEntry 2 }
+        "/virtual-firewall/state/isis/vrf"
+    ::= { ptVirtualFirewallIsisNeighborsEntry 2 }
 
-ptInstanceIsisNeighborsIndex OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsIndex OBJECT-TYPE
     SYNTAX Unsigned32 (1..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
         "a row number"
-    ::= { ptInstanceIsisNeighborsEntry 3 }
+    ::= { ptVirtualFirewallIsisNeighborsEntry 3 }
 
-ptInstanceIsisNeighborsSystemId OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsSystemId OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/neighbors/system-id"
-    ::= { ptInstanceIsisNeighborsEntry 4 }
+        "/virtual-firewall/state/isis/neighbors/system-id"
+    ::= { ptVirtualFirewallIsisNeighborsEntry 4 }
 
-ptInstanceIsisNeighborsInterface OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsInterface OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/neighbors/interface"
-    ::= { ptInstanceIsisNeighborsEntry 5 }
+        "/virtual-firewall/state/isis/neighbors/interface"
+    ::= { ptVirtualFirewallIsisNeighborsEntry 5 }
 
-ptInstanceIsisNeighborsLevel OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsLevel OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/neighbors/level"
-    ::= { ptInstanceIsisNeighborsEntry 6 }
+        "/virtual-firewall/state/isis/neighbors/level"
+    ::= { ptVirtualFirewallIsisNeighborsEntry 6 }
 
-ptInstanceIsisNeighborsState OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/neighbors/state"
-    ::= { ptInstanceIsisNeighborsEntry 7 }
+        "/virtual-firewall/state/isis/neighbors/state"
+    ::= { ptVirtualFirewallIsisNeighborsEntry 7 }
 
-ptInstanceIsisNeighborsHoldTime OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsHoldTime OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/neighbors/hold-time"
-    ::= { ptInstanceIsisNeighborsEntry 8 }
+        "/virtual-firewall/state/isis/neighbors/hold-time"
+    ::= { ptVirtualFirewallIsisNeighborsEntry 8 }
 
-ptInstanceIsisNeighborsSnpa OBJECT-TYPE
+ptVirtualFirewallIsisNeighborsSnpa OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/neighbors/snpa"
-    ::= { ptInstanceIsisNeighborsEntry 9 }
+        "/virtual-firewall/state/isis/neighbors/snpa"
+    ::= { ptVirtualFirewallIsisNeighborsEntry 9 }
 
-ptInstanceIsisInterfacesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceIsisInterfacesEntry
+ptVirtualFirewallIsisInterfacesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallIsisInterfacesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/interfaces"
+        "/virtual-firewall/state/isis/interfaces"
     ::= { portitorMIB 22 }
 
-ptInstanceIsisInterfacesEntry OBJECT-TYPE
-    SYNTAX PtInstanceIsisInterfacesEntry
+ptVirtualFirewallIsisInterfacesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallIsisInterfacesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/isis/interfaces."
-    INDEX { ptInstanceIsisInterfacesInstanceName, ptInstanceIsisInterfacesIsisVrf, ptInstanceIsisInterfacesName }
-    ::= { ptInstanceIsisInterfacesTable 1 }
+        "A row of /virtual-firewall/state/isis/interfaces."
+    INDEX { ptVirtualFirewallIsisInterfacesVirtual-firewallName, ptVirtualFirewallIsisInterfacesIsisVrf, ptVirtualFirewallIsisInterfacesName }
+    ::= { ptVirtualFirewallIsisInterfacesTable 1 }
 
-PtInstanceIsisInterfacesEntry ::= SEQUENCE {
-    ptInstanceIsisInterfacesInstanceName DisplayString,
-    ptInstanceIsisInterfacesIsisVrf DisplayString,
-    ptInstanceIsisInterfacesName DisplayString,
-    ptInstanceIsisInterfacesState DisplayString,
-    ptInstanceIsisInterfacesType DisplayString,
-    ptInstanceIsisInterfacesLevel DisplayString
+PtVirtualFirewallIsisInterfacesEntry ::= SEQUENCE {
+    ptVirtualFirewallIsisInterfacesVirtual-firewallName DisplayString,
+    ptVirtualFirewallIsisInterfacesIsisVrf DisplayString,
+    ptVirtualFirewallIsisInterfacesName DisplayString,
+    ptVirtualFirewallIsisInterfacesState DisplayString,
+    ptVirtualFirewallIsisInterfacesType DisplayString,
+    ptVirtualFirewallIsisInterfacesLevel DisplayString
 }
 
-ptInstanceIsisInterfacesInstanceName OBJECT-TYPE
+ptVirtualFirewallIsisInterfacesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceIsisInterfacesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallIsisInterfacesEntry 1 }
 
-ptInstanceIsisInterfacesIsisVrf OBJECT-TYPE
+ptVirtualFirewallIsisInterfacesIsisVrf OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/vrf"
-    ::= { ptInstanceIsisInterfacesEntry 2 }
+        "/virtual-firewall/state/isis/vrf"
+    ::= { ptVirtualFirewallIsisInterfacesEntry 2 }
 
-ptInstanceIsisInterfacesName OBJECT-TYPE
+ptVirtualFirewallIsisInterfacesName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/interfaces/name"
-    ::= { ptInstanceIsisInterfacesEntry 3 }
+        "/virtual-firewall/state/isis/interfaces/name"
+    ::= { ptVirtualFirewallIsisInterfacesEntry 3 }
 
-ptInstanceIsisInterfacesState OBJECT-TYPE
+ptVirtualFirewallIsisInterfacesState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/interfaces/state"
-    ::= { ptInstanceIsisInterfacesEntry 4 }
+        "/virtual-firewall/state/isis/interfaces/state"
+    ::= { ptVirtualFirewallIsisInterfacesEntry 4 }
 
-ptInstanceIsisInterfacesType OBJECT-TYPE
+ptVirtualFirewallIsisInterfacesType OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/interfaces/type"
-    ::= { ptInstanceIsisInterfacesEntry 5 }
+        "/virtual-firewall/state/isis/interfaces/type"
+    ::= { ptVirtualFirewallIsisInterfacesEntry 5 }
 
-ptInstanceIsisInterfacesLevel OBJECT-TYPE
+ptVirtualFirewallIsisInterfacesLevel OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/isis/interfaces/level"
-    ::= { ptInstanceIsisInterfacesEntry 6 }
+        "/virtual-firewall/state/isis/interfaces/level"
+    ::= { ptVirtualFirewallIsisInterfacesEntry 6 }
 
-ptInstanceVrrpRoutersTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceVrrpRoutersEntry
+ptVirtualFirewallVrrpRoutersTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallVrrpRoutersEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers"
+        "/virtual-firewall/state/vrrp/routers"
     ::= { portitorMIB 23 }
 
-ptInstanceVrrpRoutersEntry OBJECT-TYPE
-    SYNTAX PtInstanceVrrpRoutersEntry
+ptVirtualFirewallVrrpRoutersEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallVrrpRoutersEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/vrrp/routers."
-    INDEX { ptInstanceVrrpRoutersInstanceName, ptInstanceVrrpRoutersInterface, ptInstanceVrrpRoutersVrid }
-    ::= { ptInstanceVrrpRoutersTable 1 }
+        "A row of /virtual-firewall/state/vrrp/routers."
+    INDEX { ptVirtualFirewallVrrpRoutersVirtual-firewallName, ptVirtualFirewallVrrpRoutersInterface, ptVirtualFirewallVrrpRoutersVrid }
+    ::= { ptVirtualFirewallVrrpRoutersTable 1 }
 
-PtInstanceVrrpRoutersEntry ::= SEQUENCE {
-    ptInstanceVrrpRoutersInstanceName DisplayString,
-    ptInstanceVrrpRoutersInterface DisplayString,
-    ptInstanceVrrpRoutersVrid Unsigned32,
-    ptInstanceVrrpRoutersVersion Integer32,
-    ptInstanceVrrpRoutersPriority Integer32,
-    ptInstanceVrrpRoutersPreempt TruthValue,
-    ptInstanceVrrpRoutersShutdown TruthValue,
-    ptInstanceVrrpRoutersAdvertisementInterval Integer32,
-    ptInstanceVrrpRoutersV4State DisplayString,
-    ptInstanceVrrpRoutersV4Mac DisplayString,
-    ptInstanceVrrpRoutersV4PrimaryAddress DisplayString,
-    ptInstanceVrrpRoutersV4Addresses DisplayString,
-    ptInstanceVrrpRoutersV4EffectivePriority Integer32,
-    ptInstanceVrrpRoutersV4MasterAdverInterval Integer32,
-    ptInstanceVrrpRoutersV4MasterDownInterval Integer32,
-    ptInstanceVrrpRoutersV4AdvertisementsSent CounterBasedGauge64,
-    ptInstanceVrrpRoutersV6State DisplayString,
-    ptInstanceVrrpRoutersV6Mac DisplayString,
-    ptInstanceVrrpRoutersV6PrimaryAddress DisplayString,
-    ptInstanceVrrpRoutersV6Addresses DisplayString,
-    ptInstanceVrrpRoutersV6EffectivePriority Integer32,
-    ptInstanceVrrpRoutersV6MasterAdverInterval Integer32,
-    ptInstanceVrrpRoutersV6MasterDownInterval Integer32,
-    ptInstanceVrrpRoutersV6AdvertisementsSent CounterBasedGauge64
+PtVirtualFirewallVrrpRoutersEntry ::= SEQUENCE {
+    ptVirtualFirewallVrrpRoutersVirtual-firewallName DisplayString,
+    ptVirtualFirewallVrrpRoutersInterface DisplayString,
+    ptVirtualFirewallVrrpRoutersVrid Unsigned32,
+    ptVirtualFirewallVrrpRoutersVersion Integer32,
+    ptVirtualFirewallVrrpRoutersPriority Integer32,
+    ptVirtualFirewallVrrpRoutersPreempt TruthValue,
+    ptVirtualFirewallVrrpRoutersShutdown TruthValue,
+    ptVirtualFirewallVrrpRoutersAdvertisementInterval Integer32,
+    ptVirtualFirewallVrrpRoutersV4State DisplayString,
+    ptVirtualFirewallVrrpRoutersV4Mac DisplayString,
+    ptVirtualFirewallVrrpRoutersV4PrimaryAddress DisplayString,
+    ptVirtualFirewallVrrpRoutersV4Addresses DisplayString,
+    ptVirtualFirewallVrrpRoutersV4EffectivePriority Integer32,
+    ptVirtualFirewallVrrpRoutersV4MasterAdverInterval Integer32,
+    ptVirtualFirewallVrrpRoutersV4MasterDownInterval Integer32,
+    ptVirtualFirewallVrrpRoutersV4AdvertisementsSent CounterBasedGauge64,
+    ptVirtualFirewallVrrpRoutersV6State DisplayString,
+    ptVirtualFirewallVrrpRoutersV6Mac DisplayString,
+    ptVirtualFirewallVrrpRoutersV6PrimaryAddress DisplayString,
+    ptVirtualFirewallVrrpRoutersV6Addresses DisplayString,
+    ptVirtualFirewallVrrpRoutersV6EffectivePriority Integer32,
+    ptVirtualFirewallVrrpRoutersV6MasterAdverInterval Integer32,
+    ptVirtualFirewallVrrpRoutersV6MasterDownInterval Integer32,
+    ptVirtualFirewallVrrpRoutersV6AdvertisementsSent CounterBasedGauge64
 }
 
-ptInstanceVrrpRoutersInstanceName OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceVrrpRoutersEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 1 }
 
-ptInstanceVrrpRoutersInterface OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/interface"
-    ::= { ptInstanceVrrpRoutersEntry 2 }
+        "/virtual-firewall/state/vrrp/routers/interface"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 2 }
 
-ptInstanceVrrpRoutersVrid OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersVrid OBJECT-TYPE
     SYNTAX Unsigned32 (0..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/vrid"
-    ::= { ptInstanceVrrpRoutersEntry 3 }
+        "/virtual-firewall/state/vrrp/routers/vrid"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 3 }
 
-ptInstanceVrrpRoutersVersion OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersVersion OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/version"
-    ::= { ptInstanceVrrpRoutersEntry 4 }
+        "/virtual-firewall/state/vrrp/routers/version"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 4 }
 
-ptInstanceVrrpRoutersPriority OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersPriority OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/priority"
-    ::= { ptInstanceVrrpRoutersEntry 5 }
+        "/virtual-firewall/state/vrrp/routers/priority"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 5 }
 
-ptInstanceVrrpRoutersPreempt OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersPreempt OBJECT-TYPE
     SYNTAX TruthValue
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/preempt"
-    ::= { ptInstanceVrrpRoutersEntry 6 }
+        "/virtual-firewall/state/vrrp/routers/preempt"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 6 }
 
-ptInstanceVrrpRoutersShutdown OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersShutdown OBJECT-TYPE
     SYNTAX TruthValue
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/shutdown"
-    ::= { ptInstanceVrrpRoutersEntry 7 }
+        "/virtual-firewall/state/vrrp/routers/shutdown"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 7 }
 
-ptInstanceVrrpRoutersAdvertisementInterval OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersAdvertisementInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/advertisement-interval"
-    ::= { ptInstanceVrrpRoutersEntry 8 }
+        "/virtual-firewall/state/vrrp/routers/advertisement-interval"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 8 }
 
-ptInstanceVrrpRoutersV4State OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV4State OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "Initialize, Backup or Master. (/instance/state/vrrp/routers/v4/state)"
-    ::= { ptInstanceVrrpRoutersEntry 9 }
+        "Initialize, Backup or Master. (/virtual-firewall/state/vrrp/routers/v4/state)"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 9 }
 
-ptInstanceVrrpRoutersV4Mac OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV4Mac OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v4/mac"
-    ::= { ptInstanceVrrpRoutersEntry 10 }
+        "/virtual-firewall/state/vrrp/routers/v4/mac"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 10 }
 
-ptInstanceVrrpRoutersV4PrimaryAddress OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV4PrimaryAddress OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v4/primary-address"
-    ::= { ptInstanceVrrpRoutersEntry 11 }
+        "/virtual-firewall/state/vrrp/routers/v4/primary-address"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 11 }
 
-ptInstanceVrrpRoutersV4Addresses OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV4Addresses OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v4/addresses"
-    ::= { ptInstanceVrrpRoutersEntry 12 }
+        "/virtual-firewall/state/vrrp/routers/v4/addresses"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 12 }
 
-ptInstanceVrrpRoutersV4EffectivePriority OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV4EffectivePriority OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v4/effective-priority"
-    ::= { ptInstanceVrrpRoutersEntry 13 }
+        "/virtual-firewall/state/vrrp/routers/v4/effective-priority"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 13 }
 
-ptInstanceVrrpRoutersV4MasterAdverInterval OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV4MasterAdverInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v4/master-adver-interval"
-    ::= { ptInstanceVrrpRoutersEntry 14 }
+        "/virtual-firewall/state/vrrp/routers/v4/master-adver-interval"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 14 }
 
-ptInstanceVrrpRoutersV4MasterDownInterval OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV4MasterDownInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v4/master-down-interval"
-    ::= { ptInstanceVrrpRoutersEntry 15 }
+        "/virtual-firewall/state/vrrp/routers/v4/master-down-interval"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 15 }
 
-ptInstanceVrrpRoutersV4AdvertisementsSent OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV4AdvertisementsSent OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v4/advertisements-sent"
-    ::= { ptInstanceVrrpRoutersEntry 16 }
+        "/virtual-firewall/state/vrrp/routers/v4/advertisements-sent"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 16 }
 
-ptInstanceVrrpRoutersV6State OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV6State OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "Initialize, Backup or Master. (/instance/state/vrrp/routers/v6/state)"
-    ::= { ptInstanceVrrpRoutersEntry 17 }
+        "Initialize, Backup or Master. (/virtual-firewall/state/vrrp/routers/v6/state)"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 17 }
 
-ptInstanceVrrpRoutersV6Mac OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV6Mac OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v6/mac"
-    ::= { ptInstanceVrrpRoutersEntry 18 }
+        "/virtual-firewall/state/vrrp/routers/v6/mac"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 18 }
 
-ptInstanceVrrpRoutersV6PrimaryAddress OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV6PrimaryAddress OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v6/primary-address"
-    ::= { ptInstanceVrrpRoutersEntry 19 }
+        "/virtual-firewall/state/vrrp/routers/v6/primary-address"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 19 }
 
-ptInstanceVrrpRoutersV6Addresses OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV6Addresses OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v6/addresses"
-    ::= { ptInstanceVrrpRoutersEntry 20 }
+        "/virtual-firewall/state/vrrp/routers/v6/addresses"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 20 }
 
-ptInstanceVrrpRoutersV6EffectivePriority OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV6EffectivePriority OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v6/effective-priority"
-    ::= { ptInstanceVrrpRoutersEntry 21 }
+        "/virtual-firewall/state/vrrp/routers/v6/effective-priority"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 21 }
 
-ptInstanceVrrpRoutersV6MasterAdverInterval OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV6MasterAdverInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v6/master-adver-interval"
-    ::= { ptInstanceVrrpRoutersEntry 22 }
+        "/virtual-firewall/state/vrrp/routers/v6/master-adver-interval"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 22 }
 
-ptInstanceVrrpRoutersV6MasterDownInterval OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV6MasterDownInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v6/master-down-interval"
-    ::= { ptInstanceVrrpRoutersEntry 23 }
+        "/virtual-firewall/state/vrrp/routers/v6/master-down-interval"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 23 }
 
-ptInstanceVrrpRoutersV6AdvertisementsSent OBJECT-TYPE
+ptVirtualFirewallVrrpRoutersV6AdvertisementsSent OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/vrrp/routers/v6/advertisements-sent"
-    ::= { ptInstanceVrrpRoutersEntry 24 }
+        "/virtual-firewall/state/vrrp/routers/v6/advertisements-sent"
+    ::= { ptVirtualFirewallVrrpRoutersEntry 24 }
 
-ptInstanceBfdPeersTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceBfdPeersEntry
+ptVirtualFirewallBfdPeersTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallBfdPeersEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers"
+        "/virtual-firewall/state/bfd/peers"
     ::= { portitorMIB 24 }
 
-ptInstanceBfdPeersEntry OBJECT-TYPE
-    SYNTAX PtInstanceBfdPeersEntry
+ptVirtualFirewallBfdPeersEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallBfdPeersEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/bfd/peers."
-    INDEX { ptInstanceBfdPeersInstanceName, ptInstanceBfdPeersIndex }
-    ::= { ptInstanceBfdPeersTable 1 }
+        "A row of /virtual-firewall/state/bfd/peers."
+    INDEX { ptVirtualFirewallBfdPeersVirtual-firewallName, ptVirtualFirewallBfdPeersIndex }
+    ::= { ptVirtualFirewallBfdPeersTable 1 }
 
-PtInstanceBfdPeersEntry ::= SEQUENCE {
-    ptInstanceBfdPeersInstanceName DisplayString,
-    ptInstanceBfdPeersIndex Unsigned32,
-    ptInstanceBfdPeersPeer DisplayString,
-    ptInstanceBfdPeersVrf DisplayString,
-    ptInstanceBfdPeersLocal DisplayString,
-    ptInstanceBfdPeersInterface DisplayString,
-    ptInstanceBfdPeersMultihop TruthValue,
-    ptInstanceBfdPeersProfile DisplayString,
-    ptInstanceBfdPeersStatus DisplayString,
-    ptInstanceBfdPeersDiagnostic DisplayString,
-    ptInstanceBfdPeersRemoteDiagnostic DisplayString,
-    ptInstanceBfdPeersUptime CounterBasedGauge64,
-    ptInstanceBfdPeersDowntime CounterBasedGauge64,
-    ptInstanceBfdPeersDetectMultiplier Integer32,
-    ptInstanceBfdPeersReceiveInterval Integer32,
-    ptInstanceBfdPeersTransmitInterval Integer32,
-    ptInstanceBfdPeersRemoteDetectMultiplier Integer32,
-    ptInstanceBfdPeersRemoteReceiveInterval Integer32,
-    ptInstanceBfdPeersRemoteTransmitInterval Integer32
+PtVirtualFirewallBfdPeersEntry ::= SEQUENCE {
+    ptVirtualFirewallBfdPeersVirtual-firewallName DisplayString,
+    ptVirtualFirewallBfdPeersIndex Unsigned32,
+    ptVirtualFirewallBfdPeersPeer DisplayString,
+    ptVirtualFirewallBfdPeersVrf DisplayString,
+    ptVirtualFirewallBfdPeersLocal DisplayString,
+    ptVirtualFirewallBfdPeersInterface DisplayString,
+    ptVirtualFirewallBfdPeersMultihop TruthValue,
+    ptVirtualFirewallBfdPeersProfile DisplayString,
+    ptVirtualFirewallBfdPeersStatus DisplayString,
+    ptVirtualFirewallBfdPeersDiagnostic DisplayString,
+    ptVirtualFirewallBfdPeersRemoteDiagnostic DisplayString,
+    ptVirtualFirewallBfdPeersUptime CounterBasedGauge64,
+    ptVirtualFirewallBfdPeersDowntime CounterBasedGauge64,
+    ptVirtualFirewallBfdPeersDetectMultiplier Integer32,
+    ptVirtualFirewallBfdPeersReceiveInterval Integer32,
+    ptVirtualFirewallBfdPeersTransmitInterval Integer32,
+    ptVirtualFirewallBfdPeersRemoteDetectMultiplier Integer32,
+    ptVirtualFirewallBfdPeersRemoteReceiveInterval Integer32,
+    ptVirtualFirewallBfdPeersRemoteTransmitInterval Integer32
 }
 
-ptInstanceBfdPeersInstanceName OBJECT-TYPE
+ptVirtualFirewallBfdPeersVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceBfdPeersEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallBfdPeersEntry 1 }
 
-ptInstanceBfdPeersIndex OBJECT-TYPE
+ptVirtualFirewallBfdPeersIndex OBJECT-TYPE
     SYNTAX Unsigned32 (1..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
         "a row number"
-    ::= { ptInstanceBfdPeersEntry 2 }
+    ::= { ptVirtualFirewallBfdPeersEntry 2 }
 
-ptInstanceBfdPeersPeer OBJECT-TYPE
+ptVirtualFirewallBfdPeersPeer OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/peer"
-    ::= { ptInstanceBfdPeersEntry 3 }
+        "/virtual-firewall/state/bfd/peers/peer"
+    ::= { ptVirtualFirewallBfdPeersEntry 3 }
 
-ptInstanceBfdPeersVrf OBJECT-TYPE
+ptVirtualFirewallBfdPeersVrf OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/vrf"
-    ::= { ptInstanceBfdPeersEntry 4 }
+        "/virtual-firewall/state/bfd/peers/vrf"
+    ::= { ptVirtualFirewallBfdPeersEntry 4 }
 
-ptInstanceBfdPeersLocal OBJECT-TYPE
+ptVirtualFirewallBfdPeersLocal OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/local"
-    ::= { ptInstanceBfdPeersEntry 5 }
+        "/virtual-firewall/state/bfd/peers/local"
+    ::= { ptVirtualFirewallBfdPeersEntry 5 }
 
-ptInstanceBfdPeersInterface OBJECT-TYPE
+ptVirtualFirewallBfdPeersInterface OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/interface"
-    ::= { ptInstanceBfdPeersEntry 6 }
+        "/virtual-firewall/state/bfd/peers/interface"
+    ::= { ptVirtualFirewallBfdPeersEntry 6 }
 
-ptInstanceBfdPeersMultihop OBJECT-TYPE
+ptVirtualFirewallBfdPeersMultihop OBJECT-TYPE
     SYNTAX TruthValue
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/multihop"
-    ::= { ptInstanceBfdPeersEntry 7 }
+        "/virtual-firewall/state/bfd/peers/multihop"
+    ::= { ptVirtualFirewallBfdPeersEntry 7 }
 
-ptInstanceBfdPeersProfile OBJECT-TYPE
+ptVirtualFirewallBfdPeersProfile OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/profile"
-    ::= { ptInstanceBfdPeersEntry 8 }
+        "/virtual-firewall/state/bfd/peers/profile"
+    ::= { ptVirtualFirewallBfdPeersEntry 8 }
 
-ptInstanceBfdPeersStatus OBJECT-TYPE
+ptVirtualFirewallBfdPeersStatus OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "up, down, init, shutdown. (/instance/state/bfd/peers/status)"
-    ::= { ptInstanceBfdPeersEntry 9 }
+        "up, down, init, shutdown. (/virtual-firewall/state/bfd/peers/status)"
+    ::= { ptVirtualFirewallBfdPeersEntry 9 }
 
-ptInstanceBfdPeersDiagnostic OBJECT-TYPE
+ptVirtualFirewallBfdPeersDiagnostic OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/diagnostic"
-    ::= { ptInstanceBfdPeersEntry 10 }
+        "/virtual-firewall/state/bfd/peers/diagnostic"
+    ::= { ptVirtualFirewallBfdPeersEntry 10 }
 
-ptInstanceBfdPeersRemoteDiagnostic OBJECT-TYPE
+ptVirtualFirewallBfdPeersRemoteDiagnostic OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/remote-diagnostic"
-    ::= { ptInstanceBfdPeersEntry 11 }
+        "/virtual-firewall/state/bfd/peers/remote-diagnostic"
+    ::= { ptVirtualFirewallBfdPeersEntry 11 }
 
-ptInstanceBfdPeersUptime OBJECT-TYPE
+ptVirtualFirewallBfdPeersUptime OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/uptime"
-    ::= { ptInstanceBfdPeersEntry 12 }
+        "/virtual-firewall/state/bfd/peers/uptime"
+    ::= { ptVirtualFirewallBfdPeersEntry 12 }
 
-ptInstanceBfdPeersDowntime OBJECT-TYPE
+ptVirtualFirewallBfdPeersDowntime OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/downtime"
-    ::= { ptInstanceBfdPeersEntry 13 }
+        "/virtual-firewall/state/bfd/peers/downtime"
+    ::= { ptVirtualFirewallBfdPeersEntry 13 }
 
-ptInstanceBfdPeersDetectMultiplier OBJECT-TYPE
+ptVirtualFirewallBfdPeersDetectMultiplier OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/detect-multiplier"
-    ::= { ptInstanceBfdPeersEntry 14 }
+        "/virtual-firewall/state/bfd/peers/detect-multiplier"
+    ::= { ptVirtualFirewallBfdPeersEntry 14 }
 
-ptInstanceBfdPeersReceiveInterval OBJECT-TYPE
+ptVirtualFirewallBfdPeersReceiveInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/receive-interval"
-    ::= { ptInstanceBfdPeersEntry 15 }
+        "/virtual-firewall/state/bfd/peers/receive-interval"
+    ::= { ptVirtualFirewallBfdPeersEntry 15 }
 
-ptInstanceBfdPeersTransmitInterval OBJECT-TYPE
+ptVirtualFirewallBfdPeersTransmitInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/transmit-interval"
-    ::= { ptInstanceBfdPeersEntry 16 }
+        "/virtual-firewall/state/bfd/peers/transmit-interval"
+    ::= { ptVirtualFirewallBfdPeersEntry 16 }
 
-ptInstanceBfdPeersRemoteDetectMultiplier OBJECT-TYPE
+ptVirtualFirewallBfdPeersRemoteDetectMultiplier OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/remote-detect-multiplier"
-    ::= { ptInstanceBfdPeersEntry 17 }
+        "/virtual-firewall/state/bfd/peers/remote-detect-multiplier"
+    ::= { ptVirtualFirewallBfdPeersEntry 17 }
 
-ptInstanceBfdPeersRemoteReceiveInterval OBJECT-TYPE
+ptVirtualFirewallBfdPeersRemoteReceiveInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/remote-receive-interval"
-    ::= { ptInstanceBfdPeersEntry 18 }
+        "/virtual-firewall/state/bfd/peers/remote-receive-interval"
+    ::= { ptVirtualFirewallBfdPeersEntry 18 }
 
-ptInstanceBfdPeersRemoteTransmitInterval OBJECT-TYPE
+ptVirtualFirewallBfdPeersRemoteTransmitInterval OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/bfd/peers/remote-transmit-interval"
-    ::= { ptInstanceBfdPeersEntry 19 }
+        "/virtual-firewall/state/bfd/peers/remote-transmit-interval"
+    ::= { ptVirtualFirewallBfdPeersEntry 19 }
 
-ptInstanceNtpSourcesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceNtpSourcesEntry
+ptVirtualFirewallNtpSourcesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallNtpSourcesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources"
+        "/virtual-firewall/state/ntp/sources"
     ::= { portitorMIB 25 }
 
-ptInstanceNtpSourcesEntry OBJECT-TYPE
-    SYNTAX PtInstanceNtpSourcesEntry
+ptVirtualFirewallNtpSourcesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallNtpSourcesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/ntp/sources."
-    INDEX { ptInstanceNtpSourcesInstanceName, ptInstanceNtpSourcesAddress }
-    ::= { ptInstanceNtpSourcesTable 1 }
+        "A row of /virtual-firewall/state/ntp/sources."
+    INDEX { ptVirtualFirewallNtpSourcesVirtual-firewallName, ptVirtualFirewallNtpSourcesAddress }
+    ::= { ptVirtualFirewallNtpSourcesTable 1 }
 
-PtInstanceNtpSourcesEntry ::= SEQUENCE {
-    ptInstanceNtpSourcesInstanceName DisplayString,
-    ptInstanceNtpSourcesAddress DisplayString,
-    ptInstanceNtpSourcesName DisplayString,
-    ptInstanceNtpSourcesMode DisplayString,
-    ptInstanceNtpSourcesState DisplayString,
-    ptInstanceNtpSourcesStratum Integer32,
-    ptInstanceNtpSourcesPoll DisplayString,
-    ptInstanceNtpSourcesReach Integer32,
-    ptInstanceNtpSourcesLastRx CounterBasedGauge64,
-    ptInstanceNtpSourcesOffset DisplayString,
-    ptInstanceNtpSourcesError DisplayString,
-    ptInstanceNtpSourcesSamples Integer32,
-    ptInstanceNtpSourcesSpan CounterBasedGauge64,
-    ptInstanceNtpSourcesFrequency DisplayString,
-    ptInstanceNtpSourcesFreqSkew DisplayString,
-    ptInstanceNtpSourcesStdDev DisplayString,
-    ptInstanceNtpSourcesAuth DisplayString
+PtVirtualFirewallNtpSourcesEntry ::= SEQUENCE {
+    ptVirtualFirewallNtpSourcesVirtual-firewallName DisplayString,
+    ptVirtualFirewallNtpSourcesAddress DisplayString,
+    ptVirtualFirewallNtpSourcesName DisplayString,
+    ptVirtualFirewallNtpSourcesMode DisplayString,
+    ptVirtualFirewallNtpSourcesState DisplayString,
+    ptVirtualFirewallNtpSourcesStratum Integer32,
+    ptVirtualFirewallNtpSourcesPoll DisplayString,
+    ptVirtualFirewallNtpSourcesReach Integer32,
+    ptVirtualFirewallNtpSourcesLastRx CounterBasedGauge64,
+    ptVirtualFirewallNtpSourcesOffset DisplayString,
+    ptVirtualFirewallNtpSourcesError DisplayString,
+    ptVirtualFirewallNtpSourcesSamples Integer32,
+    ptVirtualFirewallNtpSourcesSpan CounterBasedGauge64,
+    ptVirtualFirewallNtpSourcesFrequency DisplayString,
+    ptVirtualFirewallNtpSourcesFreqSkew DisplayString,
+    ptVirtualFirewallNtpSourcesStdDev DisplayString,
+    ptVirtualFirewallNtpSourcesAuth DisplayString
 }
 
-ptInstanceNtpSourcesInstanceName OBJECT-TYPE
+ptVirtualFirewallNtpSourcesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceNtpSourcesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallNtpSourcesEntry 1 }
 
-ptInstanceNtpSourcesAddress OBJECT-TYPE
+ptVirtualFirewallNtpSourcesAddress OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/address"
-    ::= { ptInstanceNtpSourcesEntry 2 }
+        "/virtual-firewall/state/ntp/sources/address"
+    ::= { ptVirtualFirewallNtpSourcesEntry 2 }
 
-ptInstanceNtpSourcesName OBJECT-TYPE
+ptVirtualFirewallNtpSourcesName OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/name"
-    ::= { ptInstanceNtpSourcesEntry 3 }
+        "/virtual-firewall/state/ntp/sources/name"
+    ::= { ptVirtualFirewallNtpSourcesEntry 3 }
 
-ptInstanceNtpSourcesMode OBJECT-TYPE
+ptVirtualFirewallNtpSourcesMode OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/mode"
-    ::= { ptInstanceNtpSourcesEntry 4 }
+        "/virtual-firewall/state/ntp/sources/mode"
+    ::= { ptVirtualFirewallNtpSourcesEntry 4 }
 
-ptInstanceNtpSourcesState OBJECT-TYPE
+ptVirtualFirewallNtpSourcesState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "selected, combined, not combined, unusable, falseticker, too variable. (/instance/state/ntp/sources/state)"
-    ::= { ptInstanceNtpSourcesEntry 5 }
+        "selected, combined, not combined, unusable, falseticker, too variable. (/virtual-firewall/state/ntp/sources/state)"
+    ::= { ptVirtualFirewallNtpSourcesEntry 5 }
 
-ptInstanceNtpSourcesStratum OBJECT-TYPE
+ptVirtualFirewallNtpSourcesStratum OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/stratum"
-    ::= { ptInstanceNtpSourcesEntry 6 }
+        "/virtual-firewall/state/ntp/sources/stratum"
+    ::= { ptVirtualFirewallNtpSourcesEntry 6 }
 
-ptInstanceNtpSourcesPoll OBJECT-TYPE
+ptVirtualFirewallNtpSourcesPoll OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/poll"
-    ::= { ptInstanceNtpSourcesEntry 7 }
+        "/virtual-firewall/state/ntp/sources/poll"
+    ::= { ptVirtualFirewallNtpSourcesEntry 7 }
 
-ptInstanceNtpSourcesReach OBJECT-TYPE
+ptVirtualFirewallNtpSourcesReach OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/reach"
-    ::= { ptInstanceNtpSourcesEntry 8 }
+        "/virtual-firewall/state/ntp/sources/reach"
+    ::= { ptVirtualFirewallNtpSourcesEntry 8 }
 
-ptInstanceNtpSourcesLastRx OBJECT-TYPE
+ptVirtualFirewallNtpSourcesLastRx OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/last-rx"
-    ::= { ptInstanceNtpSourcesEntry 9 }
+        "/virtual-firewall/state/ntp/sources/last-rx"
+    ::= { ptVirtualFirewallNtpSourcesEntry 9 }
 
-ptInstanceNtpSourcesOffset OBJECT-TYPE
+ptVirtualFirewallNtpSourcesOffset OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/offset"
-    ::= { ptInstanceNtpSourcesEntry 10 }
+        "/virtual-firewall/state/ntp/sources/offset"
+    ::= { ptVirtualFirewallNtpSourcesEntry 10 }
 
-ptInstanceNtpSourcesError OBJECT-TYPE
+ptVirtualFirewallNtpSourcesError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/error"
-    ::= { ptInstanceNtpSourcesEntry 11 }
+        "/virtual-firewall/state/ntp/sources/error"
+    ::= { ptVirtualFirewallNtpSourcesEntry 11 }
 
-ptInstanceNtpSourcesSamples OBJECT-TYPE
+ptVirtualFirewallNtpSourcesSamples OBJECT-TYPE
     SYNTAX Integer32
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/samples"
-    ::= { ptInstanceNtpSourcesEntry 12 }
+        "/virtual-firewall/state/ntp/sources/samples"
+    ::= { ptVirtualFirewallNtpSourcesEntry 12 }
 
-ptInstanceNtpSourcesSpan OBJECT-TYPE
+ptVirtualFirewallNtpSourcesSpan OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/span"
-    ::= { ptInstanceNtpSourcesEntry 13 }
+        "/virtual-firewall/state/ntp/sources/span"
+    ::= { ptVirtualFirewallNtpSourcesEntry 13 }
 
-ptInstanceNtpSourcesFrequency OBJECT-TYPE
+ptVirtualFirewallNtpSourcesFrequency OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/frequency"
-    ::= { ptInstanceNtpSourcesEntry 14 }
+        "/virtual-firewall/state/ntp/sources/frequency"
+    ::= { ptVirtualFirewallNtpSourcesEntry 14 }
 
-ptInstanceNtpSourcesFreqSkew OBJECT-TYPE
+ptVirtualFirewallNtpSourcesFreqSkew OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/freq-skew"
-    ::= { ptInstanceNtpSourcesEntry 15 }
+        "/virtual-firewall/state/ntp/sources/freq-skew"
+    ::= { ptVirtualFirewallNtpSourcesEntry 15 }
 
-ptInstanceNtpSourcesStdDev OBJECT-TYPE
+ptVirtualFirewallNtpSourcesStdDev OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/std-dev"
-    ::= { ptInstanceNtpSourcesEntry 16 }
+        "/virtual-firewall/state/ntp/sources/std-dev"
+    ::= { ptVirtualFirewallNtpSourcesEntry 16 }
 
-ptInstanceNtpSourcesAuth OBJECT-TYPE
+ptVirtualFirewallNtpSourcesAuth OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/sources/auth"
-    ::= { ptInstanceNtpSourcesEntry 17 }
+        "/virtual-firewall/state/ntp/sources/auth"
+    ::= { ptVirtualFirewallNtpSourcesEntry 17 }
 
-ptInstanceNtpTrackingTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceNtpTrackingEntry
+ptVirtualFirewallNtpTrackingTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallNtpTrackingEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "chronyc tracking. (/instance/state/ntp/tracking)"
+        "chronyc tracking. (/virtual-firewall/state/ntp/tracking)"
     ::= { portitorMIB 26 }
 
-ptInstanceNtpTrackingEntry OBJECT-TYPE
-    SYNTAX PtInstanceNtpTrackingEntry
+ptVirtualFirewallNtpTrackingEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallNtpTrackingEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/ntp/tracking."
-    INDEX { ptInstanceNtpTrackingInstanceName, ptInstanceNtpTrackingName }
-    ::= { ptInstanceNtpTrackingTable 1 }
+        "A row of /virtual-firewall/state/ntp/tracking."
+    INDEX { ptVirtualFirewallNtpTrackingVirtual-firewallName, ptVirtualFirewallNtpTrackingName }
+    ::= { ptVirtualFirewallNtpTrackingTable 1 }
 
-PtInstanceNtpTrackingEntry ::= SEQUENCE {
-    ptInstanceNtpTrackingInstanceName DisplayString,
-    ptInstanceNtpTrackingName DisplayString,
-    ptInstanceNtpTrackingValue DisplayString
+PtVirtualFirewallNtpTrackingEntry ::= SEQUENCE {
+    ptVirtualFirewallNtpTrackingVirtual-firewallName DisplayString,
+    ptVirtualFirewallNtpTrackingName DisplayString,
+    ptVirtualFirewallNtpTrackingValue DisplayString
 }
 
-ptInstanceNtpTrackingInstanceName OBJECT-TYPE
+ptVirtualFirewallNtpTrackingVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceNtpTrackingEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallNtpTrackingEntry 1 }
 
-ptInstanceNtpTrackingName OBJECT-TYPE
+ptVirtualFirewallNtpTrackingName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/tracking/name"
-    ::= { ptInstanceNtpTrackingEntry 2 }
+        "/virtual-firewall/state/ntp/tracking/name"
+    ::= { ptVirtualFirewallNtpTrackingEntry 2 }
 
-ptInstanceNtpTrackingValue OBJECT-TYPE
+ptVirtualFirewallNtpTrackingValue OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/tracking/value"
-    ::= { ptInstanceNtpTrackingEntry 3 }
+        "/virtual-firewall/state/ntp/tracking/value"
+    ::= { ptVirtualFirewallNtpTrackingEntry 3 }
 
-ptInstanceNtpServerStatsTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceNtpServerStatsEntry
+ptVirtualFirewallNtpServerStatsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallNtpServerStatsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "chronyc serverstats. (/instance/state/ntp/server-stats)"
+        "chronyc serverstats. (/virtual-firewall/state/ntp/server-stats)"
     ::= { portitorMIB 27 }
 
-ptInstanceNtpServerStatsEntry OBJECT-TYPE
-    SYNTAX PtInstanceNtpServerStatsEntry
+ptVirtualFirewallNtpServerStatsEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallNtpServerStatsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/ntp/server-stats."
-    INDEX { ptInstanceNtpServerStatsInstanceName, ptInstanceNtpServerStatsName }
-    ::= { ptInstanceNtpServerStatsTable 1 }
+        "A row of /virtual-firewall/state/ntp/server-stats."
+    INDEX { ptVirtualFirewallNtpServerStatsVirtual-firewallName, ptVirtualFirewallNtpServerStatsName }
+    ::= { ptVirtualFirewallNtpServerStatsTable 1 }
 
-PtInstanceNtpServerStatsEntry ::= SEQUENCE {
-    ptInstanceNtpServerStatsInstanceName DisplayString,
-    ptInstanceNtpServerStatsName DisplayString,
-    ptInstanceNtpServerStatsValue DisplayString
+PtVirtualFirewallNtpServerStatsEntry ::= SEQUENCE {
+    ptVirtualFirewallNtpServerStatsVirtual-firewallName DisplayString,
+    ptVirtualFirewallNtpServerStatsName DisplayString,
+    ptVirtualFirewallNtpServerStatsValue DisplayString
 }
 
-ptInstanceNtpServerStatsInstanceName OBJECT-TYPE
+ptVirtualFirewallNtpServerStatsVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceNtpServerStatsEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallNtpServerStatsEntry 1 }
 
-ptInstanceNtpServerStatsName OBJECT-TYPE
+ptVirtualFirewallNtpServerStatsName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/server-stats/name"
-    ::= { ptInstanceNtpServerStatsEntry 2 }
+        "/virtual-firewall/state/ntp/server-stats/name"
+    ::= { ptVirtualFirewallNtpServerStatsEntry 2 }
 
-ptInstanceNtpServerStatsValue OBJECT-TYPE
+ptVirtualFirewallNtpServerStatsValue OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/ntp/server-stats/value"
-    ::= { ptInstanceNtpServerStatsEntry 3 }
+        "/virtual-firewall/state/ntp/server-stats/value"
+    ::= { ptVirtualFirewallNtpServerStatsEntry 3 }
 
-ptInstanceNat64Pool4Table OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceNat64Pool4Entry
+ptVirtualFirewallNat64Pool4Table OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallNat64Pool4Entry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/pool4"
+        "/virtual-firewall/state/nat64/pool4"
     ::= { portitorMIB 28 }
 
-ptInstanceNat64Pool4Entry OBJECT-TYPE
-    SYNTAX PtInstanceNat64Pool4Entry
+ptVirtualFirewallNat64Pool4Entry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallNat64Pool4Entry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/nat64/pool4."
-    INDEX { ptInstanceNat64Pool4InstanceName, ptInstanceNat64Pool4Index }
-    ::= { ptInstanceNat64Pool4Table 1 }
+        "A row of /virtual-firewall/state/nat64/pool4."
+    INDEX { ptVirtualFirewallNat64Pool4Virtual-firewallName, ptVirtualFirewallNat64Pool4Index }
+    ::= { ptVirtualFirewallNat64Pool4Table 1 }
 
-PtInstanceNat64Pool4Entry ::= SEQUENCE {
-    ptInstanceNat64Pool4InstanceName DisplayString,
-    ptInstanceNat64Pool4Index Unsigned32,
-    ptInstanceNat64Pool4Interface DisplayString,
-    ptInstanceNat64Pool4Address DisplayString
+PtVirtualFirewallNat64Pool4Entry ::= SEQUENCE {
+    ptVirtualFirewallNat64Pool4Virtual-firewallName DisplayString,
+    ptVirtualFirewallNat64Pool4Index Unsigned32,
+    ptVirtualFirewallNat64Pool4Interface DisplayString,
+    ptVirtualFirewallNat64Pool4Address DisplayString
 }
 
-ptInstanceNat64Pool4InstanceName OBJECT-TYPE
+ptVirtualFirewallNat64Pool4Virtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceNat64Pool4Entry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallNat64Pool4Entry 1 }
 
-ptInstanceNat64Pool4Index OBJECT-TYPE
+ptVirtualFirewallNat64Pool4Index OBJECT-TYPE
     SYNTAX Unsigned32 (1..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
         "a row number"
-    ::= { ptInstanceNat64Pool4Entry 2 }
+    ::= { ptVirtualFirewallNat64Pool4Entry 2 }
 
-ptInstanceNat64Pool4Interface OBJECT-TYPE
+ptVirtualFirewallNat64Pool4Interface OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/pool4/interface"
-    ::= { ptInstanceNat64Pool4Entry 3 }
+        "/virtual-firewall/state/nat64/pool4/interface"
+    ::= { ptVirtualFirewallNat64Pool4Entry 3 }
 
-ptInstanceNat64Pool4Address OBJECT-TYPE
+ptVirtualFirewallNat64Pool4Address OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/pool4/address"
-    ::= { ptInstanceNat64Pool4Entry 4 }
+        "/virtual-firewall/state/nat64/pool4/address"
+    ::= { ptVirtualFirewallNat64Pool4Entry 4 }
 
-ptInstanceNat64SessionsTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceNat64SessionsEntry
+ptVirtualFirewallNat64SessionsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallNat64SessionsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions"
+        "/virtual-firewall/state/nat64/sessions"
     ::= { portitorMIB 29 }
 
-ptInstanceNat64SessionsEntry OBJECT-TYPE
-    SYNTAX PtInstanceNat64SessionsEntry
+ptVirtualFirewallNat64SessionsEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallNat64SessionsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/nat64/sessions."
-    INDEX { ptInstanceNat64SessionsInstanceName, ptInstanceNat64SessionsIndex }
-    ::= { ptInstanceNat64SessionsTable 1 }
+        "A row of /virtual-firewall/state/nat64/sessions."
+    INDEX { ptVirtualFirewallNat64SessionsVirtual-firewallName, ptVirtualFirewallNat64SessionsIndex }
+    ::= { ptVirtualFirewallNat64SessionsTable 1 }
 
-PtInstanceNat64SessionsEntry ::= SEQUENCE {
-    ptInstanceNat64SessionsInstanceName DisplayString,
-    ptInstanceNat64SessionsIndex Unsigned32,
-    ptInstanceNat64SessionsProtocol DisplayString,
-    ptInstanceNat64SessionsSource6 DisplayString,
-    ptInstanceNat64SessionsPort6 DisplayString,
-    ptInstanceNat64SessionsDest6 DisplayString,
-    ptInstanceNat64SessionsDestPort6 DisplayString,
-    ptInstanceNat64SessionsSource4 DisplayString,
-    ptInstanceNat64SessionsPort4 DisplayString,
-    ptInstanceNat64SessionsDest4 DisplayString,
-    ptInstanceNat64SessionsDestPort4 DisplayString,
-    ptInstanceNat64SessionsExpires DisplayString,
-    ptInstanceNat64SessionsState DisplayString
+PtVirtualFirewallNat64SessionsEntry ::= SEQUENCE {
+    ptVirtualFirewallNat64SessionsVirtual-firewallName DisplayString,
+    ptVirtualFirewallNat64SessionsIndex Unsigned32,
+    ptVirtualFirewallNat64SessionsProtocol DisplayString,
+    ptVirtualFirewallNat64SessionsSource6 DisplayString,
+    ptVirtualFirewallNat64SessionsPort6 DisplayString,
+    ptVirtualFirewallNat64SessionsDest6 DisplayString,
+    ptVirtualFirewallNat64SessionsDestPort6 DisplayString,
+    ptVirtualFirewallNat64SessionsSource4 DisplayString,
+    ptVirtualFirewallNat64SessionsPort4 DisplayString,
+    ptVirtualFirewallNat64SessionsDest4 DisplayString,
+    ptVirtualFirewallNat64SessionsDestPort4 DisplayString,
+    ptVirtualFirewallNat64SessionsExpires DisplayString,
+    ptVirtualFirewallNat64SessionsState DisplayString
 }
 
-ptInstanceNat64SessionsInstanceName OBJECT-TYPE
+ptVirtualFirewallNat64SessionsVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceNat64SessionsEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallNat64SessionsEntry 1 }
 
-ptInstanceNat64SessionsIndex OBJECT-TYPE
+ptVirtualFirewallNat64SessionsIndex OBJECT-TYPE
     SYNTAX Unsigned32 (1..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
         "a row number"
-    ::= { ptInstanceNat64SessionsEntry 2 }
+    ::= { ptVirtualFirewallNat64SessionsEntry 2 }
 
-ptInstanceNat64SessionsProtocol OBJECT-TYPE
+ptVirtualFirewallNat64SessionsProtocol OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/protocol"
-    ::= { ptInstanceNat64SessionsEntry 3 }
+        "/virtual-firewall/state/nat64/sessions/protocol"
+    ::= { ptVirtualFirewallNat64SessionsEntry 3 }
 
-ptInstanceNat64SessionsSource6 OBJECT-TYPE
+ptVirtualFirewallNat64SessionsSource6 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/source6"
-    ::= { ptInstanceNat64SessionsEntry 4 }
+        "/virtual-firewall/state/nat64/sessions/source6"
+    ::= { ptVirtualFirewallNat64SessionsEntry 4 }
 
-ptInstanceNat64SessionsPort6 OBJECT-TYPE
+ptVirtualFirewallNat64SessionsPort6 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/port6"
-    ::= { ptInstanceNat64SessionsEntry 5 }
+        "/virtual-firewall/state/nat64/sessions/port6"
+    ::= { ptVirtualFirewallNat64SessionsEntry 5 }
 
-ptInstanceNat64SessionsDest6 OBJECT-TYPE
+ptVirtualFirewallNat64SessionsDest6 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/dest6"
-    ::= { ptInstanceNat64SessionsEntry 6 }
+        "/virtual-firewall/state/nat64/sessions/dest6"
+    ::= { ptVirtualFirewallNat64SessionsEntry 6 }
 
-ptInstanceNat64SessionsDestPort6 OBJECT-TYPE
+ptVirtualFirewallNat64SessionsDestPort6 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/dest-port6"
-    ::= { ptInstanceNat64SessionsEntry 7 }
+        "/virtual-firewall/state/nat64/sessions/dest-port6"
+    ::= { ptVirtualFirewallNat64SessionsEntry 7 }
 
-ptInstanceNat64SessionsSource4 OBJECT-TYPE
+ptVirtualFirewallNat64SessionsSource4 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/source4"
-    ::= { ptInstanceNat64SessionsEntry 8 }
+        "/virtual-firewall/state/nat64/sessions/source4"
+    ::= { ptVirtualFirewallNat64SessionsEntry 8 }
 
-ptInstanceNat64SessionsPort4 OBJECT-TYPE
+ptVirtualFirewallNat64SessionsPort4 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/port4"
-    ::= { ptInstanceNat64SessionsEntry 9 }
+        "/virtual-firewall/state/nat64/sessions/port4"
+    ::= { ptVirtualFirewallNat64SessionsEntry 9 }
 
-ptInstanceNat64SessionsDest4 OBJECT-TYPE
+ptVirtualFirewallNat64SessionsDest4 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/dest4"
-    ::= { ptInstanceNat64SessionsEntry 10 }
+        "/virtual-firewall/state/nat64/sessions/dest4"
+    ::= { ptVirtualFirewallNat64SessionsEntry 10 }
 
-ptInstanceNat64SessionsDestPort4 OBJECT-TYPE
+ptVirtualFirewallNat64SessionsDestPort4 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/dest-port4"
-    ::= { ptInstanceNat64SessionsEntry 11 }
+        "/virtual-firewall/state/nat64/sessions/dest-port4"
+    ::= { ptVirtualFirewallNat64SessionsEntry 11 }
 
-ptInstanceNat64SessionsExpires OBJECT-TYPE
+ptVirtualFirewallNat64SessionsExpires OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/expires"
-    ::= { ptInstanceNat64SessionsEntry 12 }
+        "/virtual-firewall/state/nat64/sessions/expires"
+    ::= { ptVirtualFirewallNat64SessionsEntry 12 }
 
-ptInstanceNat64SessionsState OBJECT-TYPE
+ptVirtualFirewallNat64SessionsState OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/sessions/state"
-    ::= { ptInstanceNat64SessionsEntry 13 }
+        "/virtual-firewall/state/nat64/sessions/state"
+    ::= { ptVirtualFirewallNat64SessionsEntry 13 }
 
-ptInstanceNat64StatsTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceNat64StatsEntry
+ptVirtualFirewallNat64StatsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallNat64StatsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/stats"
+        "/virtual-firewall/state/nat64/stats"
     ::= { portitorMIB 30 }
 
-ptInstanceNat64StatsEntry OBJECT-TYPE
-    SYNTAX PtInstanceNat64StatsEntry
+ptVirtualFirewallNat64StatsEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallNat64StatsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/nat64/stats."
-    INDEX { ptInstanceNat64StatsInstanceName, ptInstanceNat64StatsName }
-    ::= { ptInstanceNat64StatsTable 1 }
+        "A row of /virtual-firewall/state/nat64/stats."
+    INDEX { ptVirtualFirewallNat64StatsVirtual-firewallName, ptVirtualFirewallNat64StatsName }
+    ::= { ptVirtualFirewallNat64StatsTable 1 }
 
-PtInstanceNat64StatsEntry ::= SEQUENCE {
-    ptInstanceNat64StatsInstanceName DisplayString,
-    ptInstanceNat64StatsName DisplayString,
-    ptInstanceNat64StatsValue CounterBasedGauge64,
-    ptInstanceNat64StatsExplanation DisplayString
+PtVirtualFirewallNat64StatsEntry ::= SEQUENCE {
+    ptVirtualFirewallNat64StatsVirtual-firewallName DisplayString,
+    ptVirtualFirewallNat64StatsName DisplayString,
+    ptVirtualFirewallNat64StatsValue CounterBasedGauge64,
+    ptVirtualFirewallNat64StatsExplanation DisplayString
 }
 
-ptInstanceNat64StatsInstanceName OBJECT-TYPE
+ptVirtualFirewallNat64StatsVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceNat64StatsEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallNat64StatsEntry 1 }
 
-ptInstanceNat64StatsName OBJECT-TYPE
+ptVirtualFirewallNat64StatsName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/stats/name"
-    ::= { ptInstanceNat64StatsEntry 2 }
+        "/virtual-firewall/state/nat64/stats/name"
+    ::= { ptVirtualFirewallNat64StatsEntry 2 }
 
-ptInstanceNat64StatsValue OBJECT-TYPE
+ptVirtualFirewallNat64StatsValue OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/stats/value"
-    ::= { ptInstanceNat64StatsEntry 3 }
+        "/virtual-firewall/state/nat64/stats/value"
+    ::= { ptVirtualFirewallNat64StatsEntry 3 }
 
-ptInstanceNat64StatsExplanation OBJECT-TYPE
+ptVirtualFirewallNat64StatsExplanation OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/nat64/stats/explanation"
-    ::= { ptInstanceNat64StatsEntry 4 }
+        "/virtual-firewall/state/nat64/stats/explanation"
+    ::= { ptVirtualFirewallNat64StatsEntry 4 }
 
-ptInstanceOpenvpnTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceOpenvpnEntry
+ptVirtualFirewallOpenvpnTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallOpenvpnEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn"
+        "/virtual-firewall/state/openvpn"
     ::= { portitorMIB 31 }
 
-ptInstanceOpenvpnEntry OBJECT-TYPE
-    SYNTAX PtInstanceOpenvpnEntry
+ptVirtualFirewallOpenvpnEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallOpenvpnEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/openvpn."
-    INDEX { ptInstanceOpenvpnInstanceName, ptInstanceOpenvpnInterface, ptInstanceOpenvpnProto }
-    ::= { ptInstanceOpenvpnTable 1 }
+        "A row of /virtual-firewall/state/openvpn."
+    INDEX { ptVirtualFirewallOpenvpnVirtual-firewallName, ptVirtualFirewallOpenvpnInterface, ptVirtualFirewallOpenvpnProto }
+    ::= { ptVirtualFirewallOpenvpnTable 1 }
 
-PtInstanceOpenvpnEntry ::= SEQUENCE {
-    ptInstanceOpenvpnInstanceName DisplayString,
-    ptInstanceOpenvpnInterface DisplayString,
-    ptInstanceOpenvpnProto DisplayString,
-    ptInstanceOpenvpnDevice DisplayString,
-    ptInstanceOpenvpnConnected TruthValue,
-    ptInstanceOpenvpnError DisplayString
+PtVirtualFirewallOpenvpnEntry ::= SEQUENCE {
+    ptVirtualFirewallOpenvpnVirtual-firewallName DisplayString,
+    ptVirtualFirewallOpenvpnInterface DisplayString,
+    ptVirtualFirewallOpenvpnProto DisplayString,
+    ptVirtualFirewallOpenvpnDevice DisplayString,
+    ptVirtualFirewallOpenvpnConnected TruthValue,
+    ptVirtualFirewallOpenvpnError DisplayString
 }
 
-ptInstanceOpenvpnInstanceName OBJECT-TYPE
+ptVirtualFirewallOpenvpnVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceOpenvpnEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallOpenvpnEntry 1 }
 
-ptInstanceOpenvpnInterface OBJECT-TYPE
+ptVirtualFirewallOpenvpnInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/interface"
-    ::= { ptInstanceOpenvpnEntry 2 }
+        "/virtual-firewall/state/openvpn/interface"
+    ::= { ptVirtualFirewallOpenvpnEntry 2 }
 
-ptInstanceOpenvpnProto OBJECT-TYPE
+ptVirtualFirewallOpenvpnProto OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "udp or tcp. (/instance/state/openvpn/proto)"
-    ::= { ptInstanceOpenvpnEntry 3 }
+        "udp or tcp. (/virtual-firewall/state/openvpn/proto)"
+    ::= { ptVirtualFirewallOpenvpnEntry 3 }
 
-ptInstanceOpenvpnDevice OBJECT-TYPE
+ptVirtualFirewallOpenvpnDevice OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/device"
-    ::= { ptInstanceOpenvpnEntry 4 }
+        "/virtual-firewall/state/openvpn/device"
+    ::= { ptVirtualFirewallOpenvpnEntry 4 }
 
-ptInstanceOpenvpnConnected OBJECT-TYPE
+ptVirtualFirewallOpenvpnConnected OBJECT-TYPE
     SYNTAX TruthValue
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "The agent is connected to the server's management socket. (/instance/state/openvpn/connected)"
-    ::= { ptInstanceOpenvpnEntry 5 }
+        "The agent is connected to the server's management socket. (/virtual-firewall/state/openvpn/connected)"
+    ::= { ptVirtualFirewallOpenvpnEntry 5 }
 
-ptInstanceOpenvpnError OBJECT-TYPE
+ptVirtualFirewallOpenvpnError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/error"
-    ::= { ptInstanceOpenvpnEntry 6 }
+        "/virtual-firewall/state/openvpn/error"
+    ::= { ptVirtualFirewallOpenvpnEntry 6 }
 
-ptInstanceOpenvpnClientsTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceOpenvpnClientsEntry
+ptVirtualFirewallOpenvpnClientsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallOpenvpnClientsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients"
+        "/virtual-firewall/state/openvpn/clients"
     ::= { portitorMIB 32 }
 
-ptInstanceOpenvpnClientsEntry OBJECT-TYPE
-    SYNTAX PtInstanceOpenvpnClientsEntry
+ptVirtualFirewallOpenvpnClientsEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallOpenvpnClientsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/openvpn/clients."
-    INDEX { ptInstanceOpenvpnClientsInstanceName, ptInstanceOpenvpnClientsOpenvpnInterface, ptInstanceOpenvpnClientsOpenvpnProto, ptInstanceOpenvpnClientsId }
-    ::= { ptInstanceOpenvpnClientsTable 1 }
+        "A row of /virtual-firewall/state/openvpn/clients."
+    INDEX { ptVirtualFirewallOpenvpnClientsVirtual-firewallName, ptVirtualFirewallOpenvpnClientsOpenvpnInterface, ptVirtualFirewallOpenvpnClientsOpenvpnProto, ptVirtualFirewallOpenvpnClientsId }
+    ::= { ptVirtualFirewallOpenvpnClientsTable 1 }
 
-PtInstanceOpenvpnClientsEntry ::= SEQUENCE {
-    ptInstanceOpenvpnClientsInstanceName DisplayString,
-    ptInstanceOpenvpnClientsOpenvpnInterface DisplayString,
-    ptInstanceOpenvpnClientsOpenvpnProto DisplayString,
-    ptInstanceOpenvpnClientsId Unsigned32,
-    ptInstanceOpenvpnClientsUser DisplayString,
-    ptInstanceOpenvpnClientsRealAddress DisplayString,
-    ptInstanceOpenvpnClientsAddress DisplayString,
-    ptInstanceOpenvpnClientsAddress6 DisplayString,
-    ptInstanceOpenvpnClientsRxBytes CounterBasedGauge64,
-    ptInstanceOpenvpnClientsTxBytes CounterBasedGauge64,
-    ptInstanceOpenvpnClientsSince DisplayString,
-    ptInstanceOpenvpnClientsCipher DisplayString,
-    ptInstanceOpenvpnClientsSource DisplayString
+PtVirtualFirewallOpenvpnClientsEntry ::= SEQUENCE {
+    ptVirtualFirewallOpenvpnClientsVirtual-firewallName DisplayString,
+    ptVirtualFirewallOpenvpnClientsOpenvpnInterface DisplayString,
+    ptVirtualFirewallOpenvpnClientsOpenvpnProto DisplayString,
+    ptVirtualFirewallOpenvpnClientsId Unsigned32,
+    ptVirtualFirewallOpenvpnClientsUser DisplayString,
+    ptVirtualFirewallOpenvpnClientsRealAddress DisplayString,
+    ptVirtualFirewallOpenvpnClientsAddress DisplayString,
+    ptVirtualFirewallOpenvpnClientsAddress6 DisplayString,
+    ptVirtualFirewallOpenvpnClientsRxBytes CounterBasedGauge64,
+    ptVirtualFirewallOpenvpnClientsTxBytes CounterBasedGauge64,
+    ptVirtualFirewallOpenvpnClientsSince DisplayString,
+    ptVirtualFirewallOpenvpnClientsCipher DisplayString,
+    ptVirtualFirewallOpenvpnClientsSource DisplayString
 }
 
-ptInstanceOpenvpnClientsInstanceName OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceOpenvpnClientsEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 1 }
 
-ptInstanceOpenvpnClientsOpenvpnInterface OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsOpenvpnInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/interface"
-    ::= { ptInstanceOpenvpnClientsEntry 2 }
+        "/virtual-firewall/state/openvpn/interface"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 2 }
 
-ptInstanceOpenvpnClientsOpenvpnProto OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsOpenvpnProto OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "udp or tcp. (/instance/state/openvpn/proto)"
-    ::= { ptInstanceOpenvpnClientsEntry 3 }
+        "udp or tcp. (/virtual-firewall/state/openvpn/proto)"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 3 }
 
-ptInstanceOpenvpnClientsId OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsId OBJECT-TYPE
     SYNTAX Unsigned32 (0..4294967295)
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/id"
-    ::= { ptInstanceOpenvpnClientsEntry 4 }
+        "/virtual-firewall/state/openvpn/clients/id"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 4 }
 
-ptInstanceOpenvpnClientsUser OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsUser OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/user"
-    ::= { ptInstanceOpenvpnClientsEntry 5 }
+        "/virtual-firewall/state/openvpn/clients/user"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 5 }
 
-ptInstanceOpenvpnClientsRealAddress OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsRealAddress OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/real-address"
-    ::= { ptInstanceOpenvpnClientsEntry 6 }
+        "/virtual-firewall/state/openvpn/clients/real-address"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 6 }
 
-ptInstanceOpenvpnClientsAddress OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsAddress OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/address"
-    ::= { ptInstanceOpenvpnClientsEntry 7 }
+        "/virtual-firewall/state/openvpn/clients/address"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 7 }
 
-ptInstanceOpenvpnClientsAddress6 OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsAddress6 OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/address6"
-    ::= { ptInstanceOpenvpnClientsEntry 8 }
+        "/virtual-firewall/state/openvpn/clients/address6"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 8 }
 
-ptInstanceOpenvpnClientsRxBytes OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsRxBytes OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/rx-bytes"
-    ::= { ptInstanceOpenvpnClientsEntry 9 }
+        "/virtual-firewall/state/openvpn/clients/rx-bytes"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 9 }
 
-ptInstanceOpenvpnClientsTxBytes OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsTxBytes OBJECT-TYPE
     SYNTAX CounterBasedGauge64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/tx-bytes"
-    ::= { ptInstanceOpenvpnClientsEntry 10 }
+        "/virtual-firewall/state/openvpn/clients/tx-bytes"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 10 }
 
-ptInstanceOpenvpnClientsSince OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsSince OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/since"
-    ::= { ptInstanceOpenvpnClientsEntry 11 }
+        "/virtual-firewall/state/openvpn/clients/since"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 11 }
 
-ptInstanceOpenvpnClientsCipher OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsCipher OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/openvpn/clients/cipher"
-    ::= { ptInstanceOpenvpnClientsEntry 12 }
+        "/virtual-firewall/state/openvpn/clients/cipher"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 12 }
 
-ptInstanceOpenvpnClientsSource OBJECT-TYPE
+ptVirtualFirewallOpenvpnClientsSource OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "Where the user is from: local or a directory server. (/instance/state/openvpn/clients/source)"
-    ::= { ptInstanceOpenvpnClientsEntry 13 }
+        "Where the user is from: local or a directory server. (/virtual-firewall/state/openvpn/clients/source)"
+    ::= { ptVirtualFirewallOpenvpnClientsEntry 13 }
 
-ptInstanceRateLimitsTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceRateLimitsEntry
+ptVirtualFirewallRateLimitsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallRateLimitsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "Each rate limit's traffic and drops since it was last applied. (/instance/state/rate-limits)"
+        "Each rate limit's traffic and drops since it was last applied. (/virtual-firewall/state/rate-limits)"
     ::= { portitorMIB 33 }
 
-ptInstanceRateLimitsEntry OBJECT-TYPE
-    SYNTAX PtInstanceRateLimitsEntry
+ptVirtualFirewallRateLimitsEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallRateLimitsEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/rate-limits."
-    INDEX { ptInstanceRateLimitsInstanceName, ptInstanceRateLimitsName }
-    ::= { ptInstanceRateLimitsTable 1 }
+        "A row of /virtual-firewall/state/rate-limits."
+    INDEX { ptVirtualFirewallRateLimitsVirtual-firewallName, ptVirtualFirewallRateLimitsName }
+    ::= { ptVirtualFirewallRateLimitsTable 1 }
 
-PtInstanceRateLimitsEntry ::= SEQUENCE {
-    ptInstanceRateLimitsInstanceName DisplayString,
-    ptInstanceRateLimitsName DisplayString,
-    ptInstanceRateLimitsOrigPackets Counter64,
-    ptInstanceRateLimitsOrigBytes Counter64,
-    ptInstanceRateLimitsReplyPackets Counter64,
-    ptInstanceRateLimitsReplyBytes Counter64,
-    ptInstanceRateLimitsDropPackets Counter64,
-    ptInstanceRateLimitsDropBytes Counter64
+PtVirtualFirewallRateLimitsEntry ::= SEQUENCE {
+    ptVirtualFirewallRateLimitsVirtual-firewallName DisplayString,
+    ptVirtualFirewallRateLimitsName DisplayString,
+    ptVirtualFirewallRateLimitsOrigPackets Counter64,
+    ptVirtualFirewallRateLimitsOrigBytes Counter64,
+    ptVirtualFirewallRateLimitsReplyPackets Counter64,
+    ptVirtualFirewallRateLimitsReplyBytes Counter64,
+    ptVirtualFirewallRateLimitsDropPackets Counter64,
+    ptVirtualFirewallRateLimitsDropBytes Counter64
 }
 
-ptInstanceRateLimitsInstanceName OBJECT-TYPE
+ptVirtualFirewallRateLimitsVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceRateLimitsEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallRateLimitsEntry 1 }
 
-ptInstanceRateLimitsName OBJECT-TYPE
+ptVirtualFirewallRateLimitsName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/name"
-    ::= { ptInstanceRateLimitsEntry 2 }
+        "/virtual-firewall/state/rate-limits/name"
+    ::= { ptVirtualFirewallRateLimitsEntry 2 }
 
-ptInstanceRateLimitsOrigPackets OBJECT-TYPE
+ptVirtualFirewallRateLimitsOrigPackets OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/orig-packets"
-    ::= { ptInstanceRateLimitsEntry 3 }
+        "/virtual-firewall/state/rate-limits/orig-packets"
+    ::= { ptVirtualFirewallRateLimitsEntry 3 }
 
-ptInstanceRateLimitsOrigBytes OBJECT-TYPE
+ptVirtualFirewallRateLimitsOrigBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/orig-bytes"
-    ::= { ptInstanceRateLimitsEntry 4 }
+        "/virtual-firewall/state/rate-limits/orig-bytes"
+    ::= { ptVirtualFirewallRateLimitsEntry 4 }
 
-ptInstanceRateLimitsReplyPackets OBJECT-TYPE
+ptVirtualFirewallRateLimitsReplyPackets OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/reply-packets"
-    ::= { ptInstanceRateLimitsEntry 5 }
+        "/virtual-firewall/state/rate-limits/reply-packets"
+    ::= { ptVirtualFirewallRateLimitsEntry 5 }
 
-ptInstanceRateLimitsReplyBytes OBJECT-TYPE
+ptVirtualFirewallRateLimitsReplyBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/reply-bytes"
-    ::= { ptInstanceRateLimitsEntry 6 }
+        "/virtual-firewall/state/rate-limits/reply-bytes"
+    ::= { ptVirtualFirewallRateLimitsEntry 6 }
 
-ptInstanceRateLimitsDropPackets OBJECT-TYPE
+ptVirtualFirewallRateLimitsDropPackets OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/drop-packets"
-    ::= { ptInstanceRateLimitsEntry 7 }
+        "/virtual-firewall/state/rate-limits/drop-packets"
+    ::= { ptVirtualFirewallRateLimitsEntry 7 }
 
-ptInstanceRateLimitsDropBytes OBJECT-TYPE
+ptVirtualFirewallRateLimitsDropBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/drop-bytes"
-    ::= { ptInstanceRateLimitsEntry 8 }
+        "/virtual-firewall/state/rate-limits/drop-bytes"
+    ::= { ptVirtualFirewallRateLimitsEntry 8 }
 
-ptInstanceRateLimitsInterfacesTable OBJECT-TYPE
-    SYNTAX SEQUENCE OF PtInstanceRateLimitsInterfacesEntry
+ptVirtualFirewallRateLimitsInterfacesTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallRateLimitsInterfacesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A shaping rate limit's queue on each interface. (/instance/state/rate-limits/interfaces)"
+        "A shaping rate limit's queue on each interface. (/virtual-firewall/state/rate-limits/interfaces)"
     ::= { portitorMIB 34 }
 
-ptInstanceRateLimitsInterfacesEntry OBJECT-TYPE
-    SYNTAX PtInstanceRateLimitsInterfacesEntry
+ptVirtualFirewallRateLimitsInterfacesEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallRateLimitsInterfacesEntry
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "A row of /instance/state/rate-limits/interfaces."
-    INDEX { ptInstanceRateLimitsInterfacesInstanceName, ptInstanceRateLimitsInterfacesRate-limitsName, ptInstanceRateLimitsInterfacesInterface }
-    ::= { ptInstanceRateLimitsInterfacesTable 1 }
+        "A row of /virtual-firewall/state/rate-limits/interfaces."
+    INDEX { ptVirtualFirewallRateLimitsInterfacesVirtual-firewallName, ptVirtualFirewallRateLimitsInterfacesRate-limitsName, ptVirtualFirewallRateLimitsInterfacesInterface }
+    ::= { ptVirtualFirewallRateLimitsInterfacesTable 1 }
 
-PtInstanceRateLimitsInterfacesEntry ::= SEQUENCE {
-    ptInstanceRateLimitsInterfacesInstanceName DisplayString,
-    ptInstanceRateLimitsInterfacesRate-limitsName DisplayString,
-    ptInstanceRateLimitsInterfacesInterface DisplayString,
-    ptInstanceRateLimitsInterfacesBytes Counter64,
-    ptInstanceRateLimitsInterfacesPackets Counter64,
-    ptInstanceRateLimitsInterfacesDrops Counter64,
-    ptInstanceRateLimitsInterfacesOverlimits Counter64,
-    ptInstanceRateLimitsInterfacesBacklog Counter64,
-    ptInstanceRateLimitsInterfacesQlen Counter64
+PtVirtualFirewallRateLimitsInterfacesEntry ::= SEQUENCE {
+    ptVirtualFirewallRateLimitsInterfacesVirtual-firewallName DisplayString,
+    ptVirtualFirewallRateLimitsInterfacesRate-limitsName DisplayString,
+    ptVirtualFirewallRateLimitsInterfacesInterface DisplayString,
+    ptVirtualFirewallRateLimitsInterfacesBytes Counter64,
+    ptVirtualFirewallRateLimitsInterfacesPackets Counter64,
+    ptVirtualFirewallRateLimitsInterfacesDrops Counter64,
+    ptVirtualFirewallRateLimitsInterfacesOverlimits Counter64,
+    ptVirtualFirewallRateLimitsInterfacesBacklog Counter64,
+    ptVirtualFirewallRateLimitsInterfacesQlen Counter64
 }
 
-ptInstanceRateLimitsInterfacesInstanceName OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesVirtual-firewallName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/name"
-    ::= { ptInstanceRateLimitsInterfacesEntry 1 }
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 1 }
 
-ptInstanceRateLimitsInterfacesRate-limitsName OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesRate-limitsName OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/name"
-    ::= { ptInstanceRateLimitsInterfacesEntry 2 }
+        "/virtual-firewall/state/rate-limits/name"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 2 }
 
-ptInstanceRateLimitsInterfacesInterface OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesInterface OBJECT-TYPE
     SYNTAX DisplayString (SIZE (0..64))
     MAX-ACCESS not-accessible
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/interfaces/interface"
-    ::= { ptInstanceRateLimitsInterfacesEntry 3 }
+        "/virtual-firewall/state/rate-limits/interfaces/interface"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 3 }
 
-ptInstanceRateLimitsInterfacesBytes OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesBytes OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/interfaces/bytes"
-    ::= { ptInstanceRateLimitsInterfacesEntry 4 }
+        "/virtual-firewall/state/rate-limits/interfaces/bytes"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 4 }
 
-ptInstanceRateLimitsInterfacesPackets OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesPackets OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/interfaces/packets"
-    ::= { ptInstanceRateLimitsInterfacesEntry 5 }
+        "/virtual-firewall/state/rate-limits/interfaces/packets"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 5 }
 
-ptInstanceRateLimitsInterfacesDrops OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesDrops OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/interfaces/drops"
-    ::= { ptInstanceRateLimitsInterfacesEntry 6 }
+        "/virtual-firewall/state/rate-limits/interfaces/drops"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 6 }
 
-ptInstanceRateLimitsInterfacesOverlimits OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesOverlimits OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/interfaces/overlimits"
-    ::= { ptInstanceRateLimitsInterfacesEntry 7 }
+        "/virtual-firewall/state/rate-limits/interfaces/overlimits"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 7 }
 
-ptInstanceRateLimitsInterfacesBacklog OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesBacklog OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/interfaces/backlog"
-    ::= { ptInstanceRateLimitsInterfacesEntry 8 }
+        "/virtual-firewall/state/rate-limits/interfaces/backlog"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 8 }
 
-ptInstanceRateLimitsInterfacesQlen OBJECT-TYPE
+ptVirtualFirewallRateLimitsInterfacesQlen OBJECT-TYPE
     SYNTAX Counter64
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "/instance/state/rate-limits/interfaces/qlen"
-    ::= { ptInstanceRateLimitsInterfacesEntry 9 }
+        "/virtual-firewall/state/rate-limits/interfaces/qlen"
+    ::= { ptVirtualFirewallRateLimitsInterfacesEntry 9 }
 
 ptSystemHostDisksTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtSystemHostDisksEntry
@@ -6733,212 +6733,212 @@ ptStateGroup OBJECT-GROUP
         ptNtpError,
         ptNat64Error,
         ptNat64Prefix,
-        ptInstanceStateVrrpError,
-        ptInstanceStateBfdError,
-        ptInstanceStateNtpError,
-        ptInstanceStateNat64Error,
-        ptInstanceStateNat64Prefix,
-        ptInstanceInterfacesKind,
-        ptInstanceInterfacesState,
-        ptInstanceInterfacesMtu,
-        ptInstanceInterfacesMac,
-        ptInstanceInterfacesAddresses,
-        ptInstanceInterfacesRxBytes,
-        ptInstanceInterfacesTxBytes,
-        ptInstanceInterfacesRxPackets,
-        ptInstanceInterfacesTxPackets,
-        ptInstanceInterfacesRxErrors,
-        ptInstanceInterfacesTxErrors,
-        ptInstanceInterfacesRxDropped,
-        ptInstanceInterfacesTxDropped,
-        ptInstanceInterfacesRxOverErrors,
-        ptInstanceInterfacesRxMulticast,
-        ptInstanceInterfacesTxCarrierErrors,
-        ptInstanceInterfacesTxCollisions,
-        ptInstanceRoutesDst,
-        ptInstanceRoutesGateway,
-        ptInstanceRoutesDev,
-        ptInstanceRoutesProtocol,
-        ptInstanceRoutesMetric,
-        ptInstanceWireguardPublicKey,
-        ptInstanceWireguardListenPort,
-        ptInstanceWireguardPeersEndpoint,
-        ptInstanceWireguardPeersAllowedIps,
-        ptInstanceWireguardPeersLatestHandshake,
-        ptInstanceWireguardPeersRxBytes,
-        ptInstanceWireguardPeersTxBytes,
-        ptInstanceWireguardPeersKeepalive,
-        ptInstanceServicesState,
-        ptInstanceDhcpClientLeasesState,
-        ptInstanceDhcpClientLeasesAddress,
-        ptInstanceDhcpClientLeasesPrefixes,
-        ptInstanceDhcpClientLeasesRouter,
-        ptInstanceDhcpClientLeasesDns,
-        ptInstanceDhcpClientLeasesServer,
-        ptInstanceDhcpClientLeasesObtained,
-        ptInstanceDhcpClientLeasesExpires,
-        ptInstanceDhcpClientLeasesLastError,
-        ptInstanceDhcpServerLeasesMac,
-        ptInstanceDhcpServerLeasesHostname,
-        ptInstanceDhcpServerLeasesExpires,
-        ptInstanceIpNeighboursFamily,
-        ptInstanceIpNeighboursMac,
-        ptInstanceIpNeighboursState,
-        ptInstanceIpNeighboursRouter,
-        ptInstanceIpNeighboursVrf,
-        ptInstanceLldpNeighboursChassisId,
-        ptInstanceLldpNeighboursChassisIdSubtype,
-        ptInstanceLldpNeighboursPortId,
-        ptInstanceLldpNeighboursPortIdSubtype,
-        ptInstanceLldpNeighboursTtl,
-        ptInstanceLldpNeighboursPortDescription,
-        ptInstanceLldpNeighboursSystemName,
-        ptInstanceLldpNeighboursSystemDescription,
-        ptInstanceRulesOrigPackets,
-        ptInstanceRulesOrigBytes,
-        ptInstanceRulesReplyPackets,
-        ptInstanceRulesReplyBytes,
-        ptInstanceBgpRouterId,
-        ptInstanceBgpAsn,
-        ptInstanceBgpError,
-        ptInstanceBgpPeersRemoteAs,
-        ptInstanceBgpPeersLocalAs,
-        ptInstanceBgpPeersDescription,
-        ptInstanceBgpPeersHostname,
-        ptInstanceBgpPeersState,
-        ptInstanceBgpPeersUptime,
-        ptInstanceBgpPeersUptimeSecs,
-        ptInstanceBgpPeersMsgRcvd,
-        ptInstanceBgpPeersMsgSent,
-        ptInstanceOspfRouterId,
-        ptInstanceOspfError,
-        ptInstanceOspfAreasInterfaces,
-        ptInstanceOspfAreasFullAdjacencies,
-        ptInstanceOspfAreasLsas,
-        ptInstanceOspfInterfacesArea,
-        ptInstanceOspfInterfacesAddress,
-        ptInstanceOspfInterfacesState,
-        ptInstanceOspfInterfacesNetworkType,
-        ptInstanceOspfInterfacesCost,
-        ptInstanceOspfInterfacesPriority,
-        ptInstanceOspfInterfacesPassive,
-        ptInstanceOspfInterfacesNeighbors,
-        ptInstanceOspfInterfacesAdjacent,
-        ptInstanceOspfInterfacesDr,
-        ptInstanceOspfInterfacesBdr,
-        ptInstanceOspfNeighborsRouterId,
-        ptInstanceOspfNeighborsAddress,
-        ptInstanceOspfNeighborsInterface,
-        ptInstanceOspfNeighborsPriority,
-        ptInstanceOspfNeighborsState,
-        ptInstanceOspfNeighborsRole,
-        ptInstanceOspfNeighborsUptime,
-        ptInstanceOspfNeighborsDeadTime,
-        ptInstanceIsisSystemId,
-        ptInstanceIsisError,
-        ptInstanceIsisNeighborsSystemId,
-        ptInstanceIsisNeighborsInterface,
-        ptInstanceIsisNeighborsLevel,
-        ptInstanceIsisNeighborsState,
-        ptInstanceIsisNeighborsHoldTime,
-        ptInstanceIsisNeighborsSnpa,
-        ptInstanceIsisInterfacesState,
-        ptInstanceIsisInterfacesType,
-        ptInstanceIsisInterfacesLevel,
-        ptInstanceVrrpRoutersVersion,
-        ptInstanceVrrpRoutersPriority,
-        ptInstanceVrrpRoutersPreempt,
-        ptInstanceVrrpRoutersShutdown,
-        ptInstanceVrrpRoutersAdvertisementInterval,
-        ptInstanceVrrpRoutersV4State,
-        ptInstanceVrrpRoutersV4Mac,
-        ptInstanceVrrpRoutersV4PrimaryAddress,
-        ptInstanceVrrpRoutersV4Addresses,
-        ptInstanceVrrpRoutersV4EffectivePriority,
-        ptInstanceVrrpRoutersV4MasterAdverInterval,
-        ptInstanceVrrpRoutersV4MasterDownInterval,
-        ptInstanceVrrpRoutersV4AdvertisementsSent,
-        ptInstanceVrrpRoutersV6State,
-        ptInstanceVrrpRoutersV6Mac,
-        ptInstanceVrrpRoutersV6PrimaryAddress,
-        ptInstanceVrrpRoutersV6Addresses,
-        ptInstanceVrrpRoutersV6EffectivePriority,
-        ptInstanceVrrpRoutersV6MasterAdverInterval,
-        ptInstanceVrrpRoutersV6MasterDownInterval,
-        ptInstanceVrrpRoutersV6AdvertisementsSent,
-        ptInstanceBfdPeersPeer,
-        ptInstanceBfdPeersVrf,
-        ptInstanceBfdPeersLocal,
-        ptInstanceBfdPeersInterface,
-        ptInstanceBfdPeersMultihop,
-        ptInstanceBfdPeersProfile,
-        ptInstanceBfdPeersStatus,
-        ptInstanceBfdPeersDiagnostic,
-        ptInstanceBfdPeersRemoteDiagnostic,
-        ptInstanceBfdPeersUptime,
-        ptInstanceBfdPeersDowntime,
-        ptInstanceBfdPeersDetectMultiplier,
-        ptInstanceBfdPeersReceiveInterval,
-        ptInstanceBfdPeersTransmitInterval,
-        ptInstanceBfdPeersRemoteDetectMultiplier,
-        ptInstanceBfdPeersRemoteReceiveInterval,
-        ptInstanceBfdPeersRemoteTransmitInterval,
-        ptInstanceNtpSourcesName,
-        ptInstanceNtpSourcesMode,
-        ptInstanceNtpSourcesState,
-        ptInstanceNtpSourcesStratum,
-        ptInstanceNtpSourcesPoll,
-        ptInstanceNtpSourcesReach,
-        ptInstanceNtpSourcesLastRx,
-        ptInstanceNtpSourcesOffset,
-        ptInstanceNtpSourcesError,
-        ptInstanceNtpSourcesSamples,
-        ptInstanceNtpSourcesSpan,
-        ptInstanceNtpSourcesFrequency,
-        ptInstanceNtpSourcesFreqSkew,
-        ptInstanceNtpSourcesStdDev,
-        ptInstanceNtpSourcesAuth,
-        ptInstanceNtpTrackingValue,
-        ptInstanceNtpServerStatsValue,
-        ptInstanceNat64Pool4Interface,
-        ptInstanceNat64Pool4Address,
-        ptInstanceNat64SessionsProtocol,
-        ptInstanceNat64SessionsSource6,
-        ptInstanceNat64SessionsPort6,
-        ptInstanceNat64SessionsDest6,
-        ptInstanceNat64SessionsDestPort6,
-        ptInstanceNat64SessionsSource4,
-        ptInstanceNat64SessionsPort4,
-        ptInstanceNat64SessionsDest4,
-        ptInstanceNat64SessionsDestPort4,
-        ptInstanceNat64SessionsExpires,
-        ptInstanceNat64SessionsState,
-        ptInstanceNat64StatsValue,
-        ptInstanceNat64StatsExplanation,
-        ptInstanceOpenvpnDevice,
-        ptInstanceOpenvpnConnected,
-        ptInstanceOpenvpnError,
-        ptInstanceOpenvpnClientsUser,
-        ptInstanceOpenvpnClientsRealAddress,
-        ptInstanceOpenvpnClientsAddress,
-        ptInstanceOpenvpnClientsAddress6,
-        ptInstanceOpenvpnClientsRxBytes,
-        ptInstanceOpenvpnClientsTxBytes,
-        ptInstanceOpenvpnClientsSince,
-        ptInstanceOpenvpnClientsCipher,
-        ptInstanceOpenvpnClientsSource,
-        ptInstanceRateLimitsOrigPackets,
-        ptInstanceRateLimitsOrigBytes,
-        ptInstanceRateLimitsReplyPackets,
-        ptInstanceRateLimitsReplyBytes,
-        ptInstanceRateLimitsDropPackets,
-        ptInstanceRateLimitsDropBytes,
-        ptInstanceRateLimitsInterfacesBytes,
-        ptInstanceRateLimitsInterfacesPackets,
-        ptInstanceRateLimitsInterfacesDrops,
-        ptInstanceRateLimitsInterfacesOverlimits,
-        ptInstanceRateLimitsInterfacesBacklog,
-        ptInstanceRateLimitsInterfacesQlen,
+        ptVirtualFirewallStateVrrpError,
+        ptVirtualFirewallStateBfdError,
+        ptVirtualFirewallStateNtpError,
+        ptVirtualFirewallStateNat64Error,
+        ptVirtualFirewallStateNat64Prefix,
+        ptVirtualFirewallInterfacesKind,
+        ptVirtualFirewallInterfacesState,
+        ptVirtualFirewallInterfacesMtu,
+        ptVirtualFirewallInterfacesMac,
+        ptVirtualFirewallInterfacesAddresses,
+        ptVirtualFirewallInterfacesRxBytes,
+        ptVirtualFirewallInterfacesTxBytes,
+        ptVirtualFirewallInterfacesRxPackets,
+        ptVirtualFirewallInterfacesTxPackets,
+        ptVirtualFirewallInterfacesRxErrors,
+        ptVirtualFirewallInterfacesTxErrors,
+        ptVirtualFirewallInterfacesRxDropped,
+        ptVirtualFirewallInterfacesTxDropped,
+        ptVirtualFirewallInterfacesRxOverErrors,
+        ptVirtualFirewallInterfacesRxMulticast,
+        ptVirtualFirewallInterfacesTxCarrierErrors,
+        ptVirtualFirewallInterfacesTxCollisions,
+        ptVirtualFirewallRoutesDst,
+        ptVirtualFirewallRoutesGateway,
+        ptVirtualFirewallRoutesDev,
+        ptVirtualFirewallRoutesProtocol,
+        ptVirtualFirewallRoutesMetric,
+        ptVirtualFirewallWireguardPublicKey,
+        ptVirtualFirewallWireguardListenPort,
+        ptVirtualFirewallWireguardPeersEndpoint,
+        ptVirtualFirewallWireguardPeersAllowedIps,
+        ptVirtualFirewallWireguardPeersLatestHandshake,
+        ptVirtualFirewallWireguardPeersRxBytes,
+        ptVirtualFirewallWireguardPeersTxBytes,
+        ptVirtualFirewallWireguardPeersKeepalive,
+        ptVirtualFirewallServicesState,
+        ptVirtualFirewallDhcpClientLeasesState,
+        ptVirtualFirewallDhcpClientLeasesAddress,
+        ptVirtualFirewallDhcpClientLeasesPrefixes,
+        ptVirtualFirewallDhcpClientLeasesRouter,
+        ptVirtualFirewallDhcpClientLeasesDns,
+        ptVirtualFirewallDhcpClientLeasesServer,
+        ptVirtualFirewallDhcpClientLeasesObtained,
+        ptVirtualFirewallDhcpClientLeasesExpires,
+        ptVirtualFirewallDhcpClientLeasesLastError,
+        ptVirtualFirewallDhcpServerLeasesMac,
+        ptVirtualFirewallDhcpServerLeasesHostname,
+        ptVirtualFirewallDhcpServerLeasesExpires,
+        ptVirtualFirewallIpNeighboursFamily,
+        ptVirtualFirewallIpNeighboursMac,
+        ptVirtualFirewallIpNeighboursState,
+        ptVirtualFirewallIpNeighboursRouter,
+        ptVirtualFirewallIpNeighboursVrf,
+        ptVirtualFirewallLldpNeighboursChassisId,
+        ptVirtualFirewallLldpNeighboursChassisIdSubtype,
+        ptVirtualFirewallLldpNeighboursPortId,
+        ptVirtualFirewallLldpNeighboursPortIdSubtype,
+        ptVirtualFirewallLldpNeighboursTtl,
+        ptVirtualFirewallLldpNeighboursPortDescription,
+        ptVirtualFirewallLldpNeighboursSystemName,
+        ptVirtualFirewallLldpNeighboursSystemDescription,
+        ptVirtualFirewallRulesOrigPackets,
+        ptVirtualFirewallRulesOrigBytes,
+        ptVirtualFirewallRulesReplyPackets,
+        ptVirtualFirewallRulesReplyBytes,
+        ptVirtualFirewallBgpRouterId,
+        ptVirtualFirewallBgpAsn,
+        ptVirtualFirewallBgpError,
+        ptVirtualFirewallBgpPeersRemoteAs,
+        ptVirtualFirewallBgpPeersLocalAs,
+        ptVirtualFirewallBgpPeersDescription,
+        ptVirtualFirewallBgpPeersHostname,
+        ptVirtualFirewallBgpPeersState,
+        ptVirtualFirewallBgpPeersUptime,
+        ptVirtualFirewallBgpPeersUptimeSecs,
+        ptVirtualFirewallBgpPeersMsgRcvd,
+        ptVirtualFirewallBgpPeersMsgSent,
+        ptVirtualFirewallOspfRouterId,
+        ptVirtualFirewallOspfError,
+        ptVirtualFirewallOspfAreasInterfaces,
+        ptVirtualFirewallOspfAreasFullAdjacencies,
+        ptVirtualFirewallOspfAreasLsas,
+        ptVirtualFirewallOspfInterfacesArea,
+        ptVirtualFirewallOspfInterfacesAddress,
+        ptVirtualFirewallOspfInterfacesState,
+        ptVirtualFirewallOspfInterfacesNetworkType,
+        ptVirtualFirewallOspfInterfacesCost,
+        ptVirtualFirewallOspfInterfacesPriority,
+        ptVirtualFirewallOspfInterfacesPassive,
+        ptVirtualFirewallOspfInterfacesNeighbors,
+        ptVirtualFirewallOspfInterfacesAdjacent,
+        ptVirtualFirewallOspfInterfacesDr,
+        ptVirtualFirewallOspfInterfacesBdr,
+        ptVirtualFirewallOspfNeighborsRouterId,
+        ptVirtualFirewallOspfNeighborsAddress,
+        ptVirtualFirewallOspfNeighborsInterface,
+        ptVirtualFirewallOspfNeighborsPriority,
+        ptVirtualFirewallOspfNeighborsState,
+        ptVirtualFirewallOspfNeighborsRole,
+        ptVirtualFirewallOspfNeighborsUptime,
+        ptVirtualFirewallOspfNeighborsDeadTime,
+        ptVirtualFirewallIsisSystemId,
+        ptVirtualFirewallIsisError,
+        ptVirtualFirewallIsisNeighborsSystemId,
+        ptVirtualFirewallIsisNeighborsInterface,
+        ptVirtualFirewallIsisNeighborsLevel,
+        ptVirtualFirewallIsisNeighborsState,
+        ptVirtualFirewallIsisNeighborsHoldTime,
+        ptVirtualFirewallIsisNeighborsSnpa,
+        ptVirtualFirewallIsisInterfacesState,
+        ptVirtualFirewallIsisInterfacesType,
+        ptVirtualFirewallIsisInterfacesLevel,
+        ptVirtualFirewallVrrpRoutersVersion,
+        ptVirtualFirewallVrrpRoutersPriority,
+        ptVirtualFirewallVrrpRoutersPreempt,
+        ptVirtualFirewallVrrpRoutersShutdown,
+        ptVirtualFirewallVrrpRoutersAdvertisementInterval,
+        ptVirtualFirewallVrrpRoutersV4State,
+        ptVirtualFirewallVrrpRoutersV4Mac,
+        ptVirtualFirewallVrrpRoutersV4PrimaryAddress,
+        ptVirtualFirewallVrrpRoutersV4Addresses,
+        ptVirtualFirewallVrrpRoutersV4EffectivePriority,
+        ptVirtualFirewallVrrpRoutersV4MasterAdverInterval,
+        ptVirtualFirewallVrrpRoutersV4MasterDownInterval,
+        ptVirtualFirewallVrrpRoutersV4AdvertisementsSent,
+        ptVirtualFirewallVrrpRoutersV6State,
+        ptVirtualFirewallVrrpRoutersV6Mac,
+        ptVirtualFirewallVrrpRoutersV6PrimaryAddress,
+        ptVirtualFirewallVrrpRoutersV6Addresses,
+        ptVirtualFirewallVrrpRoutersV6EffectivePriority,
+        ptVirtualFirewallVrrpRoutersV6MasterAdverInterval,
+        ptVirtualFirewallVrrpRoutersV6MasterDownInterval,
+        ptVirtualFirewallVrrpRoutersV6AdvertisementsSent,
+        ptVirtualFirewallBfdPeersPeer,
+        ptVirtualFirewallBfdPeersVrf,
+        ptVirtualFirewallBfdPeersLocal,
+        ptVirtualFirewallBfdPeersInterface,
+        ptVirtualFirewallBfdPeersMultihop,
+        ptVirtualFirewallBfdPeersProfile,
+        ptVirtualFirewallBfdPeersStatus,
+        ptVirtualFirewallBfdPeersDiagnostic,
+        ptVirtualFirewallBfdPeersRemoteDiagnostic,
+        ptVirtualFirewallBfdPeersUptime,
+        ptVirtualFirewallBfdPeersDowntime,
+        ptVirtualFirewallBfdPeersDetectMultiplier,
+        ptVirtualFirewallBfdPeersReceiveInterval,
+        ptVirtualFirewallBfdPeersTransmitInterval,
+        ptVirtualFirewallBfdPeersRemoteDetectMultiplier,
+        ptVirtualFirewallBfdPeersRemoteReceiveInterval,
+        ptVirtualFirewallBfdPeersRemoteTransmitInterval,
+        ptVirtualFirewallNtpSourcesName,
+        ptVirtualFirewallNtpSourcesMode,
+        ptVirtualFirewallNtpSourcesState,
+        ptVirtualFirewallNtpSourcesStratum,
+        ptVirtualFirewallNtpSourcesPoll,
+        ptVirtualFirewallNtpSourcesReach,
+        ptVirtualFirewallNtpSourcesLastRx,
+        ptVirtualFirewallNtpSourcesOffset,
+        ptVirtualFirewallNtpSourcesError,
+        ptVirtualFirewallNtpSourcesSamples,
+        ptVirtualFirewallNtpSourcesSpan,
+        ptVirtualFirewallNtpSourcesFrequency,
+        ptVirtualFirewallNtpSourcesFreqSkew,
+        ptVirtualFirewallNtpSourcesStdDev,
+        ptVirtualFirewallNtpSourcesAuth,
+        ptVirtualFirewallNtpTrackingValue,
+        ptVirtualFirewallNtpServerStatsValue,
+        ptVirtualFirewallNat64Pool4Interface,
+        ptVirtualFirewallNat64Pool4Address,
+        ptVirtualFirewallNat64SessionsProtocol,
+        ptVirtualFirewallNat64SessionsSource6,
+        ptVirtualFirewallNat64SessionsPort6,
+        ptVirtualFirewallNat64SessionsDest6,
+        ptVirtualFirewallNat64SessionsDestPort6,
+        ptVirtualFirewallNat64SessionsSource4,
+        ptVirtualFirewallNat64SessionsPort4,
+        ptVirtualFirewallNat64SessionsDest4,
+        ptVirtualFirewallNat64SessionsDestPort4,
+        ptVirtualFirewallNat64SessionsExpires,
+        ptVirtualFirewallNat64SessionsState,
+        ptVirtualFirewallNat64StatsValue,
+        ptVirtualFirewallNat64StatsExplanation,
+        ptVirtualFirewallOpenvpnDevice,
+        ptVirtualFirewallOpenvpnConnected,
+        ptVirtualFirewallOpenvpnError,
+        ptVirtualFirewallOpenvpnClientsUser,
+        ptVirtualFirewallOpenvpnClientsRealAddress,
+        ptVirtualFirewallOpenvpnClientsAddress,
+        ptVirtualFirewallOpenvpnClientsAddress6,
+        ptVirtualFirewallOpenvpnClientsRxBytes,
+        ptVirtualFirewallOpenvpnClientsTxBytes,
+        ptVirtualFirewallOpenvpnClientsSince,
+        ptVirtualFirewallOpenvpnClientsCipher,
+        ptVirtualFirewallOpenvpnClientsSource,
+        ptVirtualFirewallRateLimitsOrigPackets,
+        ptVirtualFirewallRateLimitsOrigBytes,
+        ptVirtualFirewallRateLimitsReplyPackets,
+        ptVirtualFirewallRateLimitsReplyBytes,
+        ptVirtualFirewallRateLimitsDropPackets,
+        ptVirtualFirewallRateLimitsDropBytes,
+        ptVirtualFirewallRateLimitsInterfacesBytes,
+        ptVirtualFirewallRateLimitsInterfacesPackets,
+        ptVirtualFirewallRateLimitsInterfacesDrops,
+        ptVirtualFirewallRateLimitsInterfacesOverlimits,
+        ptVirtualFirewallRateLimitsInterfacesBacklog,
+        ptVirtualFirewallRateLimitsInterfacesQlen,
         ptSystemHostDisksTotal,
         ptSystemHostDisksFree,
         ptSystemHostDisksUsed,

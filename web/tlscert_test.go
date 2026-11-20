@@ -62,8 +62,8 @@ func TestWebCertificate(t *testing.T) {
 		t.Fatal(err)
 	}
 	env.host("main")
-	env.put("instance=main/interface=wan", map[string]any{"kind": "physical", "ipv4-mode": "dhcp", "enabled": true})
-	env.put("instance=main/certificate=web", map[string]any{"enabled": true, "interface": "wan", "domains": []string{"a.example.com"}})
+	env.put("instance=main/interface=wan", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("instance=main/certificates/certificate=web", map[string]any{"enabled": true, "interface": "wan", "domains": []string{"a.example.com"}})
 	web := map[string]any{"instance": "main", "name": "web"}
 
 	tc := env.srv.newTLSCert(&fallback)
@@ -118,7 +118,7 @@ func TestWebCertificate(t *testing.T) {
 	}
 	// Deleting the chosen certificate clears the choice.
 	env.do("PUT", "/api/settings", map[string]any{"web_certificate": web})
-	if rec := env.cfg("DELETE", "instance=main/certificate=web", nil); rec.Code >= 300 {
+	if rec := env.cfg("DELETE", "instance=main/certificates/certificate=web", nil); rec.Code >= 300 {
 		t.Fatalf("delete: %d %s", rec.Code, rec.Body)
 	}
 	if st, _ := env.srv.settings(); st.WebCertificateID != nil {

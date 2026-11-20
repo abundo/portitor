@@ -79,6 +79,9 @@ func (a *Adder) Add(tbl string, row Row) (*datastore.Node, error) {
 	if t == nil {
 		return nil, fmt.Errorf("%s is not a table of the configuration", tbl)
 	}
+	if err := t.writable(row); err != nil {
+		return nil, err
+	}
 	parent := a.tree.Root
 	if t.parent != nil {
 		pid := toInt(row[t.parentCol])
@@ -86,9 +89,16 @@ func (a *Adder) Add(tbl string, row Row) (*datastore.Node, error) {
 			return nil, fmt.Errorf("%s: %s %d is not there", tbl, t.parentCol, pid)
 		}
 	}
-	leaves, err := a.leavesOf(t, tbl, row)
+	parent = ensureDir(parent, t.dir)
+	vals, err := a.leavesOf(t, tbl, row)
 	if err != nil {
 		return nil, err
+	}
+	leaves := map[string]string{}
+	for _, v := range vals {
+		if len(v.c.dir) == 0 {
+			leaves[v.c.leaf.Name] = v.v
+		}
 	}
 	var n *datastore.Node
 	if t.singleton != 0 {
@@ -127,38 +137,50 @@ func (a *Adder) Add(tbl string, row Row) (*datastore.Node, error) {
 			})
 		}
 	}
+	for _, v := range vals {
+		if len(v.c.dir) > 0 {
+			ensureDir(n, v.c.dir).Leaves[v.c.leaf.Name] = v.v
+		}
+	}
 	for _, c := range t.cols {
 		if c.kind == leafList {
 			if vs := listValue(row[c.column]); len(vs) > 0 {
-				n.LeafLists[c.leaf.Name] = vs
+				ensureDir(n, c.dir).LeafLists[c.leaf.Name] = vs
 			}
 		}
 	}
 	for _, j := range t.jsons {
-		if err := readJSONColumn(n, j, row[j.column]); err != nil {
+		if err := readJSONColumn(ensureDir(n, j.dir), j, row[j.column]); err != nil {
 			return nil, fmt.Errorf("%s: %s: %w", tbl, j.column, err)
 		}
 	}
+	pruneDirs(n)
 	if id := toInt(row["id"]); id != 0 {
 		a.index(n, id)
 	}
 	return n, nil
 }
 
-// leavesOf are the leaves of the entry a row of the table t makes.
-func (a *Adder) leavesOf(t *table, tbl string, row Row) (map[string]string, error) {
-	leaves := map[string]string{}
+// value is a column's leaf value.
+type value struct {
+	c *col
+	v string
+}
+
+// leavesOf are the leaf values of the entry a row of the table t makes.
+func (a *Adder) leavesOf(t *table, tbl string, row Row) ([]value, error) {
+	var out []value
 	for _, c := range t.cols {
 		v := row[c.column]
 		switch c.kind {
 		case plain:
 			if s, ok := leafValue(c, v); ok {
-				leaves[c.leaf.Name] = s
+				out = append(out, value{c, s})
 			}
 		case ref:
 			if v == nil || toInt(v) == 0 {
 				if c.nullValue != "" {
-					leaves[c.leaf.Name] = c.nullValue
+					out = append(out, value{c, c.nullValue})
 				}
 				continue
 			}
@@ -166,10 +188,10 @@ func (a *Adder) leavesOf(t *table, tbl string, row Row) (map[string]string, erro
 			if tgt == nil {
 				return nil, fmt.Errorf("%s: %s names %s %d, which is not there", tbl, c.column, c.target.name, toInt(v))
 			}
-			leaves[c.leaf.Name] = keyOf(tgt, c.leaf)
+			out = append(out, value{c, keyOf(tgt, c.leaf)})
 		}
 	}
-	return leaves, nil
+	return out, nil
 }
 
 // Update makes the leaves and leaf-lists of the existing entry n those of
@@ -180,16 +202,29 @@ func (a *Adder) Update(n *datastore.Node, row Row) error {
 	if t == nil {
 		return fmt.Errorf("%s is not a list of the configuration", n.S.Name)
 	}
-	leaves, err := a.leavesOf(t, t.name, row)
+	if err := t.writable(row); err != nil {
+		return err
+	}
+	vals, err := a.leavesOf(t, t.name, row)
 	if err != nil {
 		return err
 	}
-	n.Leaves = leaves
+	n.Leaves = map[string]string{}
+	for _, c := range t.cols {
+		if d := dirNode(n, c.dir); d != nil && len(c.dir) > 0 {
+			delete(d.Leaves, c.leaf.Name)
+		}
+	}
+	for _, v := range vals {
+		ensureDir(n, v.c.dir).Leaves[v.c.leaf.Name] = v.v
+	}
 	for _, c := range t.cols {
 		if c.kind == leafList {
-			delete(n.LeafLists, c.leaf.Name)
+			if d := dirNode(n, c.dir); d != nil {
+				delete(d.LeafLists, c.leaf.Name)
+			}
 			if vs := listValue(row[c.column]); len(vs) > 0 {
-				n.LeafLists[c.leaf.Name] = vs
+				ensureDir(n, c.dir).LeafLists[c.leaf.Name] = vs
 			}
 		}
 	}
@@ -197,11 +232,14 @@ func (a *Adder) Update(n *datastore.Node, row Row) error {
 		if _, ok := row[j.column]; !ok {
 			continue
 		}
-		delete(n.Lists, j.list.Name)
-		if err := readJSONColumn(n, j, row[j.column]); err != nil {
+		if d := dirNode(n, j.dir); d != nil {
+			delete(d.Lists, j.list.Name)
+		}
+		if err := readJSONColumn(ensureDir(n, j.dir), j, row[j.column]); err != nil {
 			return fmt.Errorf("%s: %s: %w", t.name, j.column, err)
 		}
 	}
+	pruneDirs(n)
 	return nil
 }
 
@@ -248,4 +286,26 @@ func (a *Adder) tableFor(tbl string, row Row) *table {
 		}
 	}
 	return fallback
+}
+
+// writable refuses a row the adder can't place: of a table whose place in
+// the tree its columns decide (a container's row, constant or inherited
+// columns, below a list of no table), or with values for the columns other
+// lists give its rows (px:same-row-as). Those are written through the tree.
+func (t *table) writable(row Row) error {
+	treeOnly := t.container || t.fixed != nil || t.inherit != nil || t.fromParent != nil || t.fromParentRef != nil
+	for x := t.s.Parent; x != nil && !treeOnly; x = x.Parent {
+		treeOnly = x.Ext["parent-via"] != "" || x.Ext["same-row-as"] != ""
+	}
+	if treeOnly {
+		return fmt.Errorf("%s: its rows are written through the tree, not as rows", t.name)
+	}
+	for _, x := range t.extras {
+		for _, c := range x.cols {
+			if v, ok := row[c.column]; ok && v != nil && fmt.Sprint(v) != "" && fmt.Sprint(v) != "0" && fmt.Sprint(v) != "false" && fmt.Sprint(v) != "[]" && c.leaf.HasDefault == false {
+				return fmt.Errorf("%s: %s is written through the tree (%s), not as a row", t.name, c.column, x.list.Path())
+			}
+		}
+	}
+	return nil
 }

@@ -15,13 +15,13 @@ import (
 // Filter and NAT rules, IPAM and DNS zones.
 
 func init() {
-	register("/instance/rule", hook{normalize: normalizeRule, check: checkRule})
-	register("/instance/nat-rule", hook{normalize: normalizeNAT, check: checkNAT})
-	register("/instance/ipam-prefix", hook{normalize: normalizeIpamPrefix, check: checkIpamPrefix})
-	register("/instance/ipam-address", hook{check: checkIpamAddress})
-	register("/instance/vrf/ipam-prefix", hook{normalize: normalizeIpamPrefix, check: checkIpamPrefix})
-	register("/instance/vrf/ipam-address", hook{check: checkIpamAddress})
-	register("/instance/dns-zone", hook{normalize: normalizeDNSZone, check: checkDNSZone})
+	register("/virtual-firewall/firewall/rules/rule", hook{normalize: normalizeRule, check: checkRule})
+	register("/virtual-firewall/firewall/nat/rule", hook{normalize: normalizeNAT, check: checkNAT})
+	register("/virtual-firewall/ipam/prefix", hook{normalize: normalizeIpamPrefix, check: checkIpamPrefix})
+	register("/virtual-firewall/ipam/address", hook{check: checkIpamAddress})
+	register("/virtual-firewall/ipam/vrf/prefix", hook{normalize: normalizeIpamPrefix, check: checkIpamPrefix})
+	register("/virtual-firewall/ipam/vrf/address", hook{check: checkIpamAddress})
+	register("/virtual-firewall/dns-server/zone", hook{normalize: normalizeDNSZone, check: checkDNSZone})
 }
 
 // predefined are the predefined services' names.
@@ -72,7 +72,7 @@ func checkRule(c *Ctx, r *datastore.Node) []error {
 	action := r.Leaf("action")
 	var limit *datastore.Node
 	if name := r.Leaf("rate-limit"); name != "" {
-		limit = in.Entry("rate-limit", []string{name})
+		limit = in.EntryAt("firewall/rate-limit/rate", []string{name})
 		if limit != nil && (on(limit, "connections") || on(limit, "shape")) && action != fwconfig.ActionAccept {
 			errs = append(errs, fail("rate-limit: %s limits or shapes connections, which only an accept rule has", name))
 		}
@@ -105,7 +105,7 @@ func checkRule(c *Ctx, r *datastore.Node) []error {
 func checkServices(c *Ctx, r *datastore.Node) []error {
 	var errs []error
 	for _, s := range r.LeafLists["services"] {
-		if !predefined[s] && c.T.Root.Entry("service", []string{s}) == nil {
+		if !predefined[s] && c.T.Root.EntryAt("objects/service", []string{s}) == nil {
 			errs = append(errs, fail("services: no service %q", s))
 		}
 	}
@@ -116,7 +116,7 @@ func checkServices(c *Ctx, r *datastore.Node) []error {
 func hasTCP(c *Ctx, names []string) bool {
 	pre := netobj.NewServices(nil)
 	for _, n := range names {
-		if svc := c.T.Root.Entry("service", []string{n}); svc != nil {
+		if svc := c.T.Root.EntryAt("objects/service", []string{n}); svc != nil {
 			for _, p := range svc.Lists["port"] {
 				if p.Leaf("protocol") == fwconfig.ProtoTCP {
 					return true
@@ -140,7 +140,7 @@ func checkIPListRefs(c *Ctx, e *datastore.Node, leaves ...string) []error {
 	var errs []error
 	for _, l := range leaves {
 		for _, v := range e.LeafLists[l] {
-			if name, ok := fwconfig.IPListName(v); ok && c.T.Root.Entry("ip-list", []string{name}) == nil {
+			if name, ok := fwconfig.IPListName(v); ok && c.T.Root.EntryAt("objects/ip-list", []string{name}) == nil {
 				errs = append(errs, fail("%s: no IP list %s", l, name))
 			}
 		}
@@ -193,7 +193,7 @@ func checkNAT(c *Ctx, n *datastore.Node) []error {
 // portNames are the port names (port-name) by name.
 func portNames(c *Ctx) map[string]int {
 	out := map[string]int{}
-	for _, p := range c.T.Root.Lists["port-name"] {
+	for _, p := range c.T.Root.ListAt("objects/port-name") {
 		port, _ := strconv.Atoi(p.Leaf("port"))
 		out[p.Leaf("name")] = port
 	}
@@ -254,27 +254,61 @@ func checkIpamPrefix(c *Ctx, p *datastore.Node) []error {
 // in VRF <name>) the prefix of p has DHCP or router advertisements, "" if
 // nowhere.
 func servedElsewhere(p *datastore.Node) string {
-	in := p.Parent
-	if in.S.Name == "vrf" {
-		in = in.Parent
-	}
+	in := instanceOf(p)
 	where := func(holder *datastore.Node, what string) string {
-		for _, o := range holder.Lists["ipam-prefix"] {
+		for _, o := range ipamPrefixes(holder) {
 			if o != p && o.Leaf("prefix") == p.Leaf("prefix") && (on(o, "dhcp-enabled") || on(o, "ra-enabled")) {
 				return what
 			}
 		}
 		return ""
 	}
-	if w := where(in, "outside the VRFs"); w != "" {
+	if w := where(in.NodeAt("ipam"), "outside the VRFs"); w != "" {
 		return w
 	}
-	for _, v := range in.Lists["vrf"] {
+	for _, v := range in.ListAt("ipam/vrf") {
 		if w := where(v, "in VRF "+v.Leaf("name")); w != "" {
 			return w
 		}
 	}
 	return ""
+}
+
+// ipamHolder is the node of the IPAM of the instance in outside the VRFs
+// (vrf "": its ipam container) or of a VRF's (its ipam vrf entry), made
+// with create where missing; nil when it isn't there.
+func ipamHolder(in *datastore.Node, vrf string, create bool) *datastore.Node {
+	if vrf == "" {
+		if create {
+			return in.EnsureAt("ipam")
+		}
+		return in.NodeAt("ipam")
+	}
+	if v := in.EntryAt("ipam/vrf", []string{vrf}); v != nil || !create {
+		return v
+	}
+	return in.AddEntryAt("ipam/vrf", map[string]string{"name": vrf})
+}
+
+// ipamPrefixes are the prefixes of an IPAM (ipamHolder's).
+func ipamPrefixes(holder *datastore.Node) []*datastore.Node {
+	if holder == nil {
+		return nil
+	}
+	return holder.Lists["prefix"]
+}
+
+// ipamPrefix is an IPAM's prefix p, or nil.
+func ipamPrefix(holder *datastore.Node, p string) *datastore.Node {
+	if holder == nil {
+		return nil
+	}
+	return holder.Entry("prefix", []string{p})
+}
+
+// addIpamPrefix adds the prefix p to an IPAM.
+func addIpamPrefix(holder *datastore.Node, p string) *datastore.Node {
+	return holder.AddEntry(holder.S.Child("prefix"), map[string]string{"prefix": p})
 }
 
 func checkIpamAddress(c *Ctx, a *datastore.Node) []error {

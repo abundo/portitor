@@ -5,7 +5,7 @@
 // DNS blocklists: the selected virtual firewall's response policy zones,
 // which the agent downloads and BIND answers from, with their state from
 // the agent; and the names no blocklist blocks (the instance's
-// dns_blocklist_allow). A new blocklist may start from a public one
+// dns-server blocklist-allow). A new blocklist may start from a public one
 // (dnsBlocklistFeeds). The key is write-only: the server never sends it
 // back, and empty keeps it.
 import { computed, reactive, ref, watch } from 'vue'
@@ -36,7 +36,7 @@ const readOnly = computed(() => !auth.canEdit)
 const { auto, loading } = useStatusRefresh({ active: () => props.active })
 const params = computed(() => ({ _vf: store.currentName }))
 // The feed is the form's (which public list fills the URLs), no leaf.
-const blocklistApi = vfApi('dns-blocklist')
+const blocklistApi = vfApi('dns-server/blocklist')
 const withoutFeed = ({ feed, ...r }) => (void feed, r)
 const dnsBlocklists = {
   ...blocklistApi,
@@ -169,7 +169,7 @@ const defaults = () => ({
 
 async function download(row) {
   try {
-    await config.action(`${vfPath()}/${path(['dns-blocklist', row.name])}`, 'update')
+    await config.action(`${vfPath()}/${path('dns-server', ['blocklist', row.name])}`, 'update')
     toast.add({ title: `Downloading ${row.name}`, color: 'info' })
     setTimeout(() => deploy.refresh(), 2000)
   } catch (err) {
@@ -177,7 +177,7 @@ async function download(row) {
   }
 }
 
-// The names no blocklist blocks: the instance's dns_blocklist_allow.
+// The names no blocklist blocks: the virtual firewall's dns-server blocklist-allow.
 const allow = reactive({ names: [] })
 const allowForm = usePageForm(allow)
 const saving = ref(false)
@@ -185,7 +185,7 @@ const saving = ref(false)
 async function loadAllow() {
   if (!store.currentName) return
   const inst = fromEntry(await config.get(vfPath()))
-  allow.names = inst.dns_blocklist_allow ?? []
+  allow.names = inst.dns_server?.blocklist_allow ?? []
   allowForm.mark()
 }
 watch(() => store.currentName, loadAllow, { immediate: true })
@@ -193,7 +193,7 @@ watch(() => store.currentName, loadAllow, { immediate: true })
 async function saveAllow() {
   saving.value = true
   try {
-    await config.patch(vfPath(), toEntry({ dns_blocklist_allow: allow.names }))
+    await config.patch(vfPath(), toEntry({ dns_server: { blocklist_allow: allow.names } }))
     toast.add({ title: 'Allowed names saved', color: 'success' })
     await loadAllow()
   } catch (err) {

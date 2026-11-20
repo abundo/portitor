@@ -16,7 +16,14 @@ import NeedInstance from '@/components/NeedInstance.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import TagsInput from '@/components/TagsInput.vue'
 import { api } from '@/api'
-import { certificatesOf, config, path, toEntry, vfApi, vfPath } from '@/api/config'
+import {
+  certificatesOf,
+  config,
+  saveVPNInterface,
+  vfApi,
+  vpnInterfaces,
+  vpnPath,
+} from '@/api/config'
 import { errMsg } from '@/api/http'
 import { withLabel } from '@/composables/useInstanceRefs'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
@@ -73,21 +80,24 @@ const form = reactive({})
 const pageForm = usePageForm(form)
 const saving = ref(false)
 const NONE = 0 // no certificate or role: the leaf unset
-// The server is the virtual firewall's openvpn interface in the
-// configuration tree; it names its certificate and role.
+// The server is the virtual firewall's openvpn interface with its vpn
+// openvpn entry's settings (ovpn_*); it names its certificate and role.
 const interfaces = vfApi('interface')
-const ifacePath = (name) => `${vfPath()}/${path(['interface', name])}`
 const OFF = 'off' // no two-factor login, '' in the configuration (a select item can't be '')
 
 async function load() {
   const id = store.currentName
   if (!id) return
-  const [ifs, cs] = await Promise.all([interfaces.list(), certificatesOf(() => id).list()])
+  const [ifs, servers, cs] = await Promise.all([
+    interfaces.list(),
+    vpnInterfaces('openvpn'),
+    certificatesOf(() => id).list(),
+  ])
   ifaceRows.value = ifs
   certs.value = cs.filter((c) => !c.is_ca)
   // The roles are a global admin's to see.
   roles.value = auth.isAdmin ? await api.roles().catch(() => []) : []
-  server.value = ifs.find((i) => i.kind === 'openvpn') ?? null
+  server.value = servers[0] ?? null
   for (const k of keys) delete form[k]
   if (server.value) {
     for (const k of keys) form[k] = JSON.parse(JSON.stringify(server.value[k] ?? null))
@@ -129,16 +139,15 @@ const roleItems = computed(() => [
 ])
 const listenItems = computed(() =>
   ifaceRows.value
-    .filter((i) => i.kind !== 'openvpn')
+    .filter((i) => i.type !== 'openvpn')
     .map((i) => ({ label: withLabel(i.label, i.name), value: i.name })),
 )
 
 async function create() {
   saving.value = true
   try {
-    await interfaces.create({
-      name: 'ovpn0',
-      kind: 'openvpn',
+    await saveVPNInterface('openvpn', 'ovpn0', {
+      type: 'openvpn',
       enabled: false,
       ipv4_mode: 'static',
       addresses: ['10.8.0.1/24'],
@@ -167,7 +176,7 @@ async function save() {
     if (body.ovpn_role === NONE) body.ovpn_role = null
     if (body.ovpn_two_factor === OFF) body.ovpn_two_factor = ''
     // Merged: the form holds the server's leaves, not the interface's all.
-    await config.patch(ifacePath(server.value.name), toEntry(body))
+    await saveVPNInterface('openvpn', server.value.name, body)
     toast.add({ title: 'OpenVPN saved; commit to apply it.', color: 'success' })
     await load()
   } catch (err) {
@@ -243,7 +252,7 @@ const cfgOpen = ref(false)
 const cfg = ref({ config: '', filename: '', warnings: [] })
 async function showConfig() {
   try {
-    cfg.value = await config.view(ifacePath(server.value.name), 'openvpn-client')
+    cfg.value = await config.view(vpnPath('openvpn', server.value.name), 'client-config')
     cfgOpen.value = true
   } catch (err) {
     toast.add({ title: errMsg(err), color: 'error' })

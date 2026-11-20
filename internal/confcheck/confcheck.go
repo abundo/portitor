@@ -32,7 +32,7 @@ type hook struct {
 	check func(c *Ctx, e *datastore.Node) []error
 }
 
-// hooks by the list's schema path, /instance/route.
+// hooks by the list's schema path, /virtual-firewall/routing/static/route.
 var hooks = map[string]hook{}
 
 func register(path string, h hook) {
@@ -165,7 +165,7 @@ func instanceOf(e *datastore.Node) *datastore.Node {
 // host's entries and the top level's own lists.
 func vfOf(e *datastore.Node) *datastore.Node {
 	for n := e; n != nil; n = n.Parent {
-		if n.Parent != nil && n.Parent.Parent == nil && n.S.Name == "instance" {
+		if n.Parent != nil && n.Parent.Parent == nil && n.S.Name == datastore.VFList {
 			return n
 		}
 	}
@@ -176,17 +176,17 @@ func vfOf(e *datastore.Node) *datastore.Node {
 func isHost(in *datastore.Node) bool { return in != nil && in.Parent == nil }
 
 // instName is the name of instanceOf's node: an instance's, or the host's
-// host-name.
+// hostname.
 func instName(in *datastore.Node) string {
 	if isHost(in) {
-		return in.Leaf("host-name")
+		return in.Leaf("hostname")
 	}
 	return in.Leaf("name")
 }
 
 // hookFor is the hook of e's list: by its schema path; the host's lists at
 // the top level, and the top level itself, have their virtual firewalls'
-// (/interface is /instance/interface, / is /instance) unless they have
+// (/interface is /virtual-firewall/interface, / is /virtual-firewall) unless they have
 // their own.
 func hookFor(e *datastore.Node) hook {
 	p := e.S.Path()
@@ -194,10 +194,10 @@ func hookFor(e *datastore.Node) hook {
 		return h
 	}
 	if p == "/" {
-		return hooks["/instance"]
+		return hooks["/virtual-firewall"]
 	}
-	if root := rootOf(e).S; root.Child("instance") != nil && root.Child("instance").Find(p) != nil {
-		return hooks["/instance"+p]
+	if root := rootOf(e).S; root.Child(datastore.VFList) != nil && root.Child(datastore.VFList).Find(p) != nil {
+		return hooks["/virtual-firewall"+p]
 	}
 	return hook{}
 }
@@ -215,14 +215,14 @@ func dedupe(vs []string) []string {
 
 // instances are the host (the top level) and every virtual firewall.
 func instances(t *datastore.Tree) []*datastore.Node {
-	return append([]*datastore.Node{t.Root}, t.Root.Lists["instance"]...)
+	return append([]*datastore.Node{t.Root}, t.Root.Lists["virtual-firewall"]...)
 }
 
 // instanceNamed is the virtual firewall named name, or the top level for
-// the host's host-name; nil for neither.
+// the host's hostname; nil for neither.
 func instanceNamed(t *datastore.Tree, name string) *datastore.Node {
-	if name != "" && name == t.Root.Leaf("host-name") {
+	if name != "" && name == t.Root.Leaf("hostname") {
 		return t.Root
 	}
-	return t.Root.Entry("instance", []string{name})
+	return t.Root.Entry("virtual-firewall", []string{name})
 }

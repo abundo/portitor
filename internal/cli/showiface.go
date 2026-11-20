@@ -32,7 +32,7 @@ func (s *Session) showInterface(ctx context.Context, words []string) error {
 		return err
 	}
 	only := ""
-	if len(s.cwd) > 0 && s.cwd[0].Name == "instance" && len(s.cwd[0].Keys) > 0 {
+	if len(s.cwd) > 0 && s.cwd[0].Name == datastore.VFList && len(s.cwd[0].Keys) > 0 {
 		only = s.cwd[0].Keys[0]
 	}
 	type device struct {
@@ -75,7 +75,7 @@ func (s *Session) showInterface(ctx context.Context, words []string) error {
 	// a real NIC has none, so it is physical.
 	kind := func(d device) string {
 		if d.config != nil {
-			if k := d.config.Leaf("kind"); k != "" {
+			if k := d.config.Leaf("type"); k != "" {
 				return k
 			}
 		}
@@ -122,7 +122,7 @@ func (s *Session) showInterface(ctx context.Context, words []string) error {
 			s.printf("\n")
 		}
 		w := tabwriter.NewWriter(s.out, 0, 0, 2, ' ', 0)
-		fmt.Fprintf(w, "instance %s interface %s\n", d.vf, d.state.Leaves["name"])
+		fmt.Fprintf(w, "virtual-firewall %s interface %s\n", d.vf, d.state.Leaves["name"])
 		if d.config != nil && d.config.Leaves["description"] != "" {
 			fmt.Fprintf(w, "  description\t%s\n", d.config.Leaves["description"])
 		}
@@ -174,7 +174,7 @@ func (s *Session) interfaceItems(ctx context.Context) []Item {
 		return nil
 	}
 	only := ""
-	if len(s.cwd) > 0 && s.cwd[0].Name == "instance" && len(s.cwd[0].Keys) > 0 {
+	if len(s.cwd) > 0 && s.cwd[0].Name == datastore.VFList && len(s.cwd[0].Keys) > 0 {
 		only = s.cwd[0].Keys[0]
 	}
 	var items []Item
@@ -193,20 +193,20 @@ func (s *Session) interfaceItems(ctx context.Context) []Item {
 	return items
 }
 
-// scopes are the host (the top level, when it has its host-name) and the
+// scopes are the host (the top level, when it has its hostname) and the
 // virtual firewalls (the instance list): where interfaces are.
 func scopes(t *datastore.Tree) []*datastore.Node {
 	var out []*datastore.Node
-	if t.Root.Leaf("host-name") != "" {
+	if t.Root.Leaf("hostname") != "" {
 		out = append(out, t.Root)
 	}
-	return append(out, t.Root.Lists["instance"]...)
+	return append(out, t.Root.Lists["virtual-firewall"]...)
 }
 
-// scopeName is a scope's name: the host's host-name, or the instance's.
+// scopeName is a scope's name: the host's hostname, or the instance's.
 func scopeName(n *datastore.Node) string {
 	if n.Parent == nil {
-		return n.Leaf("host-name")
+		return n.Leaf("hostname")
 	}
 	return n.Leaves["name"]
 }

@@ -15,13 +15,13 @@ import (
 func TestSNMP(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
+	env.put("instance=main/interface=eth1", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
 
 	// Enabled needs a community or a user.
 	for what, body := range map[string]map[string]any{
-		"enabled with nothing": {"snmp-enabled": true},
-		"bad community":        {"snmp-community": "a b"},
-		"two-line location":    {"snmp-location": "a\nb"},
+		"enabled with nothing": {"snmp": map[string]any{"enabled": true}},
+		"bad community":        {"snmp": map[string]any{"community": "a b"}},
+		"two-line location":    {"snmp": map[string]any{"location": "a\nb"}},
 	} {
 		if rec := env.cfg("PATCH", "instance=main", body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", what, rec.Code, rec.Body)
@@ -30,11 +30,11 @@ func TestSNMP(t *testing.T) {
 
 	// The community is a secret: never read back.
 	const community = "c0mmunity"
-	env.patch("instance=main", map[string]any{"snmp-enabled": true, "snmp-community": community, "snmp-allow": []string{"10.0.0.0/24"}, "snmp-location": "rack 1"})
+	env.patch("instance=main", map[string]any{"snmp": map[string]any{"enabled": true, "community": community, "allow": []string{"10.0.0.0/24"}, "location": "rack 1"}})
 	if rec := env.do("GET", "/api/config/candidate/instance=main", nil); strings.Contains(rec.Body.String(), community) {
 		t.Errorf("get: %s", rec.Body)
 	}
-	env.patch("instance=main", map[string]any{"snmp-contact": "noc@example.com"})
+	env.patch("instance=main", map[string]any{"snmp": map[string]any{"contact": "noc@example.com"}})
 	env.patch("instance=main/interface=eth1", map[string]any{"snmp-serve": true})
 
 	// Users: secret passwords, checked.
@@ -46,14 +46,14 @@ func TestSNMP(t *testing.T) {
 		"same passwords": {"name": "mon", "auth-protocol": "SHA-256", "auth-password": auth, "priv-protocol": "AES", "priv-password": auth},
 		"bad name":       {"name": "a b", "auth-protocol": "SHA-256", "auth-password": auth},
 	} {
-		if rec := env.cfg("POST", "instance=main/snmp-user", body); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("POST", "instance=main/snmp/user", body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s accepted: %d %s", what, rec.Code, rec.Body)
 		}
 	}
-	env.mustCfg("POST", "instance=main/snmp-user", map[string]any{"name": "mon", "enabled": true, "auth-protocol": "SHA-256", "auth-password": auth, "priv-protocol": "AES", "priv-password": priv})
+	env.mustCfg("POST", "instance=main/snmp/user", map[string]any{"name": "mon", "enabled": true, "auth-protocol": "SHA-256", "auth-password": auth, "priv-protocol": "AES", "priv-password": priv})
 	// A replace without the passwords keeps them.
-	env.put("instance=main/snmp-user=mon", map[string]any{"enabled": true, "auth-protocol": "SHA-256", "priv-protocol": "AES", "description": "NMS"})
-	if rec := env.do("GET", "/api/config/candidate/instance=main/snmp-user", nil); strings.Contains(rec.Body.String(), auth) || strings.Contains(rec.Body.String(), priv) {
+	env.put("instance=main/snmp/user=mon", map[string]any{"enabled": true, "auth-protocol": "SHA-256", "priv-protocol": "AES", "description": "NMS"})
+	if rec := env.do("GET", "/api/config/candidate/instance=main/snmp/user", nil); strings.Contains(rec.Body.String(), auth) || strings.Contains(rec.Body.String(), priv) {
 		t.Errorf("list holds a password: %s", rec.Body)
 	}
 
@@ -74,7 +74,7 @@ func TestSNMP(t *testing.T) {
 	}
 
 	// Clearing the community leaves the user.
-	env.patch("instance=main", map[string]any{"snmp-community": nil})
+	env.patch("instance=main", map[string]any{"snmp": map[string]any{"community": nil}})
 	doc, _ = builder.Build(env.input(), 2)
 	if s := doc.Instance("main").SNMP; s == nil || s.Community != "" || len(s.Users) != 1 {
 		t.Errorf("after clear: %+v", s)

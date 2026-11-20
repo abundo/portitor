@@ -14,15 +14,6 @@ submodule portitor-interfaces {
   grouping interfaces {
     list interface {
       key "name";
-      action wg-rekey {
-        px:action "change";
-        description "Gives a WireGuard interface a new key pair; its peers need the new public key.";
-        output {
-          leaf wg-public-key {
-            type wg-key;
-          }
-        }
-      }
       action move-to {
         px:action "change";
         description "Moves the interface, with its addresses and peers, to another virtual firewall; refused when what refers to it in this one would be left without it.";
@@ -34,26 +25,14 @@ submodule portitor-interfaces {
           }
         }
       }
-      action wg-next-free {
-        px:action "view";
-        description "A WireGuard interface's next free peer addresses, one per IP version of its addresses, the same host number in each if it can.";
-        output {
-          leaf-list addresses {
-            type string;
-            ordered-by user;
-          }
-          leaf-list warnings {
-            type string;
-            ordered-by user;
-          }
-        }
-      }
       px:table "interfaces";
       px:parent-column "instance_id";
       leaf name {
         type ifname;
       }
-      leaf kind {
+      leaf type {
+        px:was "kind";
+        px:column "kind";
         type enumeration { enum "physical"; enum "vlan"; enum "bridge"; enum "wireguard"; enum "loopback"; enum "6in4"; enum "vxlan"; enum "openvpn"; }
         default "physical";
       }
@@ -87,24 +66,6 @@ submodule portitor-interfaces {
       leaf dns-listen {
         type boolean;
         description "DnsListen makes the instance's DNS server answer on this interface.";
-      }
-      leaf wg-private-key {
-        type wg-key;
-        px:secret;
-      }
-      leaf wg-public-key {
-        type wg-key;
-      }
-      leaf wg-listen-port {
-        type int32;
-      }
-      leaf wg-endpoint {
-        type endpoint;
-        description "WgEndpoint (host:port) and WgKeepalive go into generated client configs. An empty endpoint falls back to Settings.WgEndpointHost and the listen port.";
-      }
-      leaf wg-keepalive {
-        type int32;
-        default 25;
       }
       leaf dhcp-no-default-route {
         type boolean;
@@ -196,7 +157,7 @@ submodule portitor-interfaces {
         ordered-by user;
       }
       leaf vrf {
-        type leafref { path "../../vrf/name"; }
+        type leafref { path "../../routing/vrf/name"; }
         description "Vrf is the name of the VRF the interface is in; \"\" is main.";
       }
       leaf acme-proxy-serve {
@@ -207,61 +168,6 @@ submodule portitor-interfaces {
         type interface-address;
         ordered-by user;
         description "PeerAddresses are the cluster secondary's static addresses in place of Addresses, one each, in the same prefixes, on the management interface (HaRole management): all else is the same on both hosts. The HA link has neither: its addresses are IPv6 link-local by node (fwconfig.HALinkAddress).";
-      }
-      leaf ovpn-mode {
-        type enumeration { enum "adaptive"; enum "udp"; enum "tcp"; }
-        default "adaptive";
-        description "An OpenVPN server's (fwconfig.OpenVPN): mode, port, the interface clients come in on (empty: any), the TCP tunnel's addresses in the adaptive mode (Addresses are then the UDP tunnel's) and its certificate. Its users are the directory's, with OvpnRequireRole only the members of OvpnRoleID (none when the role is gone). OvpnTlsCrypt is the static key, a secret generated here that clients get in their config. OvpnHost is the name clients connect to. OvpnTwoFactor asks for a TOTP code too (fwconfig.OpenVPNTwoFactors).";
-      }
-      leaf ovpn-port {
-        type int32;
-        default 1194;
-      }
-      leaf ovpn-listen {
-        type leafref { path "../../interface/name"; }
-      }
-      leaf ovpn-certificate {
-        type leafref { path "../../certificate/name"; }
-        px:column "ovpn_certificate_id";
-      }
-      leaf ovpn-tls-crypt {
-        type string;
-        px:secret;
-      }
-      leaf ovpn-require-role {
-        type boolean;
-      }
-      leaf ovpn-role {
-        type leafref { path "/role/name"; }
-        px:column "ovpn_role_id";
-        description "The role whose members may log in (with ovpn-require-role); renaming the role renames this.";
-      }
-      leaf-list ovpn-routes {
-        type cidr;
-        ordered-by user;
-      }
-      leaf ovpn-redirect-gateway {
-        type boolean;
-      }
-      leaf-list ovpn-dns {
-        type ip-address;
-        ordered-by user;
-      }
-      leaf ovpn-dns-domain {
-        type domain-name;
-      }
-      leaf ovpn-client-to-client {
-        type boolean;
-      }
-      leaf ovpn-host {
-        type host-or-address;
-      }
-      leaf-list ovpn-tcp-addresses {
-        type interface-address;
-        ordered-by user;
-      }
-      leaf ovpn-two-factor {
-        type enumeration { enum "user"; enum "required"; }
       }
       leaf mss-clamp {
         type boolean;
@@ -306,49 +212,6 @@ submodule portitor-interfaces {
         type boolean;
         default true;
       }
-      list wireguard-peer {
-        key "name";
-        px:table "wg_peers";
-        px:parent-column "interface_id";
-        description "A WireGuard peer, by name. Without a public key, its key pair (and a preshared key) is made, for the client config.";
-        leaf name {
-          type name;
-        }
-        leaf public-key {
-          type wg-key;
-        }
-        leaf description {
-          type text;
-        }
-        leaf enabled {
-          type boolean;
-          default true;
-        }
-        leaf preshared-key {
-          type wg-key;
-          px:secret;
-        }
-        leaf endpoint {
-          type endpoint;
-        }
-        leaf-list allowed-ips {
-          type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type cidr; }
-          ordered-by user;
-        }
-        leaf keepalive {
-          type int32;
-        }
-        leaf client-private-key {
-          type wg-key;
-          px:secret;
-          description "ClientPrivateKey is kept only when the key pair was generated here, so a complete client config can be exported.";
-        }
-        leaf-list networks {
-          type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type cidr; }
-          ordered-by user;
-          description "Networks behind a site peer: routed through the interface.";
-        }
-      }
     }
     list interface-zone {
       key "name";
@@ -388,6 +251,189 @@ submodule portitor-interfaces {
       }
       leaf description {
         type text;
+      }
+    }
+  }
+
+  // The VPNs: each an interface's settings, by the interface's name (an
+  // interface of type wireguard or openvpn); IPsec later.
+  grouping vpn-lists {
+    container vpn {
+      list wireguard {
+        key "interface";
+        px:same-row-as "interface";
+        description "A WireGuard interface's keys, port and peers.";
+        leaf interface {
+          type leafref { path "../../../interface/name"; }
+          description "The interface of type wireguard: these are its settings.";
+        }
+        action rekey {
+          px:action "change";
+          description "Gives a WireGuard interface a new key pair; its peers need the new public key.";
+          output {
+            leaf public-key {
+              type wg-key;
+            }
+          }
+        }
+        action next-free {
+          px:action "view";
+          description "A WireGuard interface's next free peer addresses, one per IP version of its addresses, the same host number in each if it can.";
+          output {
+            leaf-list addresses {
+              type string;
+              ordered-by user;
+            }
+            leaf-list warnings {
+              type string;
+              ordered-by user;
+            }
+          }
+        }
+        leaf private-key {
+          px:column "wg_private_key";
+          type wg-key;
+          px:secret;
+        }
+        leaf public-key {
+          px:column "wg_public_key";
+          type wg-key;
+        }
+        leaf listen-port {
+          px:column "wg_listen_port";
+          type int32;
+        }
+        leaf endpoint {
+          px:column "wg_endpoint";
+          type endpoint;
+          description "WgEndpoint (host:port) and WgKeepalive go into generated client configs. An empty endpoint falls back to Settings.WgEndpointHost and the listen port.";
+        }
+        leaf keepalive {
+          px:column "wg_keepalive";
+          type int32;
+          default 25;
+        }
+        list peer {
+          key "name";
+          px:table "wg_peers";
+          px:parent-column "interface_id";
+          px:parent-table "interfaces";
+          description "A WireGuard peer, by name. Without a public key, its key pair (and a preshared key) is made, for the client config.";
+          leaf name {
+            type name;
+          }
+          leaf public-key {
+            type wg-key;
+          }
+          leaf description {
+            type text;
+          }
+          leaf enabled {
+            type boolean;
+            default true;
+          }
+          leaf preshared-key {
+            type wg-key;
+            px:secret;
+          }
+          leaf endpoint {
+            type endpoint;
+          }
+          leaf-list allowed-ips {
+            type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type cidr; }
+            ordered-by user;
+          }
+          leaf keepalive {
+            type int32;
+          }
+          leaf client-private-key {
+            type wg-key;
+            px:secret;
+            description "ClientPrivateKey is kept only when the key pair was generated here, so a complete client config can be exported.";
+          }
+          leaf-list networks {
+            type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type cidr; }
+            ordered-by user;
+            description "Networks behind a site peer: routed through the interface.";
+          }
+        }
+      }
+      list openvpn {
+        key "interface";
+        px:same-row-as "interface";
+        description "An OpenVPN interface's server.";
+        leaf interface {
+          type leafref { path "../../../interface/name"; }
+          description "The interface of type openvpn: these are its settings.";
+        }
+        leaf mode {
+          px:column "ovpn_mode";
+          type enumeration { enum "adaptive"; enum "udp"; enum "tcp"; }
+          default "adaptive";
+          description "An OpenVPN server's (fwconfig.OpenVPN): mode, port, the interface clients come in on (empty: any), the TCP tunnel's addresses in the adaptive mode (Addresses are then the UDP tunnel's) and its certificate. Its users are the directory's, with OvpnRequireRole only the members of OvpnRoleID (none when the role is gone). OvpnTlsCrypt is the static key, a secret generated here that clients get in their config. OvpnHost is the name clients connect to. OvpnTwoFactor asks for a TOTP code too (fwconfig.OpenVPNTwoFactors).";
+        }
+        leaf port {
+          px:column "ovpn_port";
+          type int32;
+          default 1194;
+        }
+        leaf listen {
+          px:column "ovpn_listen";
+          type leafref { path "../../../interface/name"; }
+        }
+        leaf certificate {
+          type leafref { path "../../../certificates/certificate/name"; }
+          px:column "ovpn_certificate_id";
+        }
+        leaf tls-crypt {
+          px:column "ovpn_tls_crypt";
+          type string;
+          px:secret;
+        }
+        leaf require-role {
+          px:column "ovpn_require_role";
+          type boolean;
+        }
+        leaf role {
+          type leafref { path "/aaa/role/name"; }
+          px:column "ovpn_role_id";
+          description "The role whose members may log in (with ovpn-require-role); renaming the role renames this.";
+        }
+        leaf-list routes {
+          px:column "ovpn_routes";
+          type cidr;
+          ordered-by user;
+        }
+        leaf redirect-gateway {
+          px:column "ovpn_redirect_gateway";
+          type boolean;
+        }
+        leaf-list dns {
+          px:column "ovpn_dns";
+          type ip-address;
+          ordered-by user;
+        }
+        leaf dns-domain {
+          px:column "ovpn_dns_domain";
+          type domain-name;
+        }
+        leaf client-to-client {
+          px:column "ovpn_client_to_client";
+          type boolean;
+        }
+        leaf host {
+          px:column "ovpn_host";
+          type host-or-address;
+        }
+        leaf-list tcp-addresses {
+          px:column "ovpn_tcp_addresses";
+          type interface-address;
+          ordered-by user;
+        }
+        leaf two-factor {
+          px:column "ovpn_two_factor";
+          type enumeration { enum "user"; enum "required"; }
+        }
       }
     }
   }

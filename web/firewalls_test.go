@@ -172,7 +172,7 @@ func TestFirewallsDeploy(t *testing.T) {
 	}
 
 	// A change deploys both again.
-	env.post("instance=guest/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("instance=guest/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
@@ -185,7 +185,7 @@ func TestFirewallsDeploy(t *testing.T) {
 	}
 
 	// Revert works from the latest commit's snapshot.
-	env.post("instance=guest/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
+	env.post("instance=guest/firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
 	if rec := env.do("POST", "/api/deploy/revert", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("revert: %d %s", rec.Code, rec.Body)
 	}
@@ -233,10 +233,10 @@ func TestFirewallsRules(t *testing.T) {
 	if rec := env.do("POST", "/api/firewalls", map[string]any{"name": "branch"}); rec.Code != http.StatusBadRequest {
 		t.Errorf("a second firewall: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("POST", "instance", map[string]any{"name": "Shop-2", "firewall": "firewall"}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("POST", "virtual-firewall", map[string]any{"name": "Shop-2"}); rec.Code != http.StatusBadRequest {
 		t.Errorf("virtual firewall name: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("POST", "instance", map[string]any{"name": "main", "firewall": "firewall"}); rec.Code < 400 {
+	if rec := env.cfg("POST", "virtual-firewall", map[string]any{"name": "main"}); rec.Code < 400 {
 		t.Errorf("a virtual firewall named like the host: %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("DELETE", "/api/firewalls/1", nil); rec.Code != http.StatusBadRequest {
@@ -260,7 +260,7 @@ func TestFirewallsLiveData(t *testing.T) {
 
 func TestFirewallsHAPair(t *testing.T) {
 	env, agents, _ := twoFirewalls(t)
-	env.put("instance=main/interface=lan", map[string]any{"kind": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
+	env.put("instance=main/interface=lan", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
 	fp := strings.Repeat("ab", 32)
 	env.do("PUT", "/api/firewalls/1", map[string]any{"name": "firewall", "agent_url": "https://127.0.0.1:8443", "agent_fingerprint": fp})
 	pair := env.create("/api/firewalls", map[string]any{"name": "fw1b", "ha_primary_id": 1, "agent_url": "https://192.0.2.3:8443", "agent_fingerprint": fp})
@@ -269,17 +269,19 @@ func TestFirewallsHAPair(t *testing.T) {
 		t.Errorf("the secondary has %d instances of its own", n)
 	}
 	// A role is only for the host's own physical interface.
-	if rec := env.cfg("PUT", "instance=main/interface=v0", map[string]any{"kind": "bridge", "enabled": true, "ipv4-mode": "static", "cluster-role": models.ClusterLink}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "instance=main/interface=v0", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "static", "cluster-role": models.ClusterLink}); rec.Code != http.StatusBadRequest {
 		t.Errorf("role on a bridge: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("PUT", "instance=main/interface=v0", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static", "cluster-role": fwconfig.HARoleManagement}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "instance=main/interface=v0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "static", "cluster-role": fwconfig.HARoleManagement}); rec.Code != http.StatusBadRequest {
 		t.Errorf("management without a gateway: %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("POST", "/api/firewalls", map[string]any{"name": "fw1c", "ha_primary_id": 1}); rec.Code != http.StatusBadRequest {
 		t.Errorf("second secondary: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("POST", "instance", map[string]any{"name": "onsec", "firewall": "fw1b"}); rec.Code != http.StatusBadRequest {
-		t.Errorf("instance on the secondary: %d %s", rec.Code, rec.Body)
+	// A virtual firewall runs on the configuration's firewall (no leaf
+	// names another).
+	if rec := env.cfg("POST", "virtual-firewall", map[string]any{"name": "onsec", "firewall": "fw1b"}); rec.Code != http.StatusBadRequest {
+		t.Errorf("a virtual firewall naming a firewall: %d %s", rec.Code, rec.Body)
 	}
 
 	// Without the pair's two links there is nothing to commit.
@@ -289,7 +291,7 @@ func TestFirewallsHAPair(t *testing.T) {
 	}
 	addHALinks(t, env)
 	// VRRP isn't used on a pair.
-	if rec := env.cfg("POST", "instance=main/vrrp-router", map[string]any{"interface": "lan", "vrid": 10, "enabled": true, "ipv4": []string{"10.0.0.254"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "VRRP is not used") {
+	if rec := env.cfg("POST", "instance=main/routing/vrrp/router", map[string]any{"interface": "lan", "vrid": 10, "enabled": true, "ipv4": []string{"10.0.0.254"}}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "VRRP is not used") {
 		t.Fatalf("VRRP on a pair: %d %s", rec.Code, rec.Body)
 	}
 	// A link's peer address is the secondary's own.
@@ -370,9 +372,9 @@ func haPair(t *testing.T) (*testEnv, map[uint]*fleetAgent, uint) {
 // addHALinks gives the first firewall the pair's two links.
 func addHALinks(t *testing.T, env *testEnv) {
 	t.Helper()
-	env.put("instance=main/interface=ha0", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static",
+	env.put("instance=main/interface=ha0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "static",
 		"cluster-role": models.ClusterLink})
-	env.put("instance=main/interface=mgmt0", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static",
+	env.put("instance=main/interface=mgmt0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "static",
 		"addresses": []string{"192.0.2.1/24"}, "peer-addresses": []string{"192.0.2.3/24"}, "cluster-role": fwconfig.HARoleManagement, "cluster-gateway": "192.0.2.254"})
 }
 
@@ -409,9 +411,9 @@ func TestFirewallsHAPeerGatewayOrder(t *testing.T) {
 	env.do("PUT", "/api/firewalls/1", map[string]any{"name": "firewall", "agent_url": "https://192.0.2.1:8443",
 		"agent_fingerprint": strings.Repeat("ab", 32)})
 	agents[2] = &fleetAgent{}
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static",
+	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "static",
 		"addresses": []string{"192.0.2.1/24"}, "cluster-role": fwconfig.HARoleManagement, "cluster-gateway": fwconfig.HAGatewayPeer})
-	env.put("instance=main/interface=eth2", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static",
+	env.put("instance=main/interface=eth2", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "static",
 		"cluster-role": models.ClusterLink})
 	if err := AddSecondary(t.Context(), env.srv, testSecondaryInfo(), true); err != nil {
 		t.Fatal(err)
@@ -444,7 +446,7 @@ func TestFirewallsHADegradedCommit(t *testing.T) {
 	}
 	// Both down: no commit.
 	agents[1].down, agents[pair].down = true, true
-	env.post("instance=main/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code == http.StatusOK {
 		t.Errorf("commit with both down: %d %s", rec.Code, rec.Body)
 	}
@@ -612,7 +614,7 @@ func TestFirewallUndo(t *testing.T) {
 	if rec := env.do("POST", "/api/firewalls", map[string]any{"name": "two"}); rec.Code/100 == 2 {
 		t.Fatalf("a second firewall: %d %s", rec.Code, rec.Body)
 	}
-	if env.node("firewall=two") != nil {
+	if env.node("system/firewall=two") != nil {
 		t.Error("a refused firewall is in the candidate")
 	}
 	env.mustCfg("POST", "task", map[string]any{"name": "t2", "firewall": "fw1b", "kind": fwconfig.TaskCommand, "schedule": "0 * * * *", "command": "true"})
@@ -643,13 +645,13 @@ func TestFirewallRename(t *testing.T) {
 	if after.Name != "fw1b" || after.ID != pair || after.AgentToken != "tok" || after.HAPrimaryID == nil || after.HASecret != before.HASecret {
 		t.Errorf("after: %+v", after)
 	}
-	if env.node("firewall=fw1b") == nil || env.node("firewall=fw1x") != nil {
+	if env.node("system/firewall=fw1b") == nil || env.node("system/firewall=fw1x") != nil {
 		t.Error("the candidate did not follow the rename")
 	}
 	if rec := env.do("PUT", "/api/firewalls/1", map[string]any{"name": "fw-a"}); rec.Code != http.StatusOK {
 		t.Fatalf("the primary renamed: %d %s", rec.Code, rec.Body)
 	}
-	if g := env.node("instance=guest"); g == nil || g.Leaf("firewall") != "fw-a" || env.node("").Leaf("host-name") != "main" {
+	if g := env.node("instance=guest"); g == nil || env.node("system/firewall=fw-a") == nil || env.node("").Leaf("hostname") != "main" {
 		t.Errorf("after the primary's rename: guest %v, host %v", g, env.node("").Leaves)
 	}
 }

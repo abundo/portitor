@@ -14,10 +14,10 @@ import { useInstanceStore } from '@/stores/instances'
 const emit = defineEmits(['changed'])
 const store = useInstanceStore()
 const params = computed(() => ({ _vf: store.currentName }))
-const dnsSoaTemplates = vfWithGlobals('dns-soa-template')
-const dnsDnssecPolicies = vfWithGlobals('dnssec-policy')
+const dnsSoaTemplates = vfWithGlobals('dns-server/soa-template')
+const dnsDnssecPolicies = vfWithGlobals('dns-server/dnssec-policy')
 // A template's nameservers are its nameserver list's entries.
-const templateList = vfWithGlobals('dns-template')
+const templateList = vfWithGlobals('dns-server/template')
 const withNs = (r) => ({ ...r, nameservers: r.nameserver ?? [] })
 const withNameserver = ({ nameservers, ...r }) => ({
   ...r,

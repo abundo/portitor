@@ -12,7 +12,7 @@ import CrudPage from '@/components/CrudPage.vue'
 import EntriesEditor from '@/components/EntriesEditor.vue'
 import FormHeader from '@/components/FormHeader.vue'
 import NameSelect from '@/components/NameSelect.vue'
-import { vfApi, withLists } from '@/api/config'
+import { routingBlocks, routingEntries, withLists } from '@/api/config'
 import { errMsg } from '@/api/http'
 import { usePageForm } from '@/composables/useFormGuard'
 import { useInstanceRefs } from '@/composables/useInstanceRefs'
@@ -30,16 +30,19 @@ const auth = useAuthStore()
 const objects = useRoutingObjects()
 const { store, ifaceList, ifaceNames, ifaceText } = useInstanceRefs()
 const { vrfName, vrfKey, inVrfKey } = useVrfChoice()
-// OSPF is in the configuration tree: ospf=<version>,<vrf or main>, with
-// its areas, ranges, ... as lists; its interfaces ospf-interface=<version>,<name>.
-const ospfConfig = withLists(vfApi('ospf', ['version', 'vrf']), {
+// OSPF is in the configuration tree: routing ospf (OSPFv2) and ospf3
+// (OSPFv3), the main table's, with a block per VRF (vrf <name>), each with
+// its areas, ranges, ... as lists and its interfaces (those in its VRF).
+const ospfConfig = withLists(routingBlocks(['ospf', 'ospf3'], ['interface']), {
   area: 'areas',
   range: 'ranges',
   summary: 'summaries',
   network: 'networks',
   redistribute: 'redistribute',
 })
-const ospfIfaceList = vfApi('ospf-interface', ['version', 'name'])
+const ospfIfaceList = routingEntries(['ospf', 'ospf3'], 'interface', 'name', {
+  vrfOf: (r) => ifaceList.value.find((i) => i.name === r.name)?.vrf,
+})
 const ospfInterfaces = {
   ...ospfIfaceList,
   list: async () => (await ospfIfaceList.list()).filter((i) => i.version === props.version),

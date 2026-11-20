@@ -108,8 +108,8 @@ func importOptions(v *confview.View, instanceID uint, req nftImportRequest) nfti
 func (s *Server) writeImport(work *datastore.Tree, inst *models.Instance, req nftImportRequest, res *nftimport.Result) error {
 	at := instPath(work, inst.Name)
 	if req.Replace {
-		for _, list := range []string{"rule", "nat-rule"} {
-			if err := work.EditJSON(append(slices.Clone(at), datastore.Elem{Name: list}), datastore.EditReplace, []byte("[]")); err != nil {
+		for _, list := range []string{"firewall/rules/rule", "firewall/nat/rule"} {
+			if err := work.EditJSON(append(slices.Clone(at), listPath(list)...), datastore.EditReplace, []byte("[]")); err != nil {
 				return err
 			}
 		}

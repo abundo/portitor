@@ -67,7 +67,7 @@ func TestAgentURL(t *testing.T) {
 func haPairConfigured(t *testing.T) (*testEnv, map[uint]*fleetAgent, uint) {
 	t.Helper()
 	env, agents, pair := haPair(t)
-	env.put("instance=main/interface=lan", map[string]any{"kind": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
+	env.put("instance=main/interface=lan", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
@@ -80,7 +80,7 @@ func TestPromote(t *testing.T) {
 	if !env.srv.isReplica() {
 		t.Fatal("the secondary's portitor-config is not a replica")
 	}
-	if rec := env.cfg("POST", "instance=main/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rec.Code != http.StatusConflict && rec.Code != http.StatusForbidden {
+	if rec := env.cfg("POST", "instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rec.Code != http.StatusConflict && rec.Code != http.StatusForbidden {
 		t.Fatalf("a write on the replica: %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("GET", "/api/me", nil); !strings.Contains(rec.Body.String(), `"replica":true`) {
@@ -142,7 +142,7 @@ func TestPromote(t *testing.T) {
 		t.Errorf("old primary's management: %v", a)
 	}
 	// Writes are the new primary's.
-	if rec := env.cfg("POST", "instance=main/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rec.Code != http.StatusCreated {
+	if rec := env.cfg("POST", "instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rec.Code != http.StatusCreated {
 		t.Errorf("a write after the promotion: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -414,6 +414,13 @@ func TestPromotedRestart(t *testing.T) {
 	if !old.srv.isReplica() {
 		t.Error("a taken-over primary is not a replica")
 	}
+	// Caught up as the secondary (the promotion's epoch) before its
+	// portitor-config saw it stale: still a replica, not promoted here.
+	old.srv.role = hostRole{}
+	asHost(t, old, 1, agentapi.HAPeerConfig{Node: fwconfig.HASecondary, Epoch: 1})
+	if !old.srv.isReplica() {
+		t.Error("the old primary, caught up as the secondary, is not a replica")
+	}
 }
 
 func TestPairSession(t *testing.T) {
@@ -481,12 +488,12 @@ func TestPortalKeepsEscapedPath(t *testing.T) {
 	}
 	portal := httptest.NewServer(p.Handler())
 	defer portal.Close()
-	res, err := portalClient(t, p, portal.URL).Get(portal.URL + "/fw/fw1/api/config/candidate/instance=main/ipam-prefix=192.168.1.0%2F24")
+	res, err := portalClient(t, p, portal.URL).Get(portal.URL + "/fw/fw1/api/config/candidate/instance=main/ipam/prefix=192.168.1.0%2F24")
 	if err != nil {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if want := "/api/config/candidate/instance=main/ipam-prefix=192.168.1.0%2F24"; got != want {
+	if want := "/api/config/candidate/instance=main/ipam/prefix=192.168.1.0%2F24"; got != want {
 		t.Errorf("path at the firewall: %s, want %s", got, want)
 	}
 }

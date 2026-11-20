@@ -14,7 +14,7 @@ import (
 func TestVXLANEVPN(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "addresses": []string{"192.0.2.1/24"}, "enabled": true})
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "addresses": []string{"192.0.2.1/24"}, "enabled": true})
 
 	vx := map[string]any{"kind": "vxlan", "enabled": true, "ipv4-mode": "none", "vxlan-vni": 100, "vxlan-local": "192.0.2.1", "vxlan-device": "eth0"}
 	for field, v := range map[string]any{
@@ -30,9 +30,9 @@ func TestVXLANEVPN(t *testing.T) {
 		}
 	}
 	env.put("instance=main/interface=vx100", vx)
-	env.put("instance=main/interface=br100", map[string]any{"kind": "bridge", "enabled": true, "ipv4-mode": "none", "members": []string{"vx100"}})
-	env.put("instance=main/bgp=main", map[string]any{"enabled": true, "asn": 65000, "evpn": true})
-	env.post("instance=main/bgp-neighbor", map[string]any{"address": "192.0.2.2", "enabled": true, "remote-as": "internal", "evpn-activate": true, "evpn-route-reflector-client": true, "vrf": "main"})
+	env.put("instance=main/interface=br100", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "none", "members": []string{"vx100"}})
+	env.put("instance=main/routing/bgp", map[string]any{"enabled": true, "autonomous-system": 65000, "evpn": true})
+	env.post("instance=main/routing/bgp/neighbor", map[string]any{"address": "192.0.2.2", "enabled": true, "peer-as": "internal", "evpn-activate": true, "evpn-route-reflector-client": true})
 
 	// Renaming the underlay rewrites it; deleting it is refused.
 	env.mustCfg("POST", "instance=main/interface=eth0?action=rename", map[string]any{"keys": []string{"wan0"}})
@@ -60,10 +60,10 @@ func TestVXLANEVPN(t *testing.T) {
 func TestVRFL3VNI(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "addresses": []string{"192.0.2.1/24"}, "enabled": true})
-	env.put("instance=main/interface=vx100", map[string]any{"kind": "vxlan", "enabled": true, "ipv4-mode": "none", "vxlan-vni": 100, "vxlan-local": "192.0.2.1"})
-	env.put("instance=main/interface=br100", map[string]any{"kind": "bridge", "enabled": true, "ipv4-mode": "none", "members": []string{"vx100"}})
-	env.put("instance=main/bgp=main", map[string]any{"enabled": true, "asn": 65000, "evpn": true})
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "addresses": []string{"192.0.2.1/24"}, "enabled": true})
+	env.put("instance=main/interface=vx100", map[string]any{"type": "vxlan", "enabled": true, "ipv4-mode": "none", "vxlan-vni": 100, "vxlan-local": "192.0.2.1"})
+	env.put("instance=main/interface=br100", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "none", "members": []string{"vx100"}})
+	env.put("instance=main/routing/bgp", map[string]any{"enabled": true, "autonomous-system": 65000, "evpn": true})
 
 	vrf := map[string]any{"route-table": 10, "evpn-vni": 5000, "evpn-local": "192.0.2.1",
 		"evpn-device": "eth0", "evpn-advertise-v4": true, "evpn-import-rts": []string{"65000:5000"}, "evpn-export-rts": []string{" 65000:5000 "}}
@@ -76,17 +76,17 @@ func TestVRFL3VNI(t *testing.T) {
 	} {
 		c := maps.Clone(vrf)
 		c[field] = v
-		if rec := env.cfg("PUT", "instance=main/vrf=red", c); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "instance=main/routing/vrf=red", c); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad %s accepted: %d %s", field, rec.Code, rec.Body)
 		}
 	}
 	none := maps.Clone(vrf)
 	none["evpn-advertise-v4"], none["evpn-advertise-v6"] = false, false
-	if rec := env.cfg("PUT", "instance=main/vrf=red", none); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "instance=main/routing/vrf=red", none); rec.Code != http.StatusBadRequest {
 		t.Errorf("no family advertised accepted: %d %s", rec.Code, rec.Body)
 	}
-	env.put("instance=main/vrf=red", vrf)
-	if rec := env.cfg("PUT", "instance=main/interface=l3br-1", map[string]any{"kind": "bridge", "ipv4-mode": "none"}); rec.Code != http.StatusBadRequest {
+	env.put("instance=main/routing/vrf=red", vrf)
+	if rec := env.cfg("PUT", "instance=main/interface=l3br-1", map[string]any{"type": "bridge", "ipv4-mode": "none"}); rec.Code != http.StatusBadRequest {
 		t.Errorf("reserved name accepted: %d %s", rec.Code, rec.Body)
 	}
 

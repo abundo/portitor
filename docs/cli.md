@@ -46,16 +46,64 @@ made in the GUI included.
 
 ## Paths and values
 
-The tree is the YANG model's. The firewall's host (the default virtual firewall) is
-the top level: `interface <name>`, `rule <id>`, `route <id>`, `vrf <name>`, `bgp
-<vrf>` and so on are the host's, and `host-name` is its name. `instance <name>` is a
-virtual firewall, with the same lists below it. Hosts, address lists, IP lists,
-services, the firewall's DNS templates, syslog servers and CAs are at the top too, as
-are `settings`.
+The tree is the YANG model's, grouped by function. The firewall's host (the default
+virtual firewall) is the top level, and `hostname` is its name; `virtual-firewall
+<name>` is a virtual firewall, with the same groups below it:
 
-Before 1.1.0 the host was an instance too, `instance <its name> interface wan0`.
-Such a path is still taken, with a warning, until 1.2.0; leave out the `instance`
-step.
+```
+hostname fw1
+interface <name> { type physical ... }
+interface-zone <name> { }
+dns-resolver { servers [ ] from-dhcp }
+dns-server { upstream forwarders [ ] query-log { } zone <name> { } blocklist <name> { } }
+dhcp-server { enabled domain-name lease-time }
+ntp { enabled server <address> { } allow [ ] }
+snmp { enabled community user <name> { } }
+log { drops [ ] invalid [ ] auto [ ] }
+firewall {
+    rules { rule <id> { } }
+    rate-limit { rate <name> { } }
+    nat { rule <id> { } }
+    nat64 { enabled prefix pool4 [ ] }
+}
+routing {
+    vrf <name> { }
+    static {
+        route <prefix> { next-hop <gateway> { } interface <name> { } }
+        vrf <name> { route <prefix> { } }
+    }
+    bgp { autonomous-system peer-group <name> { } neighbor <address> { peer-as } vrf <name> { } }
+    ospf { interface <name> { } vrf <name> { } }      OSPFv2 (IPv4)
+    ospf3 { interface <name> { } vrf <name> { } }     OSPFv3 (IPv6)
+    isis { interface <name> { } vrf <name> { } }
+    bfd { interface <name> { } }
+    vrrp { router <interface> <vrid> { } }
+    policy-route <id> { }
+    prefix-list <name> { }  as-path-list  community-list  route-map
+}
+ipam { prefix <prefix> { } address <address> { } vrf <name> { prefix address } }
+vpn { wireguard <interface> { peer <name> { } } openvpn <interface> { } }
+certificates { certificate <name> { } acme { proxy { } policy <name> { } } }
+dns-update <name> { }
+```
+
+A block's `vrf <name>` is that VRF's: BGP is one process with the VRFs inside it;
+OSPF, OSPFv3 and IS-IS are a process per VRF, and an interface is in the block of its
+VRF. A WireGuard or OpenVPN interface is an `interface` (its addresses, MTU, VRF,
+zones) with its keys, port, peers or server under `vpn`, by its name.
+
+At the top only: `settings`, `link <name>`, `task <name>`, `system { firewall <name> }`
+(the firewalls), `objects` (`host`, `address-list`, `ip-list`, `service`,
+`port-name`, `folder`), `aaa` (`user`, `role`, `directory { server role-map }`), the
+firewall's syslog servers (`log syslog-server`), CAs (`certificates authority`) and
+DNS templates (`dns-server soa-template`, `dnssec-policy`, `template`).
+
+**Paths of 1.0.0** are taken until 1.2.0, with a warning naming the new path:
+`instance <name>` is `virtual-firewall <name>` (the host's own: leave the step out),
+`rule 7` is `firewall rules rule 7`, `ntp-enabled true` is `ntp enabled true`, `bgp
+red` is `routing bgp vrf red`, `ospf 3 main` is `routing ospf3`, `vrf red ipam-prefix
+...` is `ipam vrf red prefix ...`, and so on. A static route was keyed by an id:
+give it by its destination, `routing static route 10.0.0.0/8 next-hop 192.0.2.1`.
 
 - A path to a leaf and a value sets it:
   `interface wan0 mtu 1500`
@@ -63,18 +111,18 @@ step.
 
   ```
   interface wan0
-  kind physical
+  type physical
   addresses [ 192.0.2.10/24 2001:db8::10/64 ]
   ```
 
 - `[ ... ]` sets all the values of a list (`addresses`, `in-interfaces`); a single
   value adds one.
-- `/` starts a path from the top: `/ route 1 gateway 192.0.2.1`, `/ instance guest route 1 gateway 10.5.0.254`.
+- `/` starts a path from the top: `/ routing static route default next-hop 192.0.2.1`, `/ virtual-firewall guest routing static route default next-hop 10.5.0.254`.
 - `exit` goes up one level, `exit all` to the top, `back` goes up one level too, but stops at the top instead of leaving the CLI.
 - A value with spaces is quoted: `description "the uplink"`.
 
 Going to an entry that doesn't exist creates it, in candidate mode. Names may be
-shortened while they stay unambiguous (`inst fw int wan0`).
+shortened while they stay unambiguous (`virt guest int wan0`).
 
 **?** lists what may follow, with a short help; **Tab** completes names, existing
 entries and values (interface names where an interface is wanted, and so on).
@@ -108,36 +156,36 @@ certificate made or renewed, an IP list downloaded now. They are actions of an
 entry, run with `tools`, its path, the action and its input:
 
 ```
-tools interface wg0 wg-rekey
-tools interface wg0 wg-next-free
+tools vpn wireguard wg0 rekey
+tools vpn wireguard wg0 next-free
 tools interface lan5 move-to instance guest
-tools certificate web generate domains [ fw.example.com ] days 365
-tools certificate le renew
-tools ip-list spamhaus update
-tools ip-list spamhaus schedule schedule "0 */6 * * *"
+tools certificates certificate web generate domains [ fw.example.com ] days 365
+tools certificates certificate le renew
+tools objects ip-list spamhaus update
+tools objects ip-list spamhaus schedule schedule "0 */6 * * *"
 tools task backup run
 ```
 
 `?` after the entry lists its actions, and after the action its input. A leaf-list
 takes its values in `[ ]` or one at a time. What an action answers is shown as
-leaves (`wg-public-key ...`).
+leaves (`public-key ...`).
 
 | Action | Of | Does |
 |---|---|---|
-| `wg-rekey` | interface (WireGuard) | new key pair; its peers need the new public key |
-| `wg-next-free` | interface (WireGuard) | the next free peer addresses |
+| `rekey` | vpn wireguard | new key pair; its peers need the new public key |
+| `next-free` | vpn wireguard | the next free peer addresses |
 | `move-to instance <vf>` | interface | moves it, with its addresses and peers, to another virtual firewall |
 | `chain` | certificate | what an imported certificate's chain says |
 | `generate` | certificate | makes a self-signed certificate, or one signed by one of the firewall's CAs |
-| `generate` | certificate-authority | makes a self-signed CA |
+| `generate` | certificates authority | makes a self-signed CA |
 | `renew` | certificate | orders an ACME certificate now |
-| `next-free` | ipam-prefix | the prefix's next free address |
-| `update` | ip-list, dns-blocklist | downloads the list now |
-| `schedule schedule <cron>` | ip-list | adds a task that downloads it on schedule |
+| `next-free` | ipam prefix | the prefix's next free address |
+| `update` | objects ip-list, dns-server blocklist | downloads the list now |
+| `schedule schedule <cron>` | objects ip-list | adds a task that downloads it on schedule |
 | `run` | task | runs the task now |
 
-A change (`wg-rekey`, `move-to`, `generate`, `schedule`) edits the candidate, so it
-needs candidate mode and a commit, like `set`. A view (`wg-next-free`, `chain`,
+A change (`rekey`, `move-to`, `generate`, `schedule`) edits the candidate, so it
+needs candidate mode and a commit, like `set`. A view (`next-free`, `chain`,
 `next-free`) reads the mode's configuration, and an operation (`renew`, `update`,
 `run`) has the firewall do it now, in either mode. What gives a file (a WireGuard
 peer's or OpenVPN client's config, a certificate download, a virtual firewall's
@@ -156,7 +204,7 @@ It is read-only and read from the firewalls when shown:
 
 ```
 info from state / state interfaces
-info from state / instance guest state interfaces
+info from state / virtual-firewall guest state interfaces
 info from state / system
 state
 info
@@ -210,7 +258,7 @@ gets the modules with `<get-schema>` (RFC 6022).
   `yang:insert` places rules and other ordered entries. A replace that leaves out a
   secret keeps the secret, since a client can't read it back.
 - `<get-config>` with subtree filters; `<get>` is running with the state (config
-  false: each instance's `state` and `system`). Secrets are left out.
+  false: each virtual firewall's `state` and `system`). Secrets are left out.
 - `<commit>`, with `<confirmed/>` and `<confirm-timeout>` (600 s by default): a plain
   `<commit/>` while one waits confirms it, `<cancel-commit/>` rolls it back. A plain
   commit applies at once, without Settings' confirm window.
@@ -220,9 +268,9 @@ gets the modules with `<get-schema>` (RFC 6022).
 
   ```xml
   <action xmlns="urn:ietf:params:xml:ns:yang:1">
-    <instance xmlns="urn:portitor:config"><name>fw</name>
-      <interface><name>wg0</name><wg-rekey/></interface>
-    </instance>
+    <vpn xmlns="urn:portitor:config">
+      <wireguard><interface>wg0</interface><rekey/></wireguard>
+    </vpn>
   </action>
   ```
 - `<validate>`, `<discard-changes>`, `<copy-config>` to the candidate (from running

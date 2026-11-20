@@ -27,15 +27,15 @@ func TestDNSBlocklists(t *testing.T) {
 			b[k] = x
 		}
 		b[field] = v
-		if rec := env.cfg("PUT", "instance=main/dns-blocklist=tif", b); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "instance=main/dns-server/blocklist=tif", b); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad %s accepted: %d %s", field, rec.Code, rec.Body)
 		}
 	}
-	if rec := env.cfg("PUT", "instance=main/dns-blocklist=TIF%20list!", tif); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "instance=main/dns-server/blocklist=TIF%20list!", tif); rec.Code != http.StatusBadRequest {
 		t.Errorf("bad name accepted: %d %s", rec.Code, rec.Body)
 	}
-	env.put("instance=main/dns-blocklist=tif", tif)
-	if row := env.node("instance=main/dns-blocklist=tif"); row.Leaf("action") != fwconfig.BlocklistNXDomain || row.Leaf("refresh") != "720" {
+	env.put("instance=main/dns-server/blocklist=tif", tif)
+	if row := env.node("instance=main/dns-server/blocklist=tif"); row.Leaf("action") != fwconfig.BlocklistNXDomain || row.Leaf("refresh") != "720" {
 		t.Errorf("defaults: %+v", row.Leaves)
 	}
 
@@ -43,35 +43,35 @@ func TestDNSBlocklists(t *testing.T) {
 	// leaves it out.
 	const key = "abuse-ch-key-0123"
 	urlhaus := map[string]any{"enabled": true, "urls": []string{"https://example.com/{key}/rpz.txt"}, "refresh": 10}
-	if rec := env.cfg("PUT", "instance=main/dns-blocklist=urlhaus", urlhaus); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no key") {
+	if rec := env.cfg("PUT", "instance=main/dns-server/blocklist=urlhaus", urlhaus); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no key") {
 		t.Errorf("{key} without a key: %d %s", rec.Code, rec.Body)
 	}
 	urlhaus["auth-key"] = key
 	urlhaus["urls"] = []string{"http://example.com/{key}/rpz.txt"}
-	if rec := env.cfg("PUT", "instance=main/dns-blocklist=urlhaus", urlhaus); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unencrypted") {
+	if rec := env.cfg("PUT", "instance=main/dns-server/blocklist=urlhaus", urlhaus); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "unencrypted") {
 		t.Errorf("key over http: %d %s", rec.Code, rec.Body)
 	}
 	urlhaus["urls"] = []string{"https://example.com/{key}/rpz.txt"}
-	env.put("instance=main/dns-blocklist=urlhaus", urlhaus)
-	if rec := env.do("GET", "/api/config/candidate/instance=main/dns-blocklist", nil); strings.Contains(rec.Body.String(), key) {
+	env.put("instance=main/dns-server/blocklist=urlhaus", urlhaus)
+	if rec := env.do("GET", "/api/config/candidate/instance=main/dns-server/blocklist", nil); strings.Contains(rec.Body.String(), key) {
 		t.Errorf("the key read back: %s", rec.Body)
 	}
 	delete(urlhaus, "auth-key")
 	urlhaus["action"] = "log"
-	env.put("instance=main/dns-blocklist=urlhaus", urlhaus)
-	if row := env.node("instance=main/dns-blocklist=urlhaus"); row.Leaf("auth-key") != key || row.Leaf("action") != fwconfig.BlocklistLog {
+	env.put("instance=main/dns-server/blocklist=urlhaus", urlhaus)
+	if row := env.node("instance=main/dns-server/blocklist=urlhaus"); row.Leaf("auth-key") != key || row.Leaf("action") != fwconfig.BlocklistLog {
 		t.Errorf("after edit: %+v", row.Leaves)
 	}
 
 	// The allowed names are normalised.
-	env.patch("instance=main", map[string]any{"dns-blocklist-allow": []string{"Example.COM.", "*.cdn.example"}})
-	if rec := env.cfg("PATCH", "instance=main", map[string]any{"dns-blocklist-allow": []string{"not a domain"}}); rec.Code != http.StatusBadRequest {
+	env.patch("instance=main", map[string]any{"dns-server": map[string]any{"blocklist-allow": []string{"Example.COM.", "*.cdn.example"}}})
+	if rec := env.cfg("PATCH", "instance=main", map[string]any{"dns-server": map[string]any{"blocklist-allow": []string{"not a domain"}}}); rec.Code != http.StatusBadRequest {
 		t.Errorf("bad allowed name: %d %s", rec.Code, rec.Body)
 	}
 
 	// The document has the enabled lists, by name, with the key; the
 	// history's copy hides it.
-	env.patch("instance=main/dns-blocklist=tif", map[string]any{"enabled": false})
+	env.patch("instance=main/dns-server/blocklist=tif", map[string]any{"enabled": false})
 	doc, err := builder.Build(env.input(), 1)
 	if err != nil {
 		t.Fatal(err)

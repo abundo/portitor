@@ -374,7 +374,7 @@ func filterDeployments(deps []models.Deployment, names map[string]bool) []models
 // virtual firewall's role, not every user of the firewall.
 func tenantTreeCheck(before, after *datastore.Tree, write map[string]bool) error {
 	for name := range write {
-		b, a := before.Root.Entry("instance", []string{name}), after.Root.Entry("instance", []string{name})
+		b, a := before.Root.Entry("virtual-firewall", []string{name}), after.Root.Entry("virtual-firewall", []string{name})
 		if a == nil {
 			continue
 		}
@@ -384,7 +384,7 @@ func tenantTreeCheck(before, after *datastore.Tree, write map[string]bool) error
 				return out
 			}
 			for _, i := range in.Lists["interface"] {
-				if i.Leaf("kind") == fwconfig.KindPhysical {
+				if i.Leaf("type") == fwconfig.KindPhysical {
 					out = append(out, i.Leaf("name"))
 				}
 			}
@@ -394,20 +394,35 @@ func tenantTreeCheck(before, after *datastore.Tree, write map[string]bool) error
 			return bad(fmt.Sprintf("virtual firewall %s: only a global admin adds, renames or removes a physical interface", name))
 		}
 		for _, i := range a.Lists["interface"] {
-			if i.Leaf("kind") != fwconfig.KindOpenVPN {
+			if i.Leaf("type") != fwconfig.KindOpenVPN {
 				continue
 			}
 			var old *datastore.Node
 			if b != nil {
 				old = b.Entry("interface", i.Keys())
 			}
-			if old != nil && old.Leaf("ovpn-role") == i.Leaf("ovpn-role") {
+			role := func(in, i *datastore.Node) string {
+				if in == nil || i == nil {
+					return ""
+				}
+				return vpnRole(in, i.Leaf("name"))
+			}
+			if old != nil && role(b, old) == role(a, i) {
 				continue
 			}
-			if r := i.Leaf("ovpn-role"); r != instanceRoleName(name) {
+			if r := role(a, i); r != instanceRoleName(name) {
 				return bad(fmt.Sprintf("virtual firewall %s: OpenVPN %s: its role is the virtual firewall's, %s", name, i.Leaf("name"), instanceRoleName(name)))
 			}
 		}
 	}
 	return nil
+}
+
+// vpnRole is the role of the OpenVPN server of the interface ifname of in
+// (vpn openvpn <ifname> role).
+func vpnRole(in *datastore.Node, ifname string) string {
+	if o := in.EntryAt("vpn/openvpn", []string{ifname}); o != nil {
+		return o.Leaf("role")
+	}
+	return ""
 }

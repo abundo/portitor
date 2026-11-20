@@ -21,44 +21,41 @@ import (
 // snake case, the lists' by lists.
 
 func init() {
-	register("/instance/prefix-list", hook{check: fwCheck(func(e *datastore.Node) []string {
+	register("/virtual-firewall/routing/prefix-list", hook{check: fwCheck(func(e *datastore.Node) []string {
 		var v fwconfig.PrefixList
 		asFW(e, &v, map[string]string{"entry": "entries"})
 		return fwconfig.CheckPrefixList(v)
 	})})
-	register("/instance/as-path-list", hook{check: fwCheck(func(e *datastore.Node) []string {
+	register("/virtual-firewall/routing/as-path-list", hook{check: fwCheck(func(e *datastore.Node) []string {
 		var v fwconfig.ASPathList
 		asFW(e, &v, map[string]string{"entry": "entries"})
 		return fwconfig.CheckASPathList(v)
 	})})
-	register("/instance/community-list", hook{normalize: normalizeCommunityList, check: fwCheck(func(e *datastore.Node) []string {
+	register("/virtual-firewall/routing/community-list", hook{normalize: normalizeCommunityList, check: fwCheck(func(e *datastore.Node) []string {
 		var v fwconfig.CommunityList
 		asFW(e, &v, map[string]string{"entry": "entries"})
 		return fwconfig.CheckCommunityList(v)
 	})})
-	register("/instance/route-map", hook{normalize: normalizeRouteMap, check: fwCheck(func(e *datastore.Node) []string {
+	register("/virtual-firewall/routing/route-map", hook{normalize: normalizeRouteMap, check: fwCheck(func(e *datastore.Node) []string {
 		var v fwconfig.RouteMap
 		asFW(e, &v, map[string]string{"entry": "entries"})
 		return fwconfig.CheckRouteMap(v)
 	})})
-	register("/instance/isis-interface", hook{check: func(c *Ctx, e *datastore.Node) []error {
-		var v fwconfig.ISISInterface
-		asFW(e, &v, nil)
-		style := ""
-		for _, s := range instanceOf(e).Lists["isis"] {
-			if s.Leaf("vrf") == vrfName(instanceOf(e), e.Leaf("name")) {
-				style = s.Leaf("metric-style")
-			}
-		}
-		return asErrors(fwconfig.CheckISISInterface(v, style))
-	}})
+	for _, at := range []string{"/virtual-firewall/routing/isis/interface", "/virtual-firewall/routing/isis/vrf/interface"} {
+		register(at, hook{check: func(c *Ctx, e *datastore.Node) []error {
+			var v fwconfig.ISISInterface
+			asFW(e, &v, nil)
+			style := blockOf(e).Leaf("metric-style")
+			return append(asErrors(fwconfig.CheckISISInterface(v, style)), checkInVRF(e, "name")...)
+		}})
+	}
 }
 
 // checkOSPFConfig is fwconfig's check of an OSPF config entry.
 func checkOSPFConfig(o *datastore.Node) []error {
 	var v fwconfig.OSPF
 	asFW(o, &v, map[string]string{"area": "areas", "range": "ranges", "summary": "summaries", "network": "networks"})
-	return asErrors(fwconfig.CheckOSPF(&v, num(o, "version")))
+	return asErrors(fwconfig.CheckOSPF(&v, ospfVersion(o)))
 }
 
 // checkISISConfig is fwconfig's check of an IS-IS config entry: its
@@ -75,10 +72,9 @@ func checkISISConfig(c *Ctx, s *datastore.Node) []error {
 	}
 	// Narrow metrics cap the interfaces' metrics too.
 	if max := fwconfig.ISISMaxMetric(s.Leaf("metric-style")); max < fwconfig.ISISMaxMetric("") {
-		in := instanceOf(s)
 		var over []string
-		for _, i := range in.Lists["isis-interface"] {
-			if num(i, "metric") > max && vrfName(in, i.Leaf("name")) == s.Leaf("vrf") {
+		for _, i := range s.Lists["interface"] {
+			if num(i, "metric") > max {
 				over = append(over, i.Leaf("name"))
 			}
 		}
@@ -87,15 +83,6 @@ func checkISISConfig(c *Ctx, s *datastore.Node) []error {
 		}
 	}
 	return errs
-}
-
-// vrfName is the VRF of the instance's interface: "main" for the main
-// table, as the routing lists' keys write it.
-func vrfName(in *datastore.Node, ifname string) string {
-	if i := in.Entry("interface", []string{ifname}); i != nil && i.Leaf("vrf") != "" {
-		return i.Leaf("vrf")
-	}
-	return "main"
 }
 
 func fwCheck(fn func(*datastore.Node) []string) func(*Ctx, *datastore.Node) []error {
@@ -168,8 +155,8 @@ func fwScalar(s *schema.Node, v string) any {
 }
 
 func init() {
-	for _, at := range []string{"/instance", ""} {
-		register(at+"/dnssec-policy", hook{check: func(c *Ctx, e *datastore.Node) []error {
+	for _, at := range []string{"/virtual-firewall", ""} {
+		register(at+"/dns-server/dnssec-policy", hook{check: func(c *Ctx, e *datastore.Node) []error {
 			errs := checkDNSScope(c, e)
 			for _, b := range []string{"default", "insecure", "none"} {
 				if e.Leaf("name") == b {
@@ -246,7 +233,7 @@ func checkZoneTemplate(c *Ctx, t *datastore.Node) []error {
 		if e := t.Parent.Entry(list, []string{name}); e != nil {
 			return e
 		}
-		return c.T.Root.Entry(list, []string{name})
+		return c.T.Root.EntryAt("dns-server/"+list, []string{name})
 	}
 	zt := fwconfig.DNSZoneTemplate{Name: t.Leaf("name"), SOA: t.Leaf("soa-template"), DNSSECPolicy: t.Leaf("dnssec-policy")}
 	zt.DefaultTTL, _ = strconv.ParseInt(t.Leaf("default-ttl"), 10, 64)
@@ -256,7 +243,7 @@ func checkZoneTemplate(c *Ctx, t *datastore.Node) []error {
 		}
 	}
 	dns := fwconfig.DNSServer{ZoneTemplates: []fwconfig.DNSZoneTemplate{zt}}
-	if s := find("dns-soa-template", zt.SOA); s != nil {
+	if s := find("soa-template", zt.SOA); s != nil {
 		var v fwconfig.DNSSOATemplate
 		asFW(s, &v, nil)
 		dns.SOATemplates = []fwconfig.DNSSOATemplate{v}

@@ -89,10 +89,7 @@ const severityItems = [
   { label: 'debug (7)', value: 'debug' },
 ]
 // The firewall's syslog servers, top-level in the configuration tree (keyed by id).
-const servers = treeApi(
-  () => `instance=${encodeURIComponent(host.value?.name ?? '')}/syslog-server`,
-  ['id'],
-)
+const servers = treeApi(() => 'log/syslog-server', ['id'])
 const formatLabel = (v) => formatItems.find((i) => i.value === v)?.label ?? v
 const columns = [
   { key: 'address', label: 'Server', class: 'font-mono' },

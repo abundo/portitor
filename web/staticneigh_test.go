@@ -14,7 +14,7 @@ import (
 func TestStaticNeighbours(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
+	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
 
 	// Normalised.
 	env.post("instance=main/static-neighbour", map[string]any{"interface": "eth1", "address": " fd00:0::5 ", "mac": "02-00-5E-00-01-01", "enabled": true})

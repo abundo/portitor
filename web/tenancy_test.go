@@ -34,7 +34,7 @@ func TestTenancy(t *testing.T) {
 	rule := func(desc string) map[string]any {
 		return map[string]any{"chain": "input", "action": "accept", "enabled": true, "description": desc}
 	}
-	ruleB := env.post("instance=b/rule", rule("b's"))
+	ruleB := env.post("instance=b/firewall/rules/rule", rule("b's"))
 	env.commit()
 
 	env.login("tina", "a long password")
@@ -55,33 +55,33 @@ func TestTenancy(t *testing.T) {
 		body         any
 		want         int
 	}{
-		{"GET", "/api/config/candidate/instance=b/rule=" + ruleB, nil, http.StatusNotFound},
-		{"PATCH", "/api/config/candidate/instance=b/rule=" + ruleB, map[string]any{"description": "mine"}, http.StatusForbidden},
-		{"DELETE", "/api/config/candidate/instance=b/rule=" + ruleB, nil, http.StatusForbidden},
+		{"GET", "/api/config/candidate/instance=b/firewall/rules/rule=" + ruleB, nil, http.StatusNotFound},
+		{"PATCH", "/api/config/candidate/instance=b/firewall/rules/rule=" + ruleB, map[string]any{"description": "mine"}, http.StatusForbidden},
+		{"DELETE", "/api/config/candidate/instance=b/firewall/rules/rule=" + ruleB, nil, http.StatusForbidden},
 		// A bundle holds the VF's secrets: not even its admin's.
 		{"GET", "/api/config/candidate/instance=a?action=bundle", nil, http.StatusForbidden},
-		{"POST", "/api/config/candidate/instance=b/rule", rule("x"), http.StatusForbidden},
-		{"POST", "/api/config/candidate/host", map[string]any{"name": "h", "addresses": []string{"10.0.0.1"}}, http.StatusForbidden},
-		{"GET", "/api/config/candidate/host", nil, http.StatusOK},
+		{"POST", "/api/config/candidate/instance=b/firewall/rules/rule", rule("x"), http.StatusForbidden},
+		{"POST", "/api/config/candidate/objects/host", map[string]any{"name": "h", "addresses": []string{"10.0.0.1"}}, http.StatusForbidden},
+		{"GET", "/api/config/candidate/objects/host", nil, http.StatusOK},
 		{"GET", "/api/users", nil, http.StatusForbidden},
 		{"GET", "/api/settings", nil, http.StatusForbidden},
-		{"POST", "/api/config/candidate/instance", map[string]any{"name": "c"}, http.StatusForbidden},
+		{"POST", "/api/config/candidate/virtual-firewall", map[string]any{"name": "c"}, http.StatusForbidden},
 		{"DELETE", "/api/config/candidate/instance=a", nil, http.StatusForbidden},
 		{"POST", "/api/config/candidate/instance=a?action=rename", map[string]any{"keys": []string{"a2"}}, http.StatusForbidden},
 		{"PATCH", "/api/config/candidate/instance=a", map[string]any{"description": "tina's"}, http.StatusOK},
-		{"PUT", "/api/config/candidate/instance=a/interface=eth7", map[string]any{"kind": "physical", "enabled": true}, http.StatusBadRequest},
+		{"PUT", "/api/config/candidate/instance=a/interface=eth7", map[string]any{"type": "physical", "enabled": true}, http.StatusBadRequest},
 		{"POST", "/api/deploy/revert", map[string]any{}, http.StatusForbidden},
 		// The host's configuration, the top level's, is not theirs, by
 		// either path.
 		{"GET", "/api/config/candidate/interface", nil, http.StatusNotFound},
-		{"GET", "/api/config/candidate/rule", nil, http.StatusNotFound},
-		{"GET", "/api/config/candidate/certificate", nil, http.StatusNotFound},
-		{"GET", "/api/config/candidate/host-name", nil, http.StatusNotFound},
+		{"GET", "/api/config/candidate/firewall/rules/rule", nil, http.StatusNotFound},
+		{"GET", "/api/config/candidate/certificates/certificate", nil, http.StatusNotFound},
+		{"GET", "/api/config/candidate/hostname", nil, http.StatusNotFound},
 		{"GET", "/api/config/state/state", nil, http.StatusNotFound},
 		{"GET", "/api/config/candidate/instance=main/interface", nil, http.StatusNotFound},
-		{"POST", "/api/config/candidate/rule", rule("x"), http.StatusForbidden},
+		{"POST", "/api/config/candidate/firewall/rules/rule", rule("x"), http.StatusForbidden},
 		{"PATCH", "/api/config/candidate/", map[string]any{"portitor:description": "tina's"}, http.StatusForbidden},
-		{"POST", "/api/config/candidate/instance=main/rule", rule("x"), http.StatusForbidden},
+		{"POST", "/api/config/candidate/instance=main/firewall/rules/rule", rule("x"), http.StatusForbidden},
 	} {
 		if rec := env.do(tc.method, tc.path, tc.body); rec.Code != tc.want {
 			t.Errorf("%s %s: %d %s, want %d", tc.method, tc.path, rec.Code, rec.Body, tc.want)
@@ -98,11 +98,11 @@ func TestTenancy(t *testing.T) {
 	if len(rl.Instances) != 1 || rl.Instances["a"]["ssh"].DropPackets != 3 {
 		t.Errorf("rate limits: %+v", rl)
 	}
-	ruleA := env.post("instance=a/rule", rule("tina's"))
+	ruleA := env.post("instance=a/firewall/rules/rule", rule("tina's"))
 
 	// The admin changes b meanwhile; tina's deploy keeps b as deployed.
 	env.login("admin", "correct horse battery")
-	env.post("instance=b/rule", rule("pending"))
+	env.post("instance=b/firewall/rules/rule", rule("pending"))
 	env.login("tina", "a long password")
 	env.commit()
 	descs := func(name string) []string {
@@ -128,13 +128,13 @@ func TestTenancy(t *testing.T) {
 	env.create("/api/roles", map[string]any{"name": "both", "instances": []string{"a", "b"},
 		"members": []map[string]any{{"user_id": tina, "level": "viewer"}}})
 	env.login("tina", "a long password")
-	if rec := env.do("GET", "/api/config/candidate/instance=b/rule="+ruleB, nil); rec.Code != http.StatusOK {
+	if rec := env.do("GET", "/api/config/candidate/instance=b/firewall/rules/rule="+ruleB, nil); rec.Code != http.StatusOK {
 		t.Errorf("read b: %d", rec.Code)
 	}
-	if rec := env.cfg("PATCH", "instance=b/rule="+ruleB, map[string]any{"description": "mine"}); rec.Code != http.StatusForbidden {
+	if rec := env.cfg("PATCH", "instance=b/firewall/rules/rule="+ruleB, map[string]any{"description": "mine"}); rec.Code != http.StatusForbidden {
 		t.Errorf("write b as viewer: %d", rec.Code)
 	}
-	if rec := env.cfg("PATCH", "instance=a/rule="+ruleA, map[string]any{"description": "still mine"}); rec.Code != http.StatusOK {
+	if rec := env.cfg("PATCH", "instance=a/firewall/rules/rule="+ruleA, map[string]any{"description": "still mine"}); rec.Code != http.StatusOK {
 		t.Errorf("write a (admin wins): %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{"instances": []string{"b"}}); rec.Code != http.StatusBadRequest {

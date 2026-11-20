@@ -1189,13 +1189,15 @@ func (s *Server) handleExportNftables(c *echo.Context) error {
 
 // haPeerOf is the id of the firewall's HA peer, or 0.
 // instancesOn are the names of the instances of the tree on the firewall
-// named fw.
+// named fw: all of them on the configuration's firewall (the one that is
+// no cluster secondary), none elsewhere.
 func instancesOn(t *datastore.Tree, fw string) []string {
+	if f := t.Root.EntryAt("system/firewall", []string{fw}); f == nil || f.Leaf("cluster-primary") != "" {
+		return nil
+	}
 	var out []string
-	for _, in := range t.Root.Lists["instance"] {
-		if in.Leaves["firewall"] == fw {
-			out = append(out, in.Leaves["name"])
-		}
+	for _, in := range t.Root.Lists[datastore.VFList] {
+		out = append(out, in.Leaves["name"])
 	}
 	return out
 }
@@ -1215,18 +1217,18 @@ func (s *Server) mergeRunning(ctx context.Context, tree *datastore.Tree, only ma
 	out := run.Clone()
 	root := out.Root
 	var kept []*datastore.Node
-	for _, in := range root.Lists["instance"] {
+	for _, in := range root.Lists["virtual-firewall"] {
 		if !only[in.Leaves["name"]] {
 			kept = append(kept, in)
 		}
 	}
-	for _, in := range tree.Root.Lists["instance"] {
+	for _, in := range tree.Root.Lists["virtual-firewall"] {
 		if only[in.Leaves["name"]] {
 			kept = append(kept, in.Clone(root))
 		}
 	}
 	slices.SortFunc(kept, func(a, b *datastore.Node) int { return datastore.CompareKeys(a.Keys(), b.Keys()) })
-	root.Lists["instance"] = kept
+	root.Lists["virtual-firewall"] = kept
 	return out, nil
 }
 

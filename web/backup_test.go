@@ -46,8 +46,8 @@ func TestBackupRestore(t *testing.T) {
 	if err := env.srv.ensureDefaultInstance(); err != nil {
 		t.Fatal(err)
 	}
-	env.post("host", map[string]any{"name": "nas", "addresses": []string{"192.168.1.10"}})
-	env.post("instance=main/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
+	env.post("objects/host", map[string]any{"name": "nas", "addresses": []string{"192.168.1.10"}})
+	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
 	env.do("PUT", "/api/settings", map[string]any{"wg_endpoint_host": "old.example.com"})
 	env.do("PUT", "/api/firewalls/1", map[string]any{"name": "firewall", "agent_url": "https://10.0.0.1:8443"})
 	// Role memberships come back; one of a user deleted since the backup
@@ -74,9 +74,9 @@ func TestBackupRestore(t *testing.T) {
 	}
 
 	// Change things after the backup.
-	env.post("host", map[string]any{"name": "printer", "addresses": []string{"192.168.1.20"}})
+	env.post("objects/host", map[string]any{"name": "printer", "addresses": []string{"192.168.1.20"}})
 	printerID := env.rowID("address_objects", "printer")
-	ruleAfter := env.post("instance=main/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
+	ruleAfter := env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
 	env.do("PUT", "/api/settings", map[string]any{"wg_endpoint_host": "new.example.com"})
 	env.do("PUT", "/api/firewalls/1", map[string]any{"name": "firewall", "agent_url": "https://10.0.0.2:8443", "agent_token": "new-token"})
 	_ = env.srv.rec.SetLastCommit(7)
@@ -135,13 +135,13 @@ func TestBackupRestore(t *testing.T) {
 		t.Errorf("session after restore: %d", rec.Code)
 	}
 	// A new row does not reuse the id of a row the restore removed.
-	env.post("host", map[string]any{"name": "scanner", "addresses": []string{"192.168.1.30"}})
+	env.post("objects/host", map[string]any{"name": "scanner", "addresses": []string{"192.168.1.30"}})
 	next := env.rowID("address_objects", "scanner")
 	if next <= printerID {
 		t.Errorf("id %d reused (sequence was %d)", next, printerID)
 	}
 	// Nor a rule (its id is its connections' mark) one made since.
-	if rule := env.post("instance=main/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rule <= ruleAfter || len(rule) < len(ruleAfter) {
+	if rule := env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rule <= ruleAfter || len(rule) < len(ruleAfter) {
 		t.Errorf("rule id %s after the restore, %s was given before it", rule, ruleAfter)
 	}
 
@@ -171,7 +171,7 @@ func TestRestoreRefusesACopyWithoutGlobals(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	env.post("host", map[string]any{"name": "nas", "addresses": []string{"192.168.1.10"}})
+	env.post("objects/host", map[string]any{"name": "nas", "addresses": []string{"192.168.1.10"}})
 	err = env.srv.takeSnapshot(context.Background(), map[string][]byte{"candidate.json": data, "entry-ids.json": []byte("{}")}, nil, true)
 	var re restoreError
 	if !errors.As(err, &re) {

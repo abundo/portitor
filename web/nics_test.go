@@ -35,9 +35,9 @@ func TestSyncNICs(t *testing.T) {
 	}
 	main := env.instanceRow("")
 	env.vf("lan")
-	env.post("instance=lan/interface", map[string]any{"kind": "physical", "name": "eth9", "enabled": true})
-	env.post("instance=lan/interface", map[string]any{"kind": "physical", "name": "eth3", "enabled": true})
-	env.post("instance=main/ipam-prefix", map[string]any{"prefix": "10.0.0.0/8"})
+	env.post("instance=lan/interface", map[string]any{"type": "physical", "name": "eth9", "enabled": true})
+	env.post("instance=lan/interface", map[string]any{"type": "physical", "name": "eth3", "enabled": true})
+	env.post("instance=main/ipam/prefix", map[string]any{"prefix": "10.0.0.0/8"})
 
 	fake := &statusAgent{nics: []agentapi.NICStatus{
 		{Name: "eth0", Up: true, DHCPv4: true, SLAAC: true, Addresses: []string{}},

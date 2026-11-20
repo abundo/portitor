@@ -127,11 +127,11 @@ func TestEditGetCommit(t *testing.T) {
 	for _, base11 := range []bool{true, false} {
 		env, m := newEnv()
 		c := dial(t, env, base11)
-		c.ok(edit(`<instance ` + cfg + `><name>host</name>
-			<interface><name>wan0</name><kind>physical</kind><addresses>192.0.2.1/24</addresses><addresses>2001:db8::1/64</addresses></interface>
-			<interface><name>lan0</name><mtu>9000</mtu><wg-private-key>MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=</wg-private-key></interface>
-			</instance>`))
-		r := c.rpc(`<get-config><source><candidate/></source><filter type="subtree"><instance ` + cfg + `><name>host</name><interface><name>wan0</name></interface></instance></filter></get-config>`)
+		c.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name>
+			<interface><name>wan0</name><type>physical</type><addresses>192.0.2.1/24</addresses><addresses>2001:db8::1/64</addresses></interface>
+			<interface><name>lan0</name><mtu>9000</mtu></interface><vpn><wireguard><interface>lan0</interface><private-key>MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=</private-key></wireguard></vpn>
+			</virtual-firewall>`))
+		r := c.rpc(`<get-config><source><candidate/></source><filter type="subtree"><virtual-firewall ` + cfg + `><name>host</name><interface><name>wan0</name></interface></virtual-firewall></filter></get-config>`)
 		if !strings.Contains(r, "<addresses>2001:db8::1/64</addresses>") || strings.Contains(r, "lan0") {
 			t.Errorf("filtered get-config:\n%s", r)
 		}
@@ -146,7 +146,7 @@ func TestEditGetCommit(t *testing.T) {
 		if m.commits != 1 || m.pending {
 			t.Errorf("commits %d, pending %v", m.commits, m.pending)
 		}
-		if r := c.rpc(`<get><filter type="subtree"><instance ` + cfg + `/></filter></get>`); !strings.Contains(r, "wan0") {
+		if r := c.rpc(`<get><filter type="subtree"><virtual-firewall ` + cfg + `/></filter></get>`); !strings.Contains(r, "wan0") {
 			t.Errorf("running after the commit: %s", r)
 		}
 		c.ok(`<close-session/>`)
@@ -156,26 +156,28 @@ func TestEditGetCommit(t *testing.T) {
 func TestOperations(t *testing.T) {
 	env, _ := newEnv()
 	c := dial(t, env, true)
-	c.ok(edit(`<instance ` + cfg + `><name>host</name><interface><name>lan0</name><mtu>9000</mtu><wg-private-key>MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=</wg-private-key></interface></instance>`))
-	c.fails(edit(`<instance `+cfg+`><name>host</name><interface xmlns:nc="`+nsBase+`" nc:operation="create"><name>lan0</name></interface></instance>`), "data-exists")
-	c.fails(edit(`<instance `+cfg+`><name>host</name><vrf xmlns:nc="`+nsBase+`" nc:operation="delete"><name>red</name></vrf></instance>`), "data-missing")
-	c.ok(edit(`<instance ` + cfg + `><name>host</name><vrf xmlns:nc="` + nsBase + `" nc:operation="remove"><name>red</name></vrf></instance>`))
-	c.fails(edit(`<instance `+cfg+`><name>host</name><nonsense/></instance>`), "unknown-element")
-	c.fails(edit(`<instance `+cfg+`><interface><name>x</name></interface></instance>`), "missing-element")
-	c.fails(edit(`<instance `+cfg+`><name>host</name><interface><name>lan0</name><mtu>big</mtu></interface></instance>`), "invalid-value")
+	c.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name><interface><name>lan0</name><mtu>9000</mtu></interface><vpn><wireguard><interface>lan0</interface><private-key>MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=</private-key></wireguard></vpn></virtual-firewall>`))
+	c.fails(edit(`<virtual-firewall `+cfg+`><name>host</name><interface xmlns:nc="`+nsBase+`" nc:operation="create"><name>lan0</name></interface></virtual-firewall>`), "data-exists")
+	c.fails(edit(`<virtual-firewall `+cfg+`><name>host</name><routing><vrf xmlns:nc="`+nsBase+`" nc:operation="delete"><name>red</name></vrf></routing></virtual-firewall>`), "data-missing")
+	c.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name><routing><vrf xmlns:nc="` + nsBase + `" nc:operation="remove"><name>red</name></vrf></routing></virtual-firewall>`))
+	c.fails(edit(`<virtual-firewall `+cfg+`><name>host</name><nonsense/></virtual-firewall>`), "unknown-element")
+	c.fails(edit(`<virtual-firewall `+cfg+`><interface><name>x</name></interface></virtual-firewall>`), "missing-element")
+	c.fails(edit(`<virtual-firewall `+cfg+`><name>host</name><interface><name>lan0</name><mtu>big</mtu></interface></virtual-firewall>`), "invalid-value")
 	// A replace without the secret keeps it.
-	c.ok(edit(`<instance ` + cfg + `><name>host</name><interface xmlns:nc="` + nsBase + `" nc:operation="replace"><name>lan0</name><mtu>1500</mtu></interface></instance>`))
+	c.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name><interface xmlns:nc="` + nsBase + `" nc:operation="replace"><name>lan0</name><mtu>1500</mtu></interface>` +
+		`<vpn><wireguard xmlns:nc="` + nsBase + `" nc:operation="replace"><interface>lan0</interface><listen-port>51820</listen-port></wireguard></vpn></virtual-firewall>`))
 	cand, _ := env.Store.Candidate(context.Background())
-	lan := cand.Root.Entry("instance", []string{"host"}).Entry("interface", []string{"lan0"})
-	if lan.Leaves["mtu"] != "1500" || lan.Leaves["wg-private-key"] != "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=" {
-		t.Errorf("after replace: %v", lan.Leaves)
+	host := cand.Root.Entry("virtual-firewall", []string{"host"})
+	lan, wg := host.Entry("interface", []string{"lan0"}), host.EntryAt("vpn/wireguard", []string{"lan0"})
+	if lan.Leaves["mtu"] != "1500" || wg.Leaves["private-key"] != "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=" || wg.Leaves["listen-port"] != "51820" {
+		t.Errorf("after replace: %v %v", lan.Leaves, wg.Leaves)
 	}
 	// Ordered entries go where yang:insert says.
-	c.ok(edit(`<instance ` + cfg + `><name>host</name><rule><id>1</id><chain>input</chain></rule><rule><id>2</id><chain>input</chain></rule></instance>`))
-	c.ok(edit(`<instance ` + cfg + ` xmlns:yang="` + nsYang + `"><name>host</name><rule yang:insert="before" yang:key="[id='1']"><id>3</id><chain>forward</chain></rule></instance>`))
+	c.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name><firewall><rules><rule><id>1</id><chain>input</chain></rule><rule><id>2</id><chain>input</chain></rule></rules></firewall></virtual-firewall>`))
+	c.ok(edit(`<virtual-firewall ` + cfg + ` xmlns:yang="` + nsYang + `"><name>host</name><firewall><rules><rule yang:insert="before" yang:key="[id='1']"><id>3</id><chain>forward</chain></rule></rules></firewall></virtual-firewall>`))
 	cand, _ = env.Store.Candidate(context.Background())
 	var ids []string
-	for _, r := range cand.Root.Entry("instance", []string{"host"}).Lists["rule"] {
+	for _, r := range cand.Root.Entry("virtual-firewall", []string{"host"}).ListAt("firewall/rules/rule") {
 		ids = append(ids, r.Leaves["id"])
 	}
 	if strings.Join(ids, " ") != "3 1 2" {
@@ -192,7 +194,7 @@ func TestOperations(t *testing.T) {
 		t.Errorf("schemas: %.300s", r)
 	}
 	// A rule without its chain: the candidate is not valid.
-	c.ok(edit(`<instance ` + cfg + `><name>host</name><rule><id>9</id></rule></instance>`))
+	c.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name><firewall><rules><rule><id>9</id></rule></rules></firewall></virtual-firewall>`))
 	if r := c.fails(`<validate><source><candidate/></source></validate>`, "invalid-value"); !strings.Contains(r, "chain") {
 		t.Errorf("validate: %s", r)
 	}
@@ -207,12 +209,12 @@ func TestLocksAndConfirmedCommit(t *testing.T) {
 	b := dial(t, env, true)
 	a.ok(`<lock><target><candidate/></target></lock>`)
 	b.fails(`<lock><target><candidate/></target></lock>`, "lock-denied")
-	b.fails(edit(`<instance `+cfg+`><name>host</name></instance>`), "lock-denied")
+	b.fails(edit(`<virtual-firewall `+cfg+`><name>host</name></virtual-firewall>`), "lock-denied")
 	// The CLI respects the lock too.
-	if err := cli.RunScript(context.Background(), env, strings.NewReader("configure\ninstance host description x\n"), &strings.Builder{}); err == nil {
+	if err := cli.RunScript(context.Background(), env, strings.NewReader("configure\nvirtual-firewall host description x\n"), &strings.Builder{}); err == nil {
 		t.Error("the CLI edited a locked candidate")
 	}
-	a.ok(edit(`<instance ` + cfg + `><name>host</name><description>one</description></instance>`))
+	a.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name><description>one</description></virtual-firewall>`))
 	a.ok(`<commit><confirmed/><confirm-timeout>60</confirm-timeout></commit>`)
 	if !m.pending {
 		t.Fatal("a confirmed commit doesn't wait")
@@ -221,10 +223,10 @@ func TestLocksAndConfirmedCommit(t *testing.T) {
 	if m.pending || m.commits != 1 {
 		t.Errorf("after the confirming commit: pending %v, commits %d", m.pending, m.commits)
 	}
-	a.ok(edit(`<instance ` + cfg + `><name>host</name><description>two</description></instance>`))
+	a.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name><description>two</description></virtual-firewall>`))
 	a.ok(`<commit><confirmed/></commit>`)
 	a.ok(`<cancel-commit/>`)
-	if d := m.running.Root.Entry("instance", []string{"host"}).Leaves["description"]; d != "one" {
+	if d := m.running.Root.Entry("virtual-firewall", []string{"host"}).Leaves["description"]; d != "one" {
 		t.Errorf("after cancel-commit: %q", d)
 	}
 	// The candidate keeps the cancelled change: b can't lock it until it
@@ -244,7 +246,7 @@ func TestGetState(t *testing.T) {
 		tr := datastore.New(env.Schema)
 		sys := tr.Root.AddContainer(env.Schema.Child("system"))
 		datastore.Fill(sys, map[string]any{"hostname": "fw1", "generation": 4, "host": map[string]any{"cpus": 2, "load": []float64{0.5, 0.25, 0.1}}})
-		in := tr.Root.AddEntry(env.Schema.Child("instance"), map[string]string{"name": "host"})
+		in := tr.Root.AddEntry(env.Schema.Child("virtual-firewall"), map[string]string{"name": "host"})
 		st := in.AddContainer(in.S.Child("state"))
 		datastore.FillList(st, "interfaces", []map[string]any{{"name": "eth0", "state": "up", "rx_bytes": uint64(1) << 40}})
 		return tr, nil
@@ -254,7 +256,7 @@ func TestGetState(t *testing.T) {
 	if !strings.Contains(r, "<hostname>fw1</hostname>") || !strings.Contains(r, "<load>0.25</load>") || strings.Contains(r, "eth0") {
 		t.Errorf("get system:\n%s", r)
 	}
-	r = c.rpc(`<get><filter type="subtree"><instance ` + cfg + `><name>host</name><state><interfaces><name>eth0</name></interfaces></state></instance></filter></get>`)
+	r = c.rpc(`<get><filter type="subtree"><virtual-firewall ` + cfg + `><name>host</name><state><interfaces><name>eth0</name></interfaces></state></virtual-firewall></filter></get>`)
 	if !strings.Contains(r, "<rx-bytes>1099511627776</rx-bytes>") {
 		t.Errorf("get interface state:\n%s", r)
 	}
@@ -265,19 +267,19 @@ func TestGetState(t *testing.T) {
 }
 
 // Until 1.2.0 an edit may name the host as the instance it was in 1.0.0
-// (its host-name): it edits the top level.
+// (its hostname): it edits the top level.
 func TestEditTheHostAsAnInstance(t *testing.T) {
 	env, _ := newEnv()
 	c := dial(t, env, true)
-	c.ok(edit(`<host-name ` + cfg + `>main</host-name>`))
-	c.ok(edit(`<instance ` + cfg + `><name>main</name>
-		<interface><name>wan0</name><kind>physical</kind></interface>
-		</instance>`))
+	c.ok(edit(`<hostname ` + cfg + `>main</hostname>`))
+	c.ok(edit(`<virtual-firewall ` + cfg + `><name>main</name>
+		<interface><name>wan0</name><type>physical</type></interface>
+		</virtual-firewall>`))
 	r := c.rpc(`<get-config><source><candidate/></source><filter type="subtree"><interface ` + cfg + `/></filter></get-config>`)
 	if !strings.Contains(r, "<name>wan0</name>") {
 		t.Errorf("the host's interfaces:\n%s", r)
 	}
-	r = c.rpc(`<get-config><source><candidate/></source><filter type="subtree"><instance ` + cfg + `/></filter></get-config>`)
+	r = c.rpc(`<get-config><source><candidate/></source><filter type="subtree"><virtual-firewall ` + cfg + `/></filter></get-config>`)
 	if strings.Contains(r, "<name>main</name>") {
 		t.Errorf("the host became a virtual firewall:\n%s", r)
 	}

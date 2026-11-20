@@ -18,7 +18,7 @@ import (
 func globalsEnv(t *testing.T) (*testEnv, map[uint]*fleetAgent) {
 	t.Helper()
 	old := globalLists
-	globalLists = append([]string{"syslog-server", "certificate-authority"}, old...)
+	globalLists = append([]string{"log/syslog-server", "certificates/authority"}, old...)
 	t.Cleanup(func() { globalLists = old })
 	env, agents, _ := twoFirewalls(t)
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK {
@@ -52,8 +52,8 @@ func (env *testEnv) running() *datastore.Tree {
 // ruleCount is the rules of every instance in tree.
 func ruleCount(tree *datastore.Tree) int {
 	n := 0
-	for _, in := range tree.Root.Lists["instance"] {
-		n += len(in.Lists["rule"])
+	for _, in := range tree.Root.Lists["virtual-firewall"] {
+		n += len(in.ListAt("firewall/rules/rule"))
 	}
 	return n
 }
@@ -73,18 +73,18 @@ func TestScopedCommitDeploys(t *testing.T) {
 	env, agents := globalsEnv(t)
 	before := len(agents[1].applied)
 	rules := ruleCount(env.running())
-	env.post("syslog-server", map[string]any{"address": "192.0.2.50", "enabled": true})
-	env.post("instance=main/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("log/syslog-server", map[string]any{"address": "192.0.2.50", "enabled": true})
+	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 
-	msg := env.commitScope("syslog-server")
+	msg := env.commitScope("log/syslog-server")
 	if !strings.Contains(msg, "applied") {
 		t.Errorf("message %q", msg)
 	}
 	run := env.running()
-	if len(run.Root.Lists["syslog-server"]) != 1 {
+	if len(run.Root.ListAt("log/syslog-server")) != 1 {
 		t.Errorf("the syslog server does not run")
 	}
-	if len(run.Root.Lists["instance"]) == 0 {
+	if len(run.Root.Lists["virtual-firewall"]) == 0 {
 		t.Fatal("running lost its instances")
 	}
 	if ruleCount(run) != rules {
@@ -101,7 +101,7 @@ func TestScopedCommitDeploys(t *testing.T) {
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
-	if len(env.running().Root.Lists["syslog-server"]) != 1 {
+	if len(env.running().Root.ListAt("log/syslog-server")) != 1 {
 		t.Error("the full commit lost the syslog server")
 	}
 }
@@ -112,12 +112,12 @@ func TestScopedCommitNothingToDeploy(t *testing.T) {
 	env, agents := globalsEnv(t)
 	st, _ := env.srv.settings()
 	applied := len(agents[1].applied)
-	env.mustCfg("POST", "certificate-authority=ca?action=generate", map[string]any{"common-name": "Example CA", "days": 30})
-	msg := env.commitScope("certificate-authority")
+	env.mustCfg("POST", "certificates/authority=ca?action=generate", map[string]any{"common-name": "Example CA", "days": 30})
+	msg := env.commitScope("certificates/authority")
 	if !strings.Contains(msg, "nothing to deploy") {
 		t.Errorf("message %q", msg)
 	}
-	if len(env.running().Root.Lists["certificate-authority"]) != 1 {
+	if len(env.running().Root.ListAt("certificates/authority")) != 1 {
 		t.Error("the CA does not run")
 	}
 	if now, _ := env.srv.settings(); now.LastCommit != st.LastCommit || len(agents[1].applied) != applied {
@@ -125,7 +125,7 @@ func TestScopedCommitNothingToDeploy(t *testing.T) {
 	}
 	// Only the named lists: an unknown one is refused.
 	tr, _ := env.srv.tree()
-	if _, err := tr.store.Commit(context.Background(), datastore.CommitOptions{Scope: []string{"host"}}); err == nil {
+	if _, err := tr.store.Commit(context.Background(), datastore.CommitOptions{Scope: []string{"objects/host"}}); err == nil {
 		t.Error("a list that is not global was committed alone")
 	}
 }
@@ -137,16 +137,16 @@ func TestScopedCommitDuringAPendingCommit(t *testing.T) {
 	env, agents := globalsEnv(t)
 	rules := ruleCount(env.running())
 	env.do("PUT", "/api/settings", map[string]any{"confirm_timeout": 60})
-	env.post("instance=main/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"pending"`) {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
-	env.post("syslog-server", map[string]any{"address": "192.0.2.50", "enabled": true})
-	msg := env.commitScope("syslog-server")
+	env.post("log/syslog-server", map[string]any{"address": "192.0.2.50", "enabled": true})
+	msg := env.commitScope("log/syslog-server")
 	if !strings.Contains(msg, "not deployed") {
 		t.Errorf("a change of the documents during a pending commit: %q", msg)
 	}
-	if len(env.running().Root.Lists["syslog-server"]) != 1 {
+	if len(env.running().Root.ListAt("log/syslog-server")) != 1 {
 		t.Error("the syslog server does not run")
 	}
 	if rec := env.do("POST", "/api/deploy/rollback", map[string]any{}); rec.Code != http.StatusOK {
@@ -157,7 +157,7 @@ func TestScopedCommitDuringAPendingCommit(t *testing.T) {
 	if ruleCount(run) != rules {
 		t.Error("the rolled back rule runs")
 	}
-	if len(run.Root.Lists["syslog-server"]) != 1 {
+	if len(run.Root.ListAt("log/syslog-server")) != 1 {
 		t.Error("the rollback took the syslog server with it")
 	}
 }
@@ -167,13 +167,12 @@ func TestScopedCommitDuringAPendingCommit(t *testing.T) {
 // users' writes and the next commit all work.
 func TestRenamingARoleTheLiveCommitNames(t *testing.T) {
 	env, agents, _ := twoFirewalls(t)
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "dhcp"})
-	env.mustCfg("POST", "instance=main/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "dhcp"})
+	env.mustCfg("POST", "instance=main/certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
 	ann := env.create("/api/users", map[string]string{"username": "ann", "password": "a long password", "role": "none"})
 	role := env.create("/api/roles", map[string]any{"name": "vpn", "members": []map[string]any{{"user_id": ann, "level": "viewer"}}})
-	env.put("instance=main/interface=ovpn0", map[string]any{"kind": "openvpn", "enabled": true, "ipv4-mode": "static",
-		"addresses": []string{"10.8.0.1/24"}, "ovpn-tcp-addresses": []string{"10.9.0.1/24"}, "ovpn-listen": "eth0",
-		"ovpn-certificate": "vpn", "ovpn-role": "vpn", "ovpn-require-role": true})
+	env.mustIfaceVPN("main", "ovpn0", map[string]any{"type": "openvpn", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.8.0.1/24"}},
+		map[string]any{"tcp-addresses": []string{"10.9.0.1/24"}, "listen": "eth0", "certificate": "vpn", "role": "vpn", "require-role": true})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
@@ -201,8 +200,8 @@ func TestRenamingARoleTheLiveCommitNames(t *testing.T) {
 	if len(agents[1].applied) != before+1 {
 		t.Errorf("the rename was not deployed")
 	}
-	if got := env.node("instance=main/interface=ovpn0").Leaf("ovpn-role"); got != "vpn2" {
-		t.Errorf("ovpn-role %q", got)
+	if got := env.node("instance=main/vpn/openvpn=ovpn0").Leaf("role"); got != "vpn2" {
+		t.Errorf("role %q", got)
 	}
 }
 

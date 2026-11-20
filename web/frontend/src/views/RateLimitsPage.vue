@@ -53,7 +53,7 @@ function setMode(form, mode) {
 
 // Selects can't hold '' values: packets is '' in the API, and the mode is
 // the shape flag.
-const rateLimits = vfApi('rate-limit')
+const rateLimits = vfApi('firewall/rate-limit/rate')
 const api = {
   ...rateLimits,
   list: async (p) => (await rateLimits.list(p)).map(fromApi),

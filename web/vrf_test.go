@@ -15,8 +15,8 @@ func TestVRF(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
 	env.vf("other")
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "addresses": []string{"192.0.2.1/24"}, "enabled": true})
-	env.put("instance=main/interface=eth2", map[string]any{"kind": "physical", "addresses": []string{"198.51.100.1/24"}, "enabled": true})
+	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "addresses": []string{"192.0.2.1/24"}, "enabled": true})
+	env.put("instance=main/interface=eth2", map[string]any{"type": "physical", "addresses": []string{"198.51.100.1/24"}, "enabled": true})
 
 	for what, c := range map[string]struct {
 		name  string
@@ -27,20 +27,20 @@ func TestVRF(t *testing.T) {
 		"interface's name": {"eth1", 10},
 		"bad name":         {"a%20b", 10},
 	} {
-		if rec := env.cfg("PUT", "instance=main/vrf="+c.name, map[string]any{"route-table": c.table}); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "instance=main/routing/vrf="+c.name, map[string]any{"route-table": c.table}); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s accepted: %d %s", what, rec.Code, rec.Body)
 		}
 	}
-	env.put("instance=main/vrf=blue", map[string]any{"route-table": 10})
+	env.put("instance=main/routing/vrf=blue", map[string]any{"route-table": 10})
 	// The same name and table in another virtual firewall.
-	env.put("instance=other/vrf=blue", map[string]any{"route-table": 10})
-	if rec := env.cfg("PUT", "instance=main/vrf=red", map[string]any{"route-table": 10}); rec.Code != http.StatusBadRequest {
+	env.put("instance=other/routing/vrf=blue", map[string]any{"route-table": 10})
+	if rec := env.cfg("PUT", "instance=main/routing/vrf=red", map[string]any{"route-table": 10}); rec.Code != http.StatusBadRequest {
 		t.Errorf("duplicate table accepted: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("POST", "instance=main/vrf", map[string]any{"name": "blue", "route-table": 11}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("POST", "instance=main/routing/vrf", map[string]any{"name": "blue", "route-table": 11}); rec.Code != http.StatusBadRequest {
 		t.Errorf("duplicate name accepted: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("PUT", "instance=main/interface=blue", map[string]any{"kind": "physical", "enabled": true}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "instance=main/interface=blue", map[string]any{"type": "physical", "enabled": true}); rec.Code != http.StatusBadRequest {
 		t.Errorf("interface named as a VRF accepted: %d %s", rec.Code, rec.Body)
 	}
 
@@ -51,11 +51,11 @@ func TestVRF(t *testing.T) {
 	env.patch("instance=main/interface=eth1", map[string]any{"vrf": "blue"})
 	env.patch("instance=main/interface=eth2", map[string]any{"vrf": "blue"})
 	env.patch("instance=main/interface=eth2", map[string]any{"vrf": nil})
-	env.post("instance=main/route", map[string]any{"destination": "default", "gateway": "192.0.2.254", "vrf": "blue", "enabled": true})
+	env.put("instance=main/routing/static/vrf=blue/route=default", map[string]any{"next-hop": []map[string]any{{"gateway": "192.0.2.254"}}})
 
 	// Renaming the VRF rewrites its interfaces; deleting it in use is refused.
-	env.mustCfg("POST", "instance=main/vrf=blue?action=rename", map[string]any{"keys": []string{"cust1"}})
-	if rec := env.cfg("DELETE", "instance=main/vrf=cust1", nil); rec.Code != http.StatusBadRequest {
+	env.mustCfg("POST", "instance=main/routing/vrf=blue?action=rename", map[string]any{"keys": []string{"cust1"}})
+	if rec := env.cfg("DELETE", "instance=main/routing/vrf=cust1", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete in use: %d %s", rec.Code, rec.Body)
 	}
 
@@ -91,42 +91,49 @@ func TestVRF(t *testing.T) {
 func TestVRFRouting(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/vrf=blue", map[string]any{"route-table": 10})
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "addresses": []string{"192.0.2.1/24"}, "enabled": true})
-	env.put("instance=main/interface=eth2", map[string]any{"kind": "physical", "addresses": []string{"10.2.0.1/24"}, "enabled": true, "vrf": "blue"})
+	env.put("instance=main/routing/vrf=blue", map[string]any{"route-table": 10})
+	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "addresses": []string{"192.0.2.1/24"}, "enabled": true})
+	env.put("instance=main/interface=eth2", map[string]any{"type": "physical", "addresses": []string{"10.2.0.1/24"}, "enabled": true, "vrf": "blue"})
 
-	env.put("instance=main/bgp=main", map[string]any{"enabled": true, "asn": 65000})
-	env.put("instance=main/bgp=blue", map[string]any{"enabled": true, "asn": 65000})
-	if rec := env.cfg("POST", "instance=main/bgp", map[string]any{"vrf": "blue", "asn": 65001}); rec.Code != http.StatusBadRequest {
+	env.put("instance=main/routing/bgp", map[string]any{"enabled": true, "autonomous-system": 65000})
+	env.put("instance=main/routing/bgp/vrf=blue", map[string]any{"enabled": true, "autonomous-system": 65000})
+	if rec := env.cfg("POST", "instance=main/routing/bgp/vrf", map[string]any{"name": "blue", "autonomous-system": 65001}); rec.Code != http.StatusBadRequest {
 		t.Errorf("second BGP config of the VRF: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("PATCH", "instance=main/bgp=blue", map[string]any{"evpn": true}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PATCH", "instance=main/routing/bgp/vrf=blue", map[string]any{"evpn": true}); rec.Code != http.StatusBadRequest {
 		t.Errorf("EVPN in a VRF accepted: %d %s", rec.Code, rec.Body)
 	}
-	env.put("instance=main/bgp-peer-group=up", map[string]any{"remote-as": "65001", "vrf": "main"})
-	env.put("instance=main/bgp-peer-group=ce", map[string]any{"vrf": "blue", "remote-as": "65002", "bfd": true})
-	env.post("instance=main/bgp-neighbor", map[string]any{"address": "10.2.0.2", "enabled": true, "remote-as": "65002", "vrf": "main"})
+	env.put("instance=main/routing/bgp/peer-group=up", map[string]any{"peer-as": "65001"})
+	env.put("instance=main/routing/bgp/vrf=blue/peer-group=ce", map[string]any{"peer-as": "65002", "bfd": true})
+	env.post("instance=main/routing/bgp/neighbor", map[string]any{"address": "10.2.0.2", "enabled": true, "peer-as": "65002"})
 	// The same address in the VRF is another neighbour.
-	env.post("instance=main/bgp-neighbor", map[string]any{"vrf": "blue", "address": "10.2.0.2", "enabled": true, "peer-group": "ce", "v4-activate": true})
-	for what, body := range map[string]map[string]any{
-		"another VRF's peer group":        {"vrf": "blue", "address": "10.2.0.3", "enabled": true, "peer-group": "up"},
-		"update source out of the VRF":    {"vrf": "blue", "address": "10.2.0.4", "enabled": true, "remote-as": "65002", "update-source": "eth1"},
-		"link-local on another VRF's":     {"vrf": "blue", "address": "fe80::2", "interface": "eth1", "enabled": true, "remote-as": "65002"},
-		"main neighbour, VRF's interface": {"vrf": "main", "address": "10.2.0.5", "enabled": true, "remote-as": "65002", "update-source": "eth2"},
+	env.post("instance=main/routing/bgp/vrf=blue/neighbor", map[string]any{"address": "10.2.0.2", "enabled": true, "peer-group": "ce", "v4-activate": true})
+	for what, c := range map[string]struct {
+		at   string
+		body map[string]any
+	}{
+		"another VRF's peer group":        {"vrf=blue/", map[string]any{"address": "10.2.0.3", "enabled": true, "peer-group": "up"}},
+		"update source out of the VRF":    {"vrf=blue/", map[string]any{"address": "10.2.0.4", "enabled": true, "peer-as": "65002", "update-source": "eth1"}},
+		"link-local on another VRF's":     {"vrf=blue/", map[string]any{"address": "fe80::2", "interface": "eth1", "enabled": true, "peer-as": "65002"}},
+		"main neighbour, VRF's interface": {"", map[string]any{"address": "10.2.0.5", "enabled": true, "peer-as": "65002", "update-source": "eth2"}},
 	} {
-		if rec := env.cfg("POST", "instance=main/bgp-neighbor", body); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("POST", "instance=main/routing/bgp/"+c.at+"neighbor", c.body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s accepted: %d %s", what, rec.Code, rec.Body)
 		}
 	}
 
-	env.put("instance=main/ospf=2,main", map[string]any{"enabled": true})
-	env.put("instance=main/ospf=2,blue", map[string]any{"enabled": true})
-	env.post("instance=main/ospf-interface", map[string]any{"version": 2, "name": "eth1", "area": "0.0.0.0"})
-	env.post("instance=main/ospf-interface", map[string]any{"version": 2, "name": "eth2", "area": "0.0.0.0"})
-	if rec := env.cfg("PUT", "instance=main/isis=blue", map[string]any{"enabled": true, "net-interface": "eth1", "net-area": "49.0001"}); rec.Code != http.StatusBadRequest {
+	env.put("instance=main/routing/ospf", map[string]any{"enabled": true})
+	env.put("instance=main/routing/ospf/vrf=blue", map[string]any{"enabled": true})
+	env.post("instance=main/routing/ospf/interface", map[string]any{"name": "eth1", "area": "0.0.0.0"})
+	env.post("instance=main/routing/ospf/vrf=blue/interface", map[string]any{"name": "eth2", "area": "0.0.0.0"})
+	// An interface of the VRF's is no interface of the main table's OSPF.
+	if rec := env.cfg("POST", "instance=main/routing/ospf/interface", map[string]any{"name": "eth2", "area": "0.0.0.0"}); rec.Code != http.StatusBadRequest {
+		t.Errorf("the VRF's interface in the main table's OSPF: %d %s", rec.Code, rec.Body)
+	}
+	if rec := env.cfg("PUT", "instance=main/routing/isis/vrf=blue", map[string]any{"enabled": true, "net-interface": "eth1", "net-area": "49.0001"}); rec.Code != http.StatusBadRequest {
 		t.Errorf("IS-IS NET from another VRF's interface accepted: %d %s", rec.Code, rec.Body)
 	}
-	env.put("instance=main/isis=blue", map[string]any{"enabled": true, "net-interface": "eth2", "net-area": "49.0001"})
+	env.put("instance=main/routing/isis/vrf=blue", map[string]any{"enabled": true, "net-interface": "eth2", "net-area": "49.0001"})
 
 	doc, err := builder.Build(env.input(), 1)
 	if err != nil {
@@ -141,7 +148,7 @@ func TestVRFRouting(t *testing.T) {
 	if len(in.BGP.Neighbors) != 1 || len(in.BGP.PeerGroups) != 1 || len(in.OSPF.Interfaces) != 1 || in.OSPF.Interfaces[0].Name != "eth1" {
 		t.Errorf("main routing: %+v %+v", in.BGP, in.OSPF)
 	}
-	if rec := env.cfg("DELETE", "instance=main/vrf=blue", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "instance=main/routing/vrf=blue", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete with routing: %d %s", rec.Code, rec.Body)
 	}
 }

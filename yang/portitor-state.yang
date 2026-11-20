@@ -5,6 +5,7 @@ submodule portitor-state {
   yang-version 1.1;
   belongs-to portitor { prefix pt; }
   import portitor-extensions { prefix px; }
+  include portitor-types;
 
   description
     "Portitor state: what the firewalls run and see, read-only (config
@@ -17,20 +18,116 @@ submodule portitor-state {
 
   grouping system-state {
     container system {
-      config false;
       description "The firewall host: the agent and the machine. With several firewalls, the first one's.";
-      leaf hostname { type string; }
-      leaf version { type string; description "portitor-agent's version."; }
-      leaf dry-run { type boolean; description "The agent runs no commands (a test setup)."; }
-      leaf generation { type int64; description "The deploy the agent runs."; }
-      leaf last-apply { type string; description "When it last applied a configuration."; }
-      leaf last-error { type string; description "Why the last apply failed."; }
-      container pending {
+      list firewall {
+        px:moved-from "firewall";
+        key "name";
+        px:table "firewalls";
+        description "A host portitor-config deploys to, through its agent; one that is the cluster secondary of another runs that one's virtual firewalls. Every virtual firewall is on one, and each has one default virtual firewall, its host. The generation of the last deployment (runtime) is kept apart.";
+        leaf name {
+          type name;
+        }
+        leaf description {
+          type text;
+        }
+        leaf agent-url {
+          type string;
+          description "The portitor-agent API, https://host:port, as the network reaches it (its HA peer, a witness); the host's own portitor-config uses its configured agent_url.";
+        }
+        leaf agent-token {
+          type string;
+          px:secret;
+          description "Authenticates to the agent.";
+        }
+        leaf agent-fingerprint {
+          type string;
+          description "Pins the agent's self-signed certificate (SHA-256 of the DER, hex); empty verifies against the system's CAs.";
+        }
+        leaf cluster-primary {
+          type leafref { path "/system/firewall/name"; }
+          px:column "ha_primary_id";
+          px:was "ha-primary";
+          description "Makes this the secondary of that firewall in a firewall cluster: it runs the primary's virtual firewalls and has none of its own.";
+        }
+        leaf cluster-secret {
+          type string;
+          px:secret;
+          px:column "ha_secret";
+          px:was "ha-secret";
+          description "The cluster's heartbeat secret, on the secondary.";
+        }
+        leaf cluster-epoch {
+          type int64;
+          px:column "ha_epoch";
+          px:was "ha-epoch";
+          description "The cluster's number of promotions.";
+        }
+        leaf cluster-witness {
+          type string;
+          px:column "ha_witness";
+          px:was "ha-witness";
+          description "On the primary, who the cluster's witness is: local (its portitor-config) or external (portitor-manager on a third host).";
+        }
+        leaf cluster-preempt {
+          type boolean;
+          default true;
+          px:column "ha_preempt";
+          px:was "ha-preempt";
+          description "On the primary: when the secondary is active and the primary is back and healthy, the secondary hands over to it. The configuration is edited on the primary.";
+        }
+        leaf cluster-witness-secret {
+          type string;
+          px:secret;
+          px:column "ha_witness_secret";
+          px:was "ha-witness-secret";
+          description "Opens the vote of an external witness.";
+        }
+        leaf config-url {
+          type string;
+          description "The host's portitor-config as its HA peer reaches it, pinned by config-fingerprint: the secondary copies the primary's configuration from there.";
+        }
+        leaf config-fingerprint {
+          type string;
+        }
+        action check {
+          px:action "view";
+          description "The firewall cluster this firewall is in, checked: which firewall is active, whether the standby is ready, the heartbeat paths, the witness, the watchdogs, the configuration's copy, the releases, the interfaces both firewalls need and what is heard on the cluster link.";
+          output {
+            leaf primary { type string; }
+            leaf secondary { type string; }
+            leaf active { type string; description "The active host; none when empty."; }
+            leaf failover-ready { type boolean; description "No check fails."; }
+            list checks {
+              key "name";
+              leaf name { type string; }
+              leaf status { type string; description "ok, warn or fail."; }
+              leaf message { type string; }
+            }
+          }
+        }
+        action test-switchover {
+          px:action "operation";
+          description "Switches the cluster over to the standby and back, when its check says it can fail over, and tells how long each took until the other firewall was active. Clients lose a packet or two each time.";
+          output {
+            leaf from { type string; description "The host active before, and after."; }
+            leaf to { type string; }
+            leaf there-ms { type int64; units milliseconds; }
+            leaf back-ms { type int64; units milliseconds; }
+          }
+        }
+      }
+      leaf hostname { config false; type string; }
+      leaf version { config false; type string; description "portitor-agent's version."; }
+      leaf dry-run { config false; type boolean; description "The agent runs no commands (a test setup)."; }
+      leaf generation { config false; type int64; description "The deploy the agent runs."; }
+      leaf last-apply { config false; type string; description "When it last applied a configuration."; }
+      leaf last-error { config false; type string; description "Why the last apply failed."; }
+      container pending { config false;
         description "A commit waiting for confirmation.";
         leaf generation { type int64; }
         leaf deadline { type string; description "When it is rolled back unless confirmed."; }
       }
-      container host {
+      container host { config false;
         description "The machine: memory, CPU, load, uptime and disks.";
         leaf mem-total { type uint64; units bytes; }
         leaf mem-available { type uint64; units bytes; }
@@ -49,7 +146,7 @@ submodule portitor-state {
           leaf used { type uint64; units bytes; }
         }
       }
-      container cluster {
+      container cluster { config false;
         px:was "ha";
         description "The firewall's place in its firewall cluster.";
         leaf node { type string; description "primary or secondary."; }
@@ -77,7 +174,7 @@ submodule portitor-state {
         leaf witness-seen { type string; description "The witness's last vote."; }
         leaf peer-version { type string; description "The peer's release, as its heartbeats tell it."; }
       }
-      list clusters {
+      list clusters { config false;
         key "name";
         px:was "ha-pair";
         description
@@ -96,7 +193,7 @@ submodule portitor-state {
           leaf message { type string; }
         }
       }
-      leaf-list errors { type string; description "What could not be read just now (an agent that doesn't answer)."; }
+      leaf-list errors { config false; type string; description "What could not be read just now (an agent that doesn't answer)."; }
     }
   }
 

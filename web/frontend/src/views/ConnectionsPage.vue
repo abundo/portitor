@@ -43,7 +43,7 @@ const ruleText = ref({})
 async function loadRules() {
   if (!store.currentName) return
   try {
-    const list = await vfApi('rule', ['id']).list()
+    const list = await vfApi('firewall/rules/rule', ['id']).list()
     ruleText.value = Object.fromEntries(list.map((r) => [r.id, r.description || `#${r.id}`]))
   } catch {
     ruleText.value = {}

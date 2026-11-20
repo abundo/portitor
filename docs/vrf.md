@@ -160,8 +160,8 @@ own VRF that has an address in it (one outside the VRFs on an interface
 outside them). A virtual firewall has one DHCP server, so DHCP and router
 advertisements can be on for a prefix in one place only.
 
-In the CLI and the API a VRF's prefixes and addresses are the VRF's own lists:
-`vrf red ipam-prefix 10.0.0.0/24`, `vrf=red/ipam-prefix=10.0.0.0%2F24`.
+In the CLI and the API a VRF's prefixes and addresses are its own IPAM's:
+`ipam vrf red prefix 10.0.0.0/24`, `ipam/vrf=red/prefix=10.0.0.0%2F24`.
 Renaming a VRF keeps them; deleting it deletes them.
 
 ## VPN

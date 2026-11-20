@@ -81,14 +81,14 @@ func (env *testEnv) node(path string) *datastore.Node {
 func (env *testEnv) host(name string) {
 	env.t.Helper()
 	firstFirewall(env.t, env)
-	env.mustCfg("PATCH", "", map[string]any{"portitor:host-name": name})
+	env.mustCfg("PATCH", "", map[string]any{"portitor:hostname": name})
 }
 
 // vf makes a virtual firewall on the first firewall.
 func (env *testEnv) vf(name string) {
 	env.t.Helper()
-	fw := firstFirewall(env.t, env)
-	env.mustCfg("POST", "instance", map[string]any{"name": name, "firewall": fw.Name})
+	firstFirewall(env.t, env)
+	env.mustCfg("POST", "virtual-firewall", map[string]any{"name": name})
 }
 
 // commit commits the candidate and fails the test unless it is applied.
@@ -305,12 +305,41 @@ func (env *testEnv) firstFirewall() models.Firewall {
 // admin's write would.
 func (env *testEnv) setFirewall(name string, leaves map[string]any) {
 	env.t.Helper()
-	env.patch("firewall="+name, leaves)
+	env.patch("system/firewall="+name, leaves)
 	tr, err := env.srv.tree()
 	if err != nil {
 		env.t.Fatal(err)
 	}
-	if _, err := tr.store.Commit(context.Background(), datastore.CommitOptions{User: "test", Scope: []string{"firewall"}, NoDeploy: true}); err != nil {
+	if _, err := tr.store.Commit(context.Background(), datastore.CommitOptions{User: "test", Scope: []string{"system/firewall"}, NoDeploy: true}); err != nil {
 		env.t.Fatal(err)
+	}
+}
+
+// ifaceVPN changes an interface and its VPN settings (vpn wireguard or
+// openvpn, by its type) in one edit: a PATCH of the virtual firewall inst.
+func (env *testEnv) ifaceVPN(inst, name string, iface, vpn map[string]any) *httptest.ResponseRecorder {
+	env.t.Helper()
+	i := map[string]any{"name": name}
+	for k, v := range iface {
+		i[k] = v
+	}
+	e := map[string]any{"interface": name}
+	for k, v := range vpn {
+		e[k] = v
+	}
+	kind, _ := iface["type"].(string)
+	if kind == "" {
+		if n := env.node("instance=" + inst + "/interface=" + name); n != nil {
+			kind = n.Leaf("type")
+		}
+	}
+	return env.cfg("PATCH", "instance="+inst, map[string]any{"interface": []any{i}, "vpn": map[string]any{kind: []any{e}}})
+}
+
+// mustIfaceVPN is ifaceVPN that fails the test unless the change is made.
+func (env *testEnv) mustIfaceVPN(inst, name string, iface, vpn map[string]any) {
+	env.t.Helper()
+	if rec := env.ifaceVPN(inst, name, iface, vpn); rec.Code/100 != 2 {
+		env.t.Fatalf("%s %s: %d %s", inst, name, rec.Code, rec.Body)
 	}
 }

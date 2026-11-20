@@ -13,12 +13,12 @@ import (
 func TestInterfaceNormalize(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	if rec := env.cfg("POST", "instance=main/interface", map[string]any{"kind": "physical", "name": "eth0", "enabled": true, "mss-clamp": true, "mss-clamp-value": 100}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("POST", "instance=main/interface", map[string]any{"type": "physical", "name": "eth0", "enabled": true, "mss-clamp": true, "mss-clamp-value": 100}); rec.Code != http.StatusBadRequest {
 		t.Errorf("mss 100: %d %s", rec.Code, rec.Body)
 	}
-	env.post("instance=main/interface", map[string]any{"kind": "physical", "name": "eth0", "enabled": true, "mss-clamp": true, "mss-clamp-value": 1400, "rpf": true})
+	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "eth0", "enabled": true, "mss-clamp": true, "mss-clamp-value": 1400, "rpf": true})
 	// A value without clamping is dropped.
-	env.post("instance=main/interface", map[string]any{"kind": "physical", "name": "eth1", "enabled": true, "mss-clamp-value": 1400})
+	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "eth1", "enabled": true, "mss-clamp-value": 1400})
 	doc, err := builder.BuildFirewall(env.input(), 1, 1)
 	if err != nil {
 		t.Fatal(err)

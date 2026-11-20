@@ -92,11 +92,11 @@ const statColumns = [
   { accessorKey: 'explanation', header: 'Meaning' },
 ]
 
-// The instance's nat64_* and dns64 fields.
+// The virtual firewall's firewall/nat64 container, and dns-server's dns64.
 const form = reactive({
-  nat64_prefix: '64:ff9b::/96',
-  nat64: false,
-  nat64_pool4: [],
+  prefix: '64:ff9b::/96',
+  enabled: false,
+  pool4: [],
   dns64: false,
 })
 const pageForm = usePageForm(form)
@@ -109,11 +109,12 @@ async function load() {
   if (!id) return
   const inst = fromEntry(await config.get(vfPath()))
   const ifs = inst.interface ?? []
+  const n = inst.firewall?.nat64 ?? {}
   Object.assign(form, {
-    nat64_prefix: inst.nat64_prefix || '64:ff9b::/96',
-    nat64: inst.nat64 ?? false,
-    nat64_pool4: inst.nat64_pool4 ?? [],
-    dns64: inst.dns64 ?? false,
+    prefix: n.prefix || '64:ff9b::/96',
+    enabled: n.enabled ?? false,
+    pool4: n.pool4 ?? [],
+    dns64: inst.dns_server?.dns64 ?? false,
   })
   xlatIfaces.value = ifs.filter((i) => i.xlat464).map((i) => withLabel(i.label, i.name))
   pageForm.mark()
@@ -123,7 +124,8 @@ watch(() => store.currentName, load, { immediate: true })
 async function save() {
   saving.value = true
   try {
-    await config.patch(vfPath(), toEntry({ ...form }))
+    const { dns64, ...nat64 } = form
+    await config.patch(vfPath(), toEntry({ firewall: { nat64 }, dns_server: { dns64 } }))
     toast.add({ title: 'NAT64 saved', color: 'success' })
     await Promise.all([load(), store.load()])
   } catch (err) {
@@ -263,22 +265,22 @@ async function save() {
                 help="The well-known prefix 64:ff9b::/96, or a network-specific one of length 32, 40, 48, 56, 64 or 96."
                 :ui="inlineField"
               >
-                <UInput v-model="form.nat64_prefix" class="w-full" placeholder="64:ff9b::/96" />
+                <UInput v-model="form.prefix" class="w-full" placeholder="64:ff9b::/96" />
               </UFormField>
               <UFormField
                 label="Translate here"
                 help="Translate to IPv4 on this firewall (Jool). Off: another router is the NAT64 gateway."
                 :ui="inlineField"
               >
-                <USwitch v-model="form.nat64" />
+                <USwitch v-model="form.enabled" />
               </UFormField>
               <UFormField
-                v-if="form.nat64"
+                v-if="form.enabled"
                 label="IPv4 pool"
                 help="One address for each interface with 464XLAT, used inside the firewall; the NAT rules then apply as to any IPv4 client. Empty: 192.0.0.0/29 (RFC 7335), masqueraded where it leaves, for up to 8 interfaces. A pool of your own must not overlap an address or route of the firewall."
                 :ui="inlineField"
               >
-                <TagsInput v-model="form.nat64_pool4" placeholder="198.18.0.0/24" />
+                <TagsInput v-model="form.pool4" placeholder="198.18.0.0/24" />
               </UFormField>
               <UFormField
                 label="DNS64"

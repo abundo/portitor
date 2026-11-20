@@ -61,24 +61,26 @@ submodule portitor-system {
         type boolean;
       }
     }
-    list instance {
+    list virtual-firewall {
       key "name";
+      px:was "instance";
       px:table "instances";
       description "A virtual firewall: its own network namespace, routing table, firewall, DNS and DHCP server. The firewall's host (its root namespace) is not one of them: its configuration is at the top level.";
       leaf name {
         type string;
       }
-      leaf firewall {
-        type leafref { path "/firewall/name"; }
-        px:column "firewall_id";
+      uses vf-config;
+      container dns-server {
+        uses dns-server-settings;
+        uses dns-server-lists;
+        uses vf-dns-templates;
       }
-      uses vf-settings;
-      uses interfaces;
-      uses routing;
-      uses firewall;
-      uses services;
-      uses vf-dns-templates;
-      uses instance-state;
+      container log {
+        uses log-settings;
+      }
+      container certificates {
+        uses certificates-common;
+      }
     }
     list link {
       key "name";
@@ -91,7 +93,7 @@ submodule portitor-system {
         type text;
       }
       leaf instance-a {
-        type union { type leafref { path "/instance/name"; } type leafref { path "/host-name"; } }
+        type union { type leafref { path "/virtual-firewall/name"; } type leafref { path "/hostname"; } }
         px:column "instance_a_id";
       }
       leaf interface-a {
@@ -103,7 +105,7 @@ submodule portitor-system {
         ordered-by user;
       }
       leaf instance-b {
-        type union { type leafref { path "/instance/name"; } type leafref { path "/host-name"; } }
+        type union { type leafref { path "/virtual-firewall/name"; } type leafref { path "/hostname"; } }
         px:column "instance_b_id";
       }
       leaf interface-b {
@@ -123,99 +125,137 @@ submodule portitor-system {
     leaf description {
       type text;
     }
-    leaf-list dns-forwarders {
-      type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type ip-address; }
-      ordered-by user;
-    }
-    leaf dns-forward-mode {
-      type enumeration { enum "first"; enum "only"; }
-      default "first";
-      description "fwconfig.ForwardFirst or ForwardOnly";
-    }
-    leaf-list dns-allow-recursion {
-      type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type cidr; }
-      ordered-by user;
-    }
-    leaf dhcp-enabled {
-      type boolean;
-    }
-    leaf dhcp-domain-name {
-      type domain-name;
-    }
-    leaf dhcp-lease-time {
-      type int32;
-      default 86400;
-    }
-    leaf-list log-drops {
-      type enumeration { enum "input"; enum "forward"; enum "output"; }
-      ordered-by user;
-      description "LogDrops lists the filter chains whose policy drops are logged, LogInvalid those whose invalid packet drops are, and LogAuto the auto input rules (by service) whose matches are.";
-    }
-    leaf-list log-invalid {
-      type enumeration { enum "input"; enum "forward"; enum "output"; }
-      ordered-by user;
-    }
-    leaf-list log-auto {
-      type string;
-      ordered-by user;
-    }
-    leaf dns-upstream {
-      type enumeration { enum "forward"; enum "root"; enum "dhcp"; }
-      default "forward";
-      description "Where the DNS server resolves what it isn't authoritative for: the forwarders, the root servers, or the DNS servers of the DHCP lease (fwconfig.Upstream*). A new virtual firewall gets root.";
-    }
-    leaf-list resolver-servers {
+  }
+
+  grouping dns-resolver-settings {
+    leaf-list servers {
+      px:moved-from "resolver-servers";
+      px:column "resolver_servers";
       type ip-address;
       ordered-by user;
       max-elements 3;
       description "ResolverServers: the DNS servers of the host's own resolver (/etc/resolv.conf, fwconfig.Resolver), the default instance only; with resolver-from-dhcp they are used until the lease has DNS servers. Neither this nor resolver-from-dhcp: the file is not Portitor's.";
     }
-    leaf resolver-from-dhcp {
+    leaf from-dhcp {
+      px:moved-from "resolver-from-dhcp";
+      px:column "resolver_from_dhcp";
       type boolean;
       description "ResolverFromDhcp: the host's resolver is the DNS servers of the DHCP lease of the interface with dns-from-dhcp, kept up to date as the lease changes. The default instance only.";
     }
-    leaf dns-dnssec-validation {
+  }
+
+  grouping dns-server-settings {
+    leaf upstream {
+      px:moved-from "dns-upstream";
+      px:column "dns_upstream";
+      type enumeration { enum "forward"; enum "root"; enum "dhcp"; }
+      default "forward";
+      description "Where the DNS server resolves what it isn't authoritative for: the forwarders, the root servers, or the DNS servers of the DHCP lease (fwconfig.Upstream*). A new virtual firewall gets root.";
+    }
+    leaf-list forwarders {
+      px:moved-from "dns-forwarders";
+      px:column "dns_forwarders";
+      type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type ip-address; }
+      ordered-by user;
+    }
+    leaf forward-mode {
+      px:moved-from "dns-forward-mode";
+      px:column "dns_forward_mode";
+      type enumeration { enum "first"; enum "only"; }
+      default "first";
+      description "fwconfig.ForwardFirst or ForwardOnly";
+    }
+    leaf-list allow-recursion {
+      px:moved-from "dns-allow-recursion";
+      px:column "dns_allow_recursion";
+      type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type cidr; }
+      ordered-by user;
+    }
+    leaf dnssec-validation {
+      px:moved-from "dns-dnssec-validation";
+      px:column "dns_dnssec_validation";
       type enumeration { enum "auto"; enum "no"; }
       default "auto";
       description "fwconfig.DNSSECValidationAuto or No";
     }
-    leaf dns-query-log {
+    leaf dns64 {
+      px:moved-from "dns64";
       type boolean;
-      description "DNS query logging, and its filters (fwconfig.DNSQueryLog); clients may name hosts/prefixes.";
     }
-    leaf-list dns-query-log-clients {
-      type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type cidr; }
-      ordered-by user;
+    leaf rate-limit {
+      px:moved-from "dns-rate-limit";
+      px:column "dns_rate_limit";
+      type boolean;
+      description "DnsRateLimit, DhcpRateLimit and NtpRateLimit police what comes in to those servers (fwconfig.ServiceRateLimit) with the instance's rate limit of that service (RateLimit.Service).";
     }
-    leaf-list dns-query-log-names {
-      type domain-name;
-      ordered-by user;
-    }
-    leaf-list dns-query-log-types {
+    leaf-list blocklist-allow {
+      px:moved-from "dns-blocklist-allow";
+      px:column "dns_blocklist_allow";
       type string;
       ordered-by user;
+      description "DnsBlocklistAllow are domains no DnsBlocklist blocks, nor the names below them (fwconfig.DNSServer.BlocklistAllow).";
     }
-    leaf nat64-prefix {
-      type cidr;
-      default "64:ff9b::/96";
-      description "Nat64Prefix is the prefix of the NAT64 serving the instance's clients; Dns64 synthesizes AAAA records in it, and an interface's Xlat464 announces it.";
+    container query-log {
+      leaf enabled {
+        px:moved-from "dns-query-log";
+        px:column "dns_query_log";
+        type boolean;
+        description "DNS query logging, and its filters (fwconfig.DNSQueryLog); clients may name hosts/prefixes.";
+      }
+      leaf-list clients {
+        px:moved-from "dns-query-log-clients";
+        px:column "dns_query_log_clients";
+        type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type cidr; }
+        ordered-by user;
+      }
+      leaf-list names {
+        px:moved-from "dns-query-log-names";
+        px:column "dns_query_log_names";
+        type domain-name;
+        ordered-by user;
+      }
+      leaf-list types {
+        px:moved-from "dns-query-log-types";
+        px:column "dns_query_log_types";
+        type string;
+        ordered-by user;
+      }
     }
-    leaf dns64 {
+  }
+
+  grouping dhcp-server-settings {
+    leaf enabled {
+      px:moved-from "dhcp-enabled";
+      px:column "dhcp_enabled";
       type boolean;
     }
-    leaf nat64 {
+    leaf domain-name {
+      px:moved-from "dhcp-domain-name";
+      px:column "dhcp_domain_name";
+      type domain-name;
+    }
+    leaf lease-time {
+      px:moved-from "dhcp-lease-time";
+      px:column "dhcp_lease_time";
+      type int32;
+      default 86400;
+    }
+    leaf rate-limit {
+      px:moved-from "dhcp-rate-limit";
+      px:column "dhcp_rate_limit";
       type boolean;
-      description "Nat64 translates the prefix to IPv4 here (Jool), from Nat64Pool4's IPv4 prefixes, or the outgoing interface's address when empty.";
     }
-    leaf-list nat64-pool4 {
-      type cidr;
-      ordered-by user;
-    }
-    leaf ntp-enabled {
+  }
+
+  grouping ntp-settings {
+    leaf enabled {
+      px:moved-from "ntp-enabled";
+      px:column "ntp_enabled";
       type boolean;
       description "NtpEnabled runs chrony with NtpServers as its time sources; it answers clients in NtpAllow (any when empty, hosts/prefixes by name) on the interfaces with NtpServe.";
     }
-    list ntp-server {
+    list server {
+      px:moved-from "ntp-server";
       key "address";
       ordered-by user;
       px:json "ntp_servers";
@@ -233,88 +273,122 @@ submodule portitor-system {
         description "NTS authenticates the server (Network Time Security, RFC 8915).";
       }
     }
-    leaf-list ntp-allow {
-      type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type cidr; }
+    leaf-list allow {
+      px:moved-from "ntp-allow";
+      px:column "ntp_allow";
+      type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type cidr; }
       ordered-by user;
     }
-    leaf snmp-enabled {
+    leaf rate-limit {
+      px:moved-from "ntp-rate-limit";
+      px:column "ntp_rate_limit";
+      type boolean;
+    }
+  }
+
+  grouping snmp-settings {
+    leaf enabled {
+      px:moved-from "snmp-enabled";
+      px:column "snmp_enabled";
       type boolean;
       description "SnmpEnabled runs snmpd, read-only, answering clients in SnmpAllow (any when empty, hosts/prefixes by name) on the interfaces with SnmpServe, with the SNMPv2c SnmpCommunity (none when empty) and the instance's SnmpUsers (SNMPv3).";
     }
-    leaf snmp-location {
+    leaf location {
+      px:moved-from "snmp-location";
+      px:column "snmp_location";
       type text;
     }
-    leaf snmp-contact {
+    leaf contact {
+      px:moved-from "snmp-contact";
+      px:column "snmp_contact";
       type text;
     }
-    leaf-list snmp-allow {
-      type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type cidr; }
+    leaf-list allow {
+      px:moved-from "snmp-allow";
+      px:column "snmp_allow";
+      type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type cidr; }
       ordered-by user;
     }
-    leaf snmp-community {
+    leaf community {
+      px:moved-from "snmp-community";
+      px:column "snmp_community";
       type string;
       px:secret;
       description "The community is write-only: NewSnmpCommunity sets it (empty keeps it), ClearSnmpCommunity removes it, HasSnmpCommunity tells whether there is one.";
     }
-    leaf acme-proxy-enabled {
-      type boolean;
-      description "AcmeProxyEnabled runs an ACME server for the hosts behind the firewall on AcmeProxyPort of the interfaces with AcmeProxyServe, presenting AcmeProxyCertificateID (self-signed when nil); it gets their certificates from AcmeProxyCa (an ACME CA name or directory URL) by DNS-01 or HTTP-01, as its AcmeProxyPolicies allow.";
+  }
+
+  grouping log-settings {
+    leaf-list drops {
+      px:moved-from "log-drops";
+      px:column "log_drops";
+      type enumeration { enum "input"; enum "forward"; enum "output"; }
+      ordered-by user;
+      description "LogDrops lists the filter chains whose policy drops are logged, LogInvalid those whose invalid packet drops are, and LogAuto the auto input rules (by service) whose matches are.";
     }
-    leaf acme-proxy-port {
-      type int32;
-      default 8555;
+    leaf-list invalid {
+      px:moved-from "log-invalid";
+      px:column "log_invalid";
+      type enumeration { enum "input"; enum "forward"; enum "output"; }
+      ordered-by user;
     }
-    leaf acme-proxy-ca {
-      type string;
-      default "letsencrypt";
-    }
-    leaf acme-proxy-email {
-      type email;
-    }
-    leaf acme-proxy-certificate {
-      type leafref { path "../certificate/name"; }
-      px:column "acme_proxy_certificate_id";
-    }
-    leaf dns-rate-limit {
-      type boolean;
-      description "DnsRateLimit, DhcpRateLimit and NtpRateLimit police what comes in to those servers (fwconfig.ServiceRateLimit) with the instance's rate limit of that service (RateLimit.Service).";
-    }
-    leaf dhcp-rate-limit {
-      type boolean;
-    }
-    leaf ntp-rate-limit {
-      type boolean;
-    }
-    leaf-list dns-blocklist-allow {
+    leaf-list auto {
+      px:moved-from "log-auto";
+      px:column "log_auto";
       type string;
       ordered-by user;
-      description "DnsBlocklistAllow are domains no DnsBlocklist blocks, nor the names below them (fwconfig.DNSServer.BlocklistAllow).";
-    }
-    leaf bfd-detect-multiplier {
-      type int32;
-      description "BfdDetectMultiplier, BfdReceiveInterval and BfdTransmitInterval (ms) are the timers of the BFD interfaces that set none; 0: FRR's (3, 300, 300).";
-    }
-    leaf bfd-receive-interval {
-      type int32;
-    }
-    leaf bfd-transmit-interval {
-      type int32;
     }
   }
 
   // The firewall's host: its root namespace, configured at the top level
-  // (the agent's default instance, named host-name).
+  // (the agent's default instance, named hostname).
   grouping host {
-    leaf host-name {
+    leaf hostname {
+      px:was "host-name";
       type string;
       px:column "name";
       description "The host's name: the firewall's name when it was made. The agent names the host's DHCP server and state after it.";
     }
+    uses vf-config;
+    container dns-server {
+      uses dns-server-settings;
+      uses dns-server-lists;
+      uses firewall-dns-templates;
+    }
+    container log {
+      uses log-settings;
+      uses syslog-lists;
+    }
+    container certificates {
+      uses certificates-common;
+      uses ca-lists;
+    }
+  }
+
+  // What the host and each virtual firewall have alike, grouped by
+  // function; dns-server, log and certificates differ (the top level's
+  // hold the firewall's templates, syslog servers and CAs).
+  grouping vf-config {
     uses vf-settings;
     uses interfaces;
-    uses routing;
+    container dns-resolver {
+      uses dns-resolver-settings;
+    }
+    container dhcp-server {
+      uses dhcp-server-settings;
+    }
+    container ntp {
+      uses ntp-settings;
+    }
+    container snmp {
+      uses snmp-settings;
+      uses snmp-lists;
+    }
     uses firewall;
-    uses services;
+    uses routing;
+    uses ipam-lists;
+    uses vpn-lists;
+    uses dns-update-list;
     uses instance-state;
   }
 }

@@ -181,7 +181,7 @@ func PromoteHere(ctx context.Context, s *Server, force bool) (*commitResult, err
 // The host (the top level) is the primary's by the firewalls' rows, which
 // the promotion swaps; its links are its own.
 func promoteTree(work *datastore.Tree, sec, prim string) {
-	for _, list := range []string{"instance", "task"} {
+	for _, list := range []string{"task"} {
 		for _, e := range work.Root.Lists[list] {
 			if e.Leaf("firewall") == prim {
 				e.Leaves["firewall"] = sec

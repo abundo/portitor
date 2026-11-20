@@ -8,12 +8,10 @@ import { useInstanceStore } from '@/stores/instances'
 
 const store = useInstanceStore()
 // The virtual firewalls in the configuration tree, without their contents.
-const instances = treeApi(() => 'instance', ['name'], { shallow: true })
-const firewallItems = () => store.firewalls.map((f) => ({ label: f.name, value: f.name }))
+const instances = treeApi(() => 'virtual-firewall', ['name'], { shallow: true })
 
 const columns = [
   { key: 'name', label: 'Name', class: 'font-medium' },
-  { key: 'firewall', label: 'Firewall' },
   { key: 'description', label: 'Description' },
 ]
 
@@ -24,14 +22,6 @@ const fields = [
     required: true,
     placeholder: 'guest',
     hint: 'Lowercase letters and digits, max 12.',
-  },
-  {
-    key: 'firewall',
-    label: 'Firewall',
-    type: 'select',
-    items: firewallItems,
-    show: () => store.firewalls.length > 1,
-    hint: 'The host it runs on. One with links stays on its firewall.',
   },
   { key: 'description', label: 'Description' },
 ]
@@ -46,7 +36,6 @@ const fields = [
     :columns="columns"
     :fields="fields"
     :row-filter="(i) => !i.is_default"
-    :defaults="() => ({ firewall: store.firewalls[0]?.name })"
     new-label="New virtual firewall"
     @changed="store.load()"
   />

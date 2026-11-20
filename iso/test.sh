@@ -148,7 +148,8 @@ fi
 if [[ -z ${NO_RESTORE:-} ]]; then
 	log "A backup restored on a fresh appliance"
 	key=$(guest wg genkey | tr -d '\n')
-	pconfig set interface wgtest kind=wireguard enabled=true addresses=10.99.0.1/24 wg-listen-port=51999 "wg-private-key=$key" >/dev/null
+	pconfig set interface wgtest type=wireguard enabled=true addresses=10.99.0.1/24 >/dev/null
+	pconfig set wireguard wgtest listen-port=51999 "private-key=$key" >/dev/null
 	pconfig commit --confirm 0
 	check "the WireGuard key is in use" sh -c "test \"\$(wg show wgtest private-key)\" = '$key'"
 	backup=$DIR/backup.tar.age

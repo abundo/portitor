@@ -10,7 +10,15 @@ import QRCode from 'qrcode'
 import CrudPage from '@/components/CrudPage.vue'
 import NeedInstance from '@/components/NeedInstance.vue'
 import { api } from '@/api'
-import { config, fromEntry, path, toEntry, treeApi, vfApi, vfPath } from '@/api/config'
+import {
+  config,
+  path,
+  saveVPNInterface,
+  treeApi,
+  vfApi,
+  vpnInterfaces,
+  vpnPath,
+} from '@/api/config'
 import { withLabel } from '@/composables/useInstanceRefs'
 import { errMsg } from '@/api/http'
 import { useInstanceStore } from '@/stores/instances'
@@ -46,19 +54,18 @@ const tab = computed({
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'info' ? undefined : v } }),
 })
 
-// The tunnels are the virtual firewall's WireGuard interfaces in the
-// configuration tree; one is chosen by name (selectedId), and its peers
-// are its wireguard-peer list.
-const interfaces = vfApi('interface')
-const ifacePath = (name) => `${vfPath()}/${path(['interface', name])}`
+// The tunnels are the virtual firewall's WireGuard interfaces, each with
+// its vpn wireguard entry's settings (wg_*); one is chosen by name
+// (selectedId), and its peers are its vpn entry's peer list.
+const wgPath = (name) => vpnPath('wireguard', name)
 const patchIface = async (name, body) => {
-  await config.patch(ifacePath(name), toEntry(body))
-  return fromEntry(await config.get(ifacePath(name)))
+  await saveVPNInterface('wireguard', name, body)
+  return (await vpnInterfaces('wireguard')).find((t) => t.name === name)
 }
-const wgPeers = treeApi(() => `${ifacePath(selectedId.value)}/wireguard-peer`)
+const wgPeers = treeApi(() => `${wgPath(selectedId.value)}/peer`)
 
 async function load() {
-  tunnels.value = (await interfaces.list()).filter((i) => i.kind === 'wireguard')
+  tunnels.value = await vpnInterfaces('wireguard')
   if (!tunnels.value.some((t) => t.id === selectedId.value))
     selectedId.value = tunnels.value[0]?.id ?? null
 }
@@ -96,7 +103,7 @@ async function loadFree() {
   freeWarnings.value = []
   if (!selectedId.value) return
   try {
-    const r = await config.view(ifacePath(selectedId.value), 'wg-next-free')
+    const r = await config.view(wgPath(selectedId.value), 'next-free')
     freeAddrs.value = r.addresses
     freeWarnings.value = r.warnings ?? []
   } catch {
@@ -133,7 +140,7 @@ async function setEnabled(enabled) {
 }
 
 // ----- edit the selected tunnel (its interface) -----
-// The name, kind and virtual firewall are changed under Interfaces.
+// The name, type and virtual firewall are changed under Interfaces.
 const editKeys = [
   'label',
   'description',
@@ -250,7 +257,7 @@ async function rekey() {
   )
     return
   try {
-    await config.action(ifacePath(selected.value.name), 'wg-rekey')
+    await config.action(wgPath(selected.value.name), 'rekey')
     await load()
   } catch (err) {
     toast.add({ title: errMsg(err), color: 'error' })
@@ -323,8 +330,8 @@ async function importFile(ev) {
   const name = file.name.replace(/\.conf$/i, '')
   try {
     const config = await file.text()
-    const existing = (await interfaces.list()).find((i) => i.name === name)
-    if (existing && existing.kind !== 'wireguard') {
+    const existing = (await vfApi('interface').list()).find((i) => i.name === name)
+    if (existing && existing.type !== 'wireguard') {
       toast.add({ title: `${name} exists and is not a WireGuard interface`, color: 'error' })
       return
     }
@@ -373,7 +380,7 @@ async function showConfig(peer) {
 async function loadConfig() {
   try {
     cfg.value = await config.view(
-      `${ifacePath(selectedId.value)}/${path(['wireguard-peer', cfgPeer.value.name])}`,
+      `${wgPath(selectedId.value)}/${path(['peer', cfgPeer.value.name])}`,
       'client-config',
       split.value ? { split: 1 } : {},
     )

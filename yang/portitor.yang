@@ -43,7 +43,6 @@ module portitor {
   uses system;
   uses host;
   uses objects;
-  uses firewall-services;
   uses access;
   uses system-state;
 }

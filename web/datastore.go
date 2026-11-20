@@ -106,9 +106,12 @@ func (s *Server) migrateHost(t *treeState) error {
 // 1.0.0's shape (Migrated), from the instance it was (/instance[name=<host>])
 // to the top level. An id already kept at the new path stays.
 func (s *Server) migrateEntryIDs(tree *datastore.Tree) error {
-	host := tree.Root.Leaf("host-name")
-	if !tree.Migrated || host == "" || tree.Root.Entry("instance", []string{host}) != nil {
+	if !tree.Migrated {
 		return nil
+	}
+	host := tree.Root.Leaf("hostname")
+	if host == "" || tree.Root.Entry("virtual-firewall", []string{host}) != nil {
+		host = ""
 	}
 	return s.rec.UpdateIDs(func(ids sqlmap.IDs) {
 		type kept struct {
@@ -122,6 +125,20 @@ func (s *Server) migrateEntryIDs(tree *datastore.Tree) error {
 			have[p] = kept{tbl, id}
 		})
 		datastore.MigrateIDPaths(paths, host, func(from, to string) {
+			if _, taken := ids.ID(to); taken {
+				return
+			}
+			k := have[from]
+			ids.Delete(from)
+			ids.Set(to, k.tbl, k.id)
+		})
+		// Then the entries px:moved-from put below containers.
+		paths, have = nil, map[string]kept{}
+		ids.Each("/", func(p, tbl string, id int64) {
+			paths = append(paths, p)
+			have[p] = kept{tbl, id}
+		})
+		datastore.MoveIDPaths(tree.Root.S, paths, func(from, to string) {
 			if _, taken := ids.ID(to); taken {
 				return
 			}
@@ -372,25 +389,54 @@ type treeAccess struct {
 // hostScope reports whether p is in the host's configuration, the top
 // level's (or named as its instance of 1.0.0), and the path below.
 func (t treeAccess) hostScope(p datastore.Path) (datastore.Path, bool) {
-	if len(p) > 0 && p[0].Name == "instance" && len(p[0].Keys) == 1 && t.host != "" && p[0].Keys[0] == t.host {
+	if len(p) > 0 && p[0].Name == datastore.VFList && len(p[0].Keys) == 1 && t.host != "" && p[0].Keys[0] == t.host {
 		return p[1:], true
 	}
-	if len(p) == 0 || p[0].Name == "instance" || slices.Contains(sharedReadable, p[0].Name) || slices.Contains(adminLists, p[0].Name) {
+	if len(p) == 0 || p[0].Name == datastore.VFList || isShared(p) || isFirewalls(p) || slices.Contains(adminLists, p[0].Name) {
 		return p, false
 	}
-	return p, hostSchema().Child("instance").Child(p[0].Name) != nil || p[0].Name == "host-name"
+	return p, hostSchema().Child(datastore.VFList).Child(p[0].Name) != nil || p[0].Name == "hostname"
 }
+
+// under reports whether p starts with the names of prefix ("a/b").
+func under(p datastore.Path, prefix string) bool {
+	names := strings.Split(prefix, "/")
+	if len(p) < len(names) {
+		return false
+	}
+	for i, n := range names {
+		if p[i].Name != n {
+			return false
+		}
+	}
+	return true
+}
+
+// isShared reports whether p is in sharedReadable.
+func isShared(p datastore.Path) bool {
+	return slices.ContainsFunc(sharedReadable, func(s string) bool { return under(p, s) })
+}
+
+// isFirewalls reports whether p is in firewallLists.
+func isFirewalls(p datastore.Path) bool {
+	return slices.ContainsFunc(firewallLists, func(s string) bool { return under(p, s) })
+}
+
+// firewallLists are the firewall's own lists (not the host's), which the
+// host's containers hold too: global admins write them, everyone reads them
+// but an instance admin, who reads them where sharedReadable says.
+var firewallLists = []string{"log/syslog-server", "certificates/authority", "system"}
 
 // hostSchema is the configuration's schema (its top level).
 func hostSchema() *schema.Node { return schema.MustLoad() }
 
 // sharedReadable are the top-level lists everyone reads, as the API's
 // shared resources.
-var sharedReadable = []string{"host", "address-list", "ip-list", "object-folder", "service", "port-name", "dns-soa-template", "dnssec-policy", "dns-template"}
+var sharedReadable = []string{"objects", "dns-server/soa-template", "dns-server/dnssec-policy", "dns-server/template"}
 
 // adminLists are the top-level lists only global admins read: they hold
 // what logs people in.
-var adminLists = []string{"ldap-server", "user", "role", "ldap-role-mapping"}
+var adminLists = []string{"aaa"}
 
 func (t treeAccess) CanRead(p datastore.Path) bool {
 	if len(p) > 0 && slices.Contains(adminLists, p[0].Name) {
@@ -402,10 +448,10 @@ func (t treeAccess) CanRead(p datastore.Path) bool {
 	if _, ok := t.hostScope(p); ok {
 		return false // readsAll above
 	}
-	if p[0].Name == "instance" {
+	if p[0].Name == datastore.VFList {
 		return len(p[0].Keys) == 0 || t.read[p[0].Keys[0]]
 	}
-	return slices.Contains(sharedReadable, p[0].Name)
+	return isShared(p)
 }
 
 func (t treeAccess) CanWrite(p datastore.Path) bool {
@@ -422,10 +468,7 @@ func (t treeAccess) CanWrite(p datastore.Path) bool {
 	}
 	// An instance admin changes their virtual firewall, but not where it
 	// runs or what it is.
-	if len(p) < 2 || p[0].Name != "instance" || len(p[0].Keys) == 0 || !t.write[p[0].Keys[0]] {
-		return false
-	}
-	return p[1].Name != "firewall"
+	return len(p) >= 2 && p[0].Name == datastore.VFList && len(p[0].Keys) > 0 && t.write[p[0].Keys[0]]
 }
 
 // cliEnv is the CLI's environment for the user u.

@@ -18,59 +18,59 @@ import (
 // here the GUI's normalizing, and what takes several rows.
 
 func init() {
-	for _, at := range []string{"/instance", ""} {
-		register(at+"/dns-soa-template", hook{normalize: normalizeSOA, check: func(c *Ctx, e *datastore.Node) []error {
+	for _, at := range []string{"/virtual-firewall", ""} {
+		register(at+"/dns-server/soa-template", hook{normalize: normalizeSOA, check: func(c *Ctx, e *datastore.Node) []error {
 			return append(checkDNSScope(c, e), checkSOA(e)...)
 		}})
-		register(at+"/dns-template", hook{check: checkDNSTemplate})
+		register(at+"/dns-server/template", hook{check: checkDNSTemplate})
 	}
-	register("/instance/dns-blocklist", hook{check: checkBlocklist})
-	register("/instance/dns-update", hook{normalize: normalizeDynDNS, check: checkDynDNS})
-	register("/instance/dns-update/record", hook{normalize: normalizeDynDNSRecord, check: checkDynDNSRecord})
-	register("/instance/acme-proxy-policy", hook{normalize: normalizeProxyPolicy, check: checkProxyPolicy})
-	register("/instance/snmp-user", hook{normalize: normalizeSNMPUser, check: checkSNMPUser})
-	register("/instance/bfd-interface", hook{check: checkBFDInterface})
+	register("/virtual-firewall/dns-server/blocklist", hook{check: checkBlocklist})
+	register("/virtual-firewall/dns-update", hook{normalize: normalizeDynDNS, check: checkDynDNS})
+	register("/virtual-firewall/dns-update/record", hook{normalize: normalizeDynDNSRecord, check: checkDynDNSRecord})
+	register("/virtual-firewall/certificates/acme/policy", hook{normalize: normalizeProxyPolicy, check: checkProxyPolicy})
+	register("/virtual-firewall/snmp/user", hook{normalize: normalizeSNMPUser, check: checkSNMPUser})
+	register("/virtual-firewall/routing/bfd/interface", hook{check: checkBFDInterface})
 }
 
 // checkServices of an instance: what its switches need (instance hook,
 // called from checkInstance).
 func checkInstanceServices(c *Ctx, in *datastore.Node) []error {
 	var errs []error
-	for _, n := range in.LeafLists["dns-blocklist-allow"] {
+	for _, n := range in.LeafListAt("dns-server/blocklist-allow") {
 		if !fwconfig.ValidDomain(n) {
-			errs = append(errs, fail("dns-blocklist-allow: %q is not a domain", n))
+			errs = append(errs, fail("dns-server blocklist-allow: %q is not a domain", n))
 		}
 	}
-	if len(in.Lists["dns-blocklist"]) > fwconfig.MaxBlocklists {
-		errs = append(errs, fail("dns-blocklist: at most %d in a virtual firewall", fwconfig.MaxBlocklists))
+	if len(in.ListAt("dns-server/blocklist")) > fwconfig.MaxBlocklists {
+		errs = append(errs, fail("dns-server blocklist: at most %d in a virtual firewall", fwconfig.MaxBlocklists))
 	}
-	if ca := in.Leaf("acme-proxy-ca"); ca != "" {
+	if ca := in.LeafAt("certificates/acme/proxy/ca"); ca != "" {
 		if _, err := fwconfig.ACMEDirectory(ca); err != nil {
-			errs = append(errs, fail("acme-proxy-ca: %v", err))
+			errs = append(errs, fail("certificates acme proxy ca: %v", err))
 		}
 	}
-	if on(in, "acme-proxy-enabled") && !anyOn(in, "acme-proxy-policy") {
-		errs = append(errs, fail("acme-proxy-enabled: add a policy first"))
+	if on(in, "certificates/acme/proxy/enabled") && !anyOn(in, "certificates/acme/policy") {
+		errs = append(errs, fail("certificates acme proxy enabled: add a policy first"))
 	}
-	if cm := in.Leaf("snmp-community"); cm != "" {
+	if cm := in.LeafAt("snmp/community"); cm != "" {
 		if e := fwconfig.CheckSNMPCommunity(cm); e != "" {
-			errs = append(errs, fail("snmp-community: %s", e))
+			errs = append(errs, fail("snmp community: %s", e))
 		}
 	}
-	for _, l := range []string{"snmp-location", "snmp-contact"} {
-		if !fwconfig.CheckSNMPText(in.Leaf(l)) {
-			errs = append(errs, fail("%s: one line of at most 255 characters", l))
+	for _, l := range []string{"location", "contact"} {
+		if !fwconfig.CheckSNMPText(in.LeafAt("snmp/" + l)) {
+			errs = append(errs, fail("snmp %s: one line of at most 255 characters", l))
 		}
 	}
-	if on(in, "snmp-enabled") && in.Leaf("snmp-community") == "" && !anyOn(in, "snmp-user") {
-		errs = append(errs, fail("snmp-enabled: set a community (SNMPv2c) or add an SNMPv3 user first"))
+	if on(in, "snmp/enabled") && in.LeafAt("snmp/community") == "" && !anyOn(in, "snmp/user") {
+		errs = append(errs, fail("snmp enabled: set a community (SNMPv2c) or add an SNMPv3 user first"))
 	}
-	if m := num(in, "bfd-detect-multiplier"); m != 0 && (m < 2 || m > 255) {
-		errs = append(errs, fail("bfd-detect-multiplier: 2-255"))
+	if m := num(in, "routing/bfd/detect-multiplier"); m != 0 && (m < 2 || m > 255) {
+		errs = append(errs, fail("routing bfd detect-multiplier: 2-255"))
 	}
-	for _, l := range []string{"bfd-receive-interval", "bfd-transmit-interval"} {
-		if ms := num(in, l); ms != 0 && (ms < 10 || ms > 60000) {
-			errs = append(errs, fail("%s: 10-60000 ms", l))
+	for _, l := range []string{"receive-interval", "transmit-interval"} {
+		if ms := num(in, "routing/bfd/"+l); ms != 0 && (ms < 10 || ms > 60000) {
+			errs = append(errs, fail("routing bfd %s: 10-60000 ms", l))
 		}
 	}
 	return errs
@@ -78,7 +78,7 @@ func checkInstanceServices(c *Ctx, in *datastore.Node) []error {
 
 // anyOn reports whether an entry of in's list is enabled.
 func anyOn(in *datastore.Node, list string) bool {
-	for _, e := range in.Lists[list] {
+	for _, e := range in.ListAt(list) {
 		if e.Leaf("enabled") != "false" {
 			return true
 		}
@@ -89,11 +89,11 @@ func anyOn(in *datastore.Node, list string) bool {
 // normalizeInstanceServices of an instance (called from
 // normalizeInstance).
 func normalizeInstanceServices(c *Ctx, in *datastore.Node) {
-	if ns := in.LeafLists["dns-blocklist-allow"]; ns != nil {
+	if ns := in.LeafListAt("dns-server/blocklist-allow"); ns != nil {
 		for i, n := range ns {
 			ns[i] = strings.ToLower(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(n), "*."), "."))
 		}
-		in.LeafLists["dns-blocklist-allow"] = dedupe(ns)
+		in.EnsureAt("dns-server").LeafLists["blocklist-allow"] = dedupe(ns)
 	}
 }
 
@@ -114,23 +114,23 @@ func normalizeSOA(c *Ctx, s *datastore.Node) error {
 // firewall's DNS templates).
 func checkDNSScope(c *Ctx, e *datastore.Node) []error {
 	list, name := e.S.Name, e.Leaf("name")
-	if list == "dns-template" {
+	if list == "template" {
 		return nil // a zone names its own first
 	}
 	clash := func(vf *datastore.Node) bool {
-		if vf.Entry(list, []string{name}) == nil || c.T.Root.Entry(list, []string{name}) == nil {
+		if vf.EntryAt("dns-server/"+list, []string{name}) == nil || c.T.Root.EntryAt("dns-server/"+list, []string{name}) == nil {
 			return false
 		}
 		leaf := "soa-template"
 		if list == "dnssec-policy" {
 			leaf = "dnssec-policy"
 		}
-		for _, z := range vf.Lists["dns-zone"] {
+		for _, z := range vf.ListAt("dns-server/zone") {
 			t := z.Leaf("dns-template")
-			if t == "" || vf.Entry("dns-template", []string{t}) != nil {
+			if t == "" || vf.EntryAt("dns-server/template", []string{t}) != nil {
 				continue
 			}
-			if ft := c.T.Root.Entry("dns-template", []string{t}); ft != nil && ft.Leaf(leaf) == name {
+			if ft := c.T.Root.EntryAt("dns-server/template", []string{t}); ft != nil && ft.Leaf(leaf) == name {
 				return true
 			}
 		}
@@ -142,7 +142,7 @@ func checkDNSScope(c *Ctx, e *datastore.Node) []error {
 		}
 		return nil
 	}
-	for _, vf := range c.T.Root.Lists["instance"] {
+	for _, vf := range c.T.Root.Lists["virtual-firewall"] {
 		if clash(vf) {
 			return []error{fail("name: %q is in use (in %s), which uses this one too", name, vf.Leaf("name"))}
 		}
@@ -309,43 +309,49 @@ func checkSNMPUser(c *Ctx, u *datastore.Node) []error {
 }
 
 func checkBFDInterface(c *Ctx, b *datastore.Node) []error {
-	if i := instanceOf(b).Entry("interface", []string{b.Leaf("interface")}); i != nil && i.Leaf("kind") == fwconfig.KindLoopback {
+	if i := instanceOf(b).Entry("interface", []string{b.Leaf("interface")}); i != nil && i.Leaf("type") == fwconfig.KindLoopback {
 		return []error{fail("interface: BFD is not for loopback interfaces")}
 	}
 	return nil
 }
 
 func init() {
-	register("/instance/certificate", hook{normalize: normalizeCertificate, check: checkCertificate})
-	register("/certificate-authority", hook{normalize: normalizeCA, check: checkCA})
-	register("/instance/ospf", hook{normalize: normalizeOSPF, check: checkOSPF})
-	register("/instance/ospf-interface", hook{normalize: normalizeOSPFInterface, check: func(c *Ctx, e *datastore.Node) []error {
-		var v fwconfig.OSPFInterface
-		asFW(e, &v, nil)
-		errs := asErrors(fwconfig.CheckOSPFInterface(v, num(e, "version")))
-		if e.Leaf("version") == "3" && e.Leaf("area") == "" {
-			errs = append(errs, fail("area: an OSPFv3 interface needs its area"))
+	register("/virtual-firewall/certificates/certificate", hook{normalize: normalizeCertificate, check: checkCertificate})
+	register("/certificates/authority", hook{normalize: normalizeCA, check: checkCA})
+	for _, p := range []string{"ospf", "ospf3"} {
+		at := "/virtual-firewall/routing/" + p
+		register(at+"/vrf", hook{normalize: normalizeOSPF, check: checkOSPF})
+		for _, l := range []string{at + "/interface", at + "/vrf/interface"} {
+			register(l, hook{normalize: normalizeOSPFInterface, check: func(c *Ctx, e *datastore.Node) []error {
+				var v fwconfig.OSPFInterface
+				asFW(e, &v, nil)
+				errs := asErrors(fwconfig.CheckOSPFInterface(v, ospfVersion(e)))
+				if ospfVersion(e) == 3 && e.Leaf("area") == "" {
+					errs = append(errs, fail("area: an OSPFv3 interface needs its area"))
+				}
+				return append(errs, checkInVRF(e, "name")...)
+			}})
 		}
-		return errs
-	}})
+	}
 }
 
 // normalizeOpenVPN of an OpenVPN interface (from normalizeInterface).
 func normalizeOpenVPN(c *Ctx, i *datastore.Node) error {
 	clear(i, "peer-addresses") // both hosts of an HA pair have the same
-	if i.Leaf("ovpn-tls-crypt") == "" {
+	o := vpnOf(i, fwconfig.KindOpenVPN, true)
+	if o.Leaf("tls-crypt") == "" {
 		key, err := fwconfig.GenerateOpenVPNKey()
 		if err != nil {
 			return err
 		}
-		set(i, "ovpn-tls-crypt", key)
+		set(o, "tls-crypt", key)
 	}
 	// A role set once is required until an edit takes it away: a deleted
 	// role, or one left out of a bundle, lets no one in.
-	if i.Leaf("ovpn-role") != "" {
-		set(i, "ovpn-require-role", "true")
-	} else if old := c.old(i); old != nil && old.Leaf("ovpn-role") != "" {
-		clear(i, "ovpn-require-role")
+	if o.Leaf("role") != "" {
+		set(o, "require-role", "true")
+	} else if old := vpnOf(c.old(i), fwconfig.KindOpenVPN, false); old != nil && old.Leaf("role") != "" {
+		clear(o, "require-role")
 	}
 	return nil
 }
@@ -358,23 +364,27 @@ func checkOpenVPN(c *Ctx, i *datastore.Node) []error {
 		errs = append(errs, fail("OpenVPN interfaces have static addresses"))
 	}
 	for _, o := range in.Lists["interface"] {
-		if o != i && o.Leaf("kind") == fwconfig.KindOpenVPN {
+		if o != i && o.Leaf("type") == fwconfig.KindOpenVPN {
 			errs = append(errs, fail("a virtual firewall has one OpenVPN interface; %s is it", o.Leaf("name")))
 		}
 	}
-	mode := i.Leaf("ovpn-mode")
+	o := vpnOf(i, fwconfig.KindOpenVPN, false)
+	if o == nil {
+		return append(errs, fail("vpn openvpn %s: missing", name))
+	}
+	mode := o.Leaf("mode")
 	var tcp []string
 	if mode == fwconfig.OpenVPNAdaptive {
-		tcp = i.LeafLists["ovpn-tcp-addresses"]
+		tcp = o.LeafLists["tcp-addresses"]
 	}
 	for _, e := range fwconfig.CheckOpenVPNAddresses(mode, i.LeafLists["addresses"], tcp) {
 		errs = append(errs, fail("addresses: %s", e))
 	}
-	if l := i.Leaf("ovpn-listen"); l != "" {
+	if l := o.Leaf("listen"); l != "" {
 		if l == name {
-			errs = append(errs, fail("ovpn-listen: clients come in on another interface"))
+			errs = append(errs, fail("vpn openvpn listen: clients come in on another interface"))
 		} else if !ifaceNames(c, in)[l] {
-			errs = append(errs, fail("ovpn-listen: %s is not an interface of this virtual firewall", l))
+			errs = append(errs, fail("vpn openvpn listen: %s is not an interface of this virtual firewall", l))
 		}
 	}
 	return errs
@@ -429,7 +439,7 @@ func checkCertificate(c *Ctx, crt *datastore.Node) []error {
 		errs = append(errs, fail("name: no control characters or /, not . or .., at most 255 bytes"))
 	}
 	if isCA(crt) {
-		errs = append(errs, fail("a certificate authority is the firewall's: add it under certificate-authority"))
+		errs = append(errs, fail("a certificate authority is the firewall's: add it under certificates authority"))
 	}
 	if crt.Leaf("source") != fwconfig.CertSourceACME {
 		return errs
@@ -470,22 +480,15 @@ func normalizeOSPF(c *Ctx, o *datastore.Node) error {
 // checkOSPF: network statements and interfaces with an area are FRR's two
 // ways of enabling OSPF, one at a time per routing.
 func checkOSPF(c *Ctx, o *datastore.Node) []error {
-	if v := o.Leaf("version"); v != "2" && v != "3" {
-		return []error{fail("version: 2 (OSPFv2, IPv4) or 3 (OSPFv3, IPv6)")}
-	}
 	if errs := checkOSPFConfig(o); len(errs) > 0 {
 		return errs
 	}
 	if len(o.Lists["network"]) == 0 {
 		return nil
 	}
-	in := instanceOf(o)
 	var ifs []string
-	for _, i := range in.Lists["ospf-interface"] {
-		if i.Leaf("version") != o.Leaf("version") || i.Leaf("area") == "" {
-			continue
-		}
-		if ifc := in.Entry("interface", []string{i.Leaf("name")}); ifc != nil && ifc.Leaf("vrf") == vrfOf(o) {
+	for _, i := range o.Lists["interface"] {
+		if i.Leaf("area") != "" {
 			ifs = append(ifs, i.Leaf("name"))
 		}
 	}
@@ -497,7 +500,7 @@ func checkOSPF(c *Ctx, o *datastore.Node) []error {
 
 func normalizeOSPFInterface(c *Ctx, i *datastore.Node) error {
 	switch {
-	case i.Leaf("version") != "2" || i.Leaf("auth-key") == "":
+	case ospfVersion(i) != 2 || i.Leaf("auth-key") == "":
 		clear(i, "auth-key", "auth-key-id")
 	case i.Leaf("auth-key-id") == "" || i.Leaf("auth-key-id") == "0":
 		set(i, "auth-key-id", "1")

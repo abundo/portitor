@@ -21,7 +21,7 @@ import { useSearch, valuesText } from '@/utils/search'
 const route = useRoute()
 const router = useRouter()
 const { store, ifaceNames, ifaceText } = useInstanceRefs()
-const vrrpRouters = vfApi('vrrp-router', ['interface', 'vrid'])
+const vrrpRouters = vfApi('routing/vrrp/router', ['interface', 'vrid'])
 
 const tabs = [
   { label: 'VRRP info', value: 'info', slot: 'info', icon: 'i-lucide-info' },

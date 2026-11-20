@@ -50,11 +50,9 @@ func (s *Server) handleWgImport(c *echo.Context) error {
 		return errJSON(c, http.StatusBadRequest, err.Error())
 	}
 	name := strings.TrimSpace(req.Name)
-	ifc := map[string]any{
-		"wg-private-key": parsed.PrivateKey, "wg-public-key": parsed.PublicKey,
-		"wg-listen-port": parsed.ListenPort, "addresses": append([]string{}, parsed.Addresses...),
-		"ipv4-mode": fwconfig.ModeStatic,
-	}
+	ifc := map[string]any{"addresses": append([]string{}, parsed.Addresses...), "ipv4-mode": fwconfig.ModeStatic}
+	// Its keys, port and peers are its vpn wireguard entry's.
+	wg := map[string]any{"interface": name, "private-key": parsed.PrivateKey, "public-key": parsed.PublicKey, "listen-port": parsed.ListenPort}
 	if parsed.MTU != 0 {
 		ifc["mtu"] = parsed.MTU
 	}
@@ -79,7 +77,7 @@ func (s *Server) handleWgImport(c *echo.Context) error {
 			return err
 		}
 		if old != nil {
-			if old.Leaf("kind") != fwconfig.KindWireGuard {
+			if old.Leaf("type") != fwconfig.KindWireGuard {
 				return bad(fmt.Sprintf("%s exists and is not a WireGuard interface", name))
 			}
 			if !req.Overwrite {
@@ -89,12 +87,22 @@ func (s *Server) handleWgImport(c *echo.Context) error {
 			if err := work.EditJSON(at, datastore.EditMerge, body); err != nil {
 				return err
 			}
+			wgAt := append(instPath(work, inst.Name), datastore.Elem{Name: "vpn"}, datastore.Elem{Name: "wireguard", Keys: []string{name}})
+			wgBody, _ := json.Marshal(wg)
+			if err := work.EditJSON(wgAt, datastore.EditMerge, wgBody); err != nil {
+				return err
+			}
 			peersBody, _ := json.Marshal(ps)
-			return work.EditJSON(append(slices.Clone(at), datastore.Elem{Name: "wireguard-peer"}), datastore.EditReplace, peersBody)
+			return work.EditJSON(append(slices.Clone(wgAt), datastore.Elem{Name: "peer"}), datastore.EditReplace, peersBody)
 		}
-		ifc["name"], ifc["kind"], ifc["enabled"], ifc["wireguard-peer"] = name, fwconfig.KindWireGuard, true, ps
+		ifc["name"], ifc["type"], ifc["enabled"] = name, fwconfig.KindWireGuard, true
 		body, _ := json.Marshal(ifc)
-		return work.EditJSON(append(instPath(work, inst.Name), datastore.Elem{Name: "interface"}), datastore.EditCreate, body)
+		if err := work.EditJSON(append(instPath(work, inst.Name), datastore.Elem{Name: "interface"}), datastore.EditCreate, body); err != nil {
+			return err
+		}
+		wg["peer"] = ps
+		wgBody, _ := json.Marshal(wg)
+		return work.EditJSON(append(instPath(work, inst.Name), datastore.Elem{Name: "vpn"}, datastore.Elem{Name: "wireguard"}), datastore.EditCreate, wgBody)
 	})
 	if errors.Is(err, errWgExists) {
 		return errJSON(c, http.StatusConflict, fmt.Sprintf("%s exists", req.Name))

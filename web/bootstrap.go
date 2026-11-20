@@ -299,7 +299,7 @@ func (b *bootTree) node() *datastore.Node {
 // each; "" or an empty list unsets one).
 func (b *bootTree) set(p datastore.Path, leaves map[string]any) error {
 	for _, k := range slices.Sorted(maps.Keys(leaves)) {
-		lp := append(slices.Clone(p), datastore.Elem{Name: k})
+		lp := append(slices.Clone(p), listPath(k)...) // a leaf, or its path ("dns-resolver/servers")
 		var err error
 		switch v := leaves[k].(type) {
 		case []string:
@@ -376,7 +376,7 @@ func (b *bootTree) resolver(o BootstrapOptions) error {
 	for _, a := range o.ResolverDNS {
 		servers = append(servers, a.String())
 	}
-	if err := b.set(b.inst, map[string]any{"resolver-servers": servers, "resolver-from-dhcp": o.ResolverDHCP}); err != nil {
+	if err := b.set(b.inst, map[string]any{"dns-resolver/servers": servers, "dns-resolver/from-dhcp": o.ResolverDHCP}); err != nil {
 		return err
 	}
 	if !o.ResolverDHCP {
@@ -413,7 +413,6 @@ func (b *bootTree) network(o BootstrapOptions) error {
 		return err
 	}
 	in := b.node()
-	routes := b.at(datastore.Elem{Name: "route"})
 	if o.Reconfigure {
 		if err := b.defaultRoute(o.Gateway); err != nil {
 			return err
@@ -423,8 +422,8 @@ func (b *bootTree) network(o BootstrapOptions) error {
 		if o.Gateway.Is6() {
 			dest = "::/0"
 		}
-		if !slices.ContainsFunc(in.Lists["route"], func(r *datastore.Node) bool { return r.Leaf("destination") == dest }) {
-			if err := b.create(routes, map[string]any{"destination": dest, "gateway": o.Gateway.String(), "enabled": true, "description": "default route"}); err != nil {
+		if in.EntryAt("routing/static/route", []string{dest}) == nil {
+			if err := b.addRoute(dest, o.Gateway); err != nil {
 				return err
 			}
 		}
@@ -453,7 +452,7 @@ func (b *bootTree) network(o BootstrapOptions) error {
 		// first bootstrap only; reconfigure moves it to the new LAN and WAN.
 		keep := r.chain == fwconfig.ChainInput
 		var same []*datastore.Node
-		for _, e := range b.node().Lists["rule"] {
+		for _, e := range b.node().ListAt("firewall/rules/rule") {
 			if e.Leaf("chain") == r.chain && e.Leaf("description") == r.desc {
 				same = append(same, e)
 			}
@@ -484,7 +483,7 @@ func (b *bootTree) network(o BootstrapOptions) error {
 		if r.services != nil {
 			entry["services"] = r.services
 		}
-		if err := b.create(b.at(datastore.Elem{Name: "rule"}), entry); err != nil {
+		if err := b.create(b.at(datastore.Elem{Name: "firewall"}, datastore.Elem{Name: "rules"}, datastore.Elem{Name: "rule"}), entry); err != nil {
 			return err
 		}
 	}
@@ -495,7 +494,7 @@ func (b *bootTree) network(o BootstrapOptions) error {
 	// The LAN reaches the Internet through the WAN's address.
 	const natDesc = "masquerade to the WAN"
 	var masq []*datastore.Node
-	for _, e := range b.node().Lists["nat-rule"] {
+	for _, e := range b.node().ListAt("firewall/nat/rule") {
 		if e.Leaf("kind") == fwconfig.NATMasquerade && e.Leaf("description") == natDesc {
 			masq = append(masq, e)
 		}
@@ -511,7 +510,7 @@ func (b *bootTree) network(o BootstrapOptions) error {
 	case len(masq) > 0 || o.Reconfigure:
 		return nil
 	}
-	return b.create(b.at(datastore.Elem{Name: "nat-rule"}), map[string]any{"kind": fwconfig.NATMasquerade, "out-interfaces": wan, "enabled": true, "description": natDesc})
+	return b.create(b.at(datastore.Elem{Name: "firewall"}, datastore.Elem{Name: "nat"}, datastore.Elem{Name: "rule"}), map[string]any{"kind": fwconfig.NATMasquerade, "out-interfaces": wan, "enabled": true, "description": natDesc})
 }
 
 // dhcp serves the DHCP range on the LAN prefix (iface created it, or the
@@ -521,17 +520,17 @@ func (b *bootTree) dhcp(o BootstrapOptions) error {
 	if !o.DHCPStart.IsValid() {
 		return nil
 	}
-	leaves := map[string]any{"dhcp-enabled": true}
+	leaves := map[string]any{"dhcp-server/enabled": true}
 	// Clients get the domain of the zone that holds fw (dns), so
 	// https://fw reaches the GUI; a domain the user set stays.
-	if b.node().Leaf("dhcp-domain-name") == "" {
-		leaves["dhcp-domain-name"] = bootstrapZone
+	if b.node().LeafAt("dhcp-server/domain-name") == "" {
+		leaves["dhcp-server/domain-name"] = bootstrapZone
 	}
 	if err := b.set(b.inst, leaves); err != nil {
 		return err
 	}
 	prefix := o.Address.Masked().String()
-	at := b.at(datastore.Elem{Name: "ipam-prefix", Keys: []string{prefix}})
+	at := b.at(datastore.Elem{Name: "ipam"}, datastore.Elem{Name: "prefix", Keys: []string{prefix}})
 	if p, _, _ := b.work.Find(at); p == nil {
 		return bad(fmt.Sprintf("there is no prefix %s in IPAM", prefix))
 	}
@@ -559,21 +558,21 @@ func (b *bootTree) dns(o BootstrapOptions) error {
 	in, root := b.node(), b.work.Root
 	first := func(list string) string {
 		for _, n := range []*datastore.Node{in, root} {
-			if l := n.Lists[list]; len(l) > 0 {
+			if l := n.ListAt(list); len(l) > 0 {
 				return l[0].Leaf("name")
 			}
 		}
 		return ""
 	}
-	tmpl := first("dns-template")
+	tmpl := first("dns-server/template")
 	if tmpl == "" {
 		// The firewall's template uses the firewall's SOA template.
 		soa := ""
-		if l := root.Lists["dns-soa-template"]; len(l) > 0 {
+		if l := root.ListAt("dns-server/soa-template"); len(l) > 0 {
 			soa = l[0].Leaf("name")
 		} else {
 			soa = "soa-1"
-			if err := b.create(datastore.Path{{Name: "dns-soa-template"}}, map[string]any{"name": soa,
+			if err := b.create(datastore.Path{{Name: "dns-server"}, {Name: "soa-template"}}, map[string]any{"name": soa,
 				"mname": "ns1.home.arpa.", "rname": "unknown@home.arpa", "refresh": 86400, "retry": 7200, "expire": 3600000, "minimum": 3600}); err != nil {
 				return err
 			}
@@ -583,13 +582,13 @@ func (b *bootTree) dns(o BootstrapOptions) error {
 		if o.Address.IsValid() {
 			ns["address"] = o.Address.Addr().String()
 		}
-		if err := b.create(datastore.Path{{Name: "dns-template"}}, map[string]any{"name": tmpl,
+		if err := b.create(datastore.Path{{Name: "dns-server"}, {Name: "template"}}, map[string]any{"name": tmpl,
 			"soa-template": soa, "default-ttl": 3600, "nameserver": []any{ns}}); err != nil {
 			return err
 		}
 	}
-	if len(in.Lists["dns-zone"]) == 0 {
-		if err := b.create(b.at(datastore.Elem{Name: "dns-zone"}), map[string]any{"name": bootstrapZone, "type": fwconfig.ZoneForward, "dns-template": tmpl}); err != nil {
+	if len(in.ListAt("dns-server/zone")) == 0 {
+		if err := b.create(b.at(datastore.Elem{Name: "dns-server"}, datastore.Elem{Name: "zone"}), map[string]any{"name": bootstrapZone, "type": fwconfig.ZoneForward, "dns-template": tmpl}); err != nil {
 			return err
 		}
 	}
@@ -603,7 +602,7 @@ func (b *bootTree) fwRecord(o BootstrapOptions) error {
 	if !o.Address.IsValid() || !o.Address.Addr().Is4() {
 		return nil
 	}
-	z := b.node().Entry("dns-zone", []string{bootstrapZone})
+	z := b.node().EntryAt("dns-server/zone", []string{bootstrapZone})
 	if z == nil || z.Leaf("type") != fwconfig.ZoneForward {
 		return nil
 	}
@@ -639,12 +638,12 @@ func (b *bootTree) mgmtService(o BootstrapOptions) (string, error) {
 	if o.GUIPort > 0 && o.GUIPort != 22 {
 		ports = append(ports, port(o.GUIPort))
 	}
-	at := datastore.Path{{Name: "service", Keys: []string{name}}}
+	at := datastore.Path{{Name: "objects"}, {Name: "service", Keys: []string{name}}}
 	switch old, _, err := b.work.Find(at); {
 	case err != nil:
 		return "", err
 	case old == nil:
-		return name, b.create(datastore.Path{{Name: "service"}}, map[string]any{"name": name, "type": models.ServiceTypePorts,
+		return name, b.create(datastore.Path{{Name: "objects"}, {Name: "service"}}, map[string]any{"name": name, "type": models.ServiceTypePorts,
 			"description": "Portitor management: SSH and the GUI", "port": ports})
 	case o.Reconfigure:
 		body, err := json.Marshal(ports)
@@ -656,38 +655,45 @@ func (b *bootTree) mgmtService(o BootstrapOptions) (string, error) {
 	return name, nil
 }
 
-// defaultRoute makes gw the only IPv4 default route, or removes them
-// when gw is not valid (a DHCP WAN brings its own).
+// defaultRoute makes gw the only IPv4 default route of the main table,
+// or removes them when gw is not valid (a DHCP WAN brings its own).
 func (b *bootTree) defaultRoute(gw netip.Addr) error {
-	var routes []*datastore.Node
-	for _, r := range b.node().Lists["route"] {
-		if d := r.Leaf("destination"); d == "0.0.0.0/0" || d == "default" {
-			routes = append(routes, r)
-		}
-	}
-	slices.SortFunc(routes, func(x, y *datastore.Node) int { return atoiLeaf(x, "id") - atoiLeaf(y, "id") })
-	kept := false
-	for _, r := range routes {
-		if r.Leaf("destination") == "default" {
-			if a, err := netip.ParseAddr(r.Leaf("gateway")); err != nil || !a.Is4() {
-				continue
-			}
-		}
-		if !gw.IsValid() || kept {
+	for _, r := range slices.Clone(b.node().ListAt("routing/static/route")) {
+		switch r.Leaf("prefix") {
+		case "0.0.0.0/0":
 			if err := b.work.Delete(datastore.PathOf(r)); err != nil {
 				return err
 			}
-			continue
+		case "default":
+			// Both versions: its IPv4 gateways go.
+			for _, h := range slices.Clone(r.Lists["next-hop"]) {
+				if a, err := netip.ParseAddr(h.Leaf("gateway")); err == nil && a.Is4() {
+					if err := b.work.Delete(datastore.PathOf(h)); err != nil {
+						return err
+					}
+				}
+			}
+			if r.Parent != nil && len(r.Lists["next-hop"]) == 0 && len(r.Lists["interface"]) == 0 {
+				if err := b.work.Delete(datastore.PathOf(r)); err != nil {
+					return err
+				}
+			}
 		}
-		if err := b.set(datastore.PathOf(r), map[string]any{"destination": "0.0.0.0/0", "gateway": gw.String(), "interface": "", "enabled": true}); err != nil {
-			return err
-		}
-		kept = true
 	}
-	if !gw.IsValid() || kept {
+	if !gw.IsValid() {
 		return nil
 	}
-	return b.create(b.at(datastore.Elem{Name: "route"}), map[string]any{"destination": "0.0.0.0/0", "gateway": gw.String(), "enabled": true, "description": "default route"})
+	return b.addRoute("0.0.0.0/0", gw)
+}
+
+// addRoute adds the main table's static route to dest through gw.
+func (b *bootTree) addRoute(dest string, gw netip.Addr) error {
+	body, err := json.Marshal(map[string]any{"route": []any{map[string]any{"prefix": dest,
+		"next-hop": []any{map[string]any{"gateway": gw.String(), "enabled": true, "description": "default route"}}}}})
+	if err != nil {
+		return err
+	}
+	return b.work.EditJSON(b.at(datastore.Elem{Name: "routing"}, datastore.Elem{Name: "static"}), datastore.EditMerge, body)
 }
 
 // iface enables an interface, labelled role (LAN or WAN) unless the user
@@ -749,8 +755,8 @@ func (b *bootTree) iface(name string, address netip.Prefix, role string, noRoute
 		return nil
 	}
 	prefix := address.Masked().String()
-	if b.node().Entry("ipam-prefix", []string{prefix}) == nil {
-		return b.create(b.at(datastore.Elem{Name: "ipam-prefix"}), map[string]any{"prefix": prefix, "description": role})
+	if b.node().EntryAt("ipam/prefix", []string{prefix}) == nil {
+		return b.create(b.at(datastore.Elem{Name: "ipam"}, datastore.Elem{Name: "prefix"}), map[string]any{"prefix": prefix, "description": role})
 	}
 	return nil
 }

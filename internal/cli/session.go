@@ -298,7 +298,19 @@ func (s *Session) parse(toks []token, warn bool) (parsed, error) {
 		at = s.schemaHere()
 	}
 	p.node = at
+	toks = slices.Clone(toks)
 	for i := 0; i < len(toks); i++ {
+		// The routing of 1.0.0 (bgp main, ospf 2 main, ...), until 1.2.0.
+		if at.Child("routing") != nil && at.Child(toks[i].text) == nil {
+			if words, n, err := oldRouting(toks[i:]); err != nil {
+				return p, err
+			} else if n > 0 {
+				if warn {
+					s.printf("warning: %s is %s since 1.1.0 (the old path is accepted until 1.2.0)\n", joinTokens(toks[i:i+n]), joinTokens(words))
+				}
+				toks = slices.Concat(toks[:i], words, toks[i+n:])
+			}
+		}
 		t := toks[i]
 		if t.is("{") {
 			if i != len(toks)-1 {
@@ -309,6 +321,19 @@ func (s *Session) parse(toks []token, warn bool) (parsed, error) {
 		}
 		if at.Kind == schema.Leaf || at.Kind == schema.LeafList {
 			return p, fmt.Errorf("%s takes no more than its value", at.Name)
+		}
+		if chain := movedChain(at, toks, i); chain != nil {
+			c := chain[len(chain)-1]
+			if warn {
+				s.printf("warning: %s is %s since 1.1.0 (the old path is accepted until 1.2.0)\n", t.text, schemaWords(at, c))
+			}
+			for _, x := range chain[:len(chain)-1] {
+				path = append(path, datastore.Elem{Name: x.Name})
+			}
+			if len(chain) > 1 {
+				at = chain[len(chain)-2]
+			}
+			t.text = c.Name
 		}
 		c, err := childOf(at, t)
 		if err != nil {
@@ -374,7 +399,11 @@ func (s *Session) schemaPath(toks []token) (*schema.Node, error) {
 	if len(toks) > 0 && toks[0].is("/") {
 		at, toks = s.env.Schema, toks[1:]
 	}
-	for _, t := range toks {
+	for i, t := range toks {
+		if chain := movedChain(at, toks, i); chain != nil {
+			at = chain[len(chain)-1]
+			continue
+		}
 		c, err := childOf(at, t)
 		if err != nil {
 			return nil, err
@@ -382,6 +411,41 @@ func (s *Session) schemaPath(toks []token) (*schema.Node, error) {
 		at = c
 	}
 	return at, nil
+}
+
+// movedChain is the containers and node, from at down, that the word
+// toks[i] named before 1.1.0 (px:moved-from), nil for none. A name that
+// is a container now and was a list (firewall) is the list's when the
+// word after it names nothing in the container.
+func movedChain(at *schema.Node, toks []token, i int) []*schema.Node {
+	m := at.Moved(toks[i].text)
+	if m == nil {
+		return nil
+	}
+	if c := at.Child(toks[i].text); c != nil {
+		if c.Kind != schema.Container || m.Kind != schema.List || i+1 >= len(toks) {
+			return nil
+		}
+		if _, err := childOf(c, toks[i+1]); err == nil || toks[i+1].is("{") {
+			return nil
+		}
+	}
+	var chain []*schema.Node
+	for x := m; x != at; x = x.Parent {
+		chain = append(chain, x)
+	}
+	slices.Reverse(chain)
+	return chain
+}
+
+// schemaWords are the names from at down to n, as the CLI's words.
+func schemaWords(at, n *schema.Node) string {
+	var w []string
+	for x := n; x != nil && x != at; x = x.Parent {
+		w = append(w, x.Name)
+	}
+	slices.Reverse(w)
+	return strings.Join(w, " ")
 }
 
 // childOf is the child of at a word names: its name, or a prefix of one
@@ -1100,4 +1164,82 @@ func writeTree(w io.Writer, n *schema.Node, ind string, depth int) {
 			fmt.Fprintf(w, "%s+-- %s*: %s\n", ind, c.Name, c.Type)
 		}
 	}
+}
+
+// oldRouting translates the routing paths of 1.0.0 at the start of toks
+// (at a virtual firewall's level or the top): the words they are now and
+// how many words they were; 0 for none. BGP, OSPF and IS-IS were lists of
+// every VRF's (main the main table), the static routes keyed by an id.
+func oldRouting(toks []token) ([]token, int, error) {
+	w := func(ss ...string) []token {
+		out := make([]token, len(ss))
+		for i, s := range ss {
+			out[i] = token{text: s}
+		}
+		return out
+	}
+	block := func(proto string, vrf token) []token {
+		if vrf.text == "main" {
+			return w("routing", proto)
+		}
+		return append(w("routing", proto, "vrf"), vrf)
+	}
+	arg := func(i int) (token, bool) {
+		if i < len(toks) {
+			return toks[i], true
+		}
+		return token{}, false
+	}
+	switch toks[0].text {
+	case "bgp", "isis":
+		if v, ok := arg(1); ok {
+			return block(toks[0].text, v), 2, nil
+		}
+	case "bgp-neighbor":
+		v, ok1 := arg(1)
+		a, ok2 := arg(2)
+		if ok1 && ok2 {
+			return append(append(block("bgp", v), token{text: "neighbor"}), a), 3, nil
+		}
+	case "bgp-peer-group":
+		if n, ok := arg(1); ok {
+			return append(w("routing", "bgp", "peer-group"), n), 2, nil
+		}
+	case "ospf", "ospf-interface":
+		v, ok1 := arg(1)
+		x, ok2 := arg(2)
+		if !ok1 || !ok2 {
+			break
+		}
+		proto := "ospf"
+		if v.text == "3" {
+			proto = "ospf3"
+		}
+		if toks[0].text == "ospf" {
+			return block(proto, x), 3, nil
+		}
+		return append(w("routing", proto, "interface"), x), 3, nil
+	case "isis-interface":
+		if n, ok := arg(1); ok {
+			return append(w("routing", "isis", "interface"), n), 2, nil
+		}
+	case "vrf":
+		// A VRF's IPAM: vrf <name> ipam-prefix is ipam vrf <name> prefix.
+		v, ok1 := arg(1)
+		l, ok2 := arg(2)
+		if ok1 && ok2 && (l.text == "ipam-prefix" || l.text == "ipam-address") {
+			return append(append(w("ipam", "vrf"), v), token{text: strings.TrimPrefix(l.text, "ipam-")}), 3, nil
+		}
+	case "route":
+		return nil, 0, errors.New("route: static routes are keyed by their destination since 1.1.0: routing static route <prefix> next-hop <gateway> (or interface <name>)")
+	}
+	return nil, 0, nil
+}
+
+func joinTokens(toks []token) string {
+	ss := make([]string, len(toks))
+	for i, t := range toks {
+		ss[i] = t.text
+	}
+	return strings.Join(ss, " ")
 }

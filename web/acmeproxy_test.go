@@ -18,14 +18,14 @@ import (
 func TestACMEProxy(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=lan", map[string]any{"kind": "physical", "ipv4-mode": "static", "addresses": []string{"192.168.1.1/24"}, "enabled": true, "acme-proxy-serve": true})
+	env.put("instance=main/interface=lan", map[string]any{"type": "physical", "ipv4-mode": "static", "addresses": []string{"192.168.1.1/24"}, "enabled": true, "acme-proxy-serve": true})
 	env.put("instance=main/dns-update=ns", map[string]any{"enabled": false, "interface": "lan", "server": "192.0.2.53", "zone": "example.com", "tsig-name": "acme-key", "tsig-algorithm": "hmac-sha256", "tsig-secret": "c2VjcmV0"})
 	chain, key := testPair(t, "acme.example.com")
-	env.put("instance=main/certificate=proxy", map[string]any{"enabled": true, "source": "import", "full-chain": chain, "priv-key": key})
+	env.put("instance=main/certificates/certificate=proxy", map[string]any{"enabled": true, "source": "import", "full-chain": chain, "priv-key": key})
 	env.vf("lab")
-	env.put("host=servers", map[string]any{"addresses": []string{"192.168.1.0/26"}})
+	env.put("objects/host=servers", map[string]any{"addresses": []string{"192.168.1.0/26"}})
 
-	if rec := env.cfg("PATCH", "instance=main", map[string]any{"acme-proxy-enabled": true}); rec.Code != http.StatusBadRequest ||
+	if rec := env.cfg("PATCH", "instance=main", map[string]any{"certificates": map[string]any{"acme": map[string]any{"proxy": map[string]any{"enabled": true}}}}); rec.Code != http.StatusBadRequest ||
 		!strings.Contains(rec.Body.String(), "add a policy first") {
 		t.Errorf("enabled without policies: %d %s", rec.Code, rec.Body)
 	}
@@ -38,19 +38,19 @@ func TestACMEProxy(t *testing.T) {
 	} {
 		p := maps.Clone(pol)
 		p[field] = v
-		if rec := env.cfg("PUT", "instance=main/acme-proxy-policy=lan", p); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "instance=main/certificates/acme/policy=lan", p); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad %s accepted: %d %s", field, rec.Code, rec.Body)
 		}
 	}
-	env.put("instance=lab/interface=eth9", map[string]any{"kind": "physical", "enabled": true})
+	env.put("instance=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
 	env.put("instance=lab/dns-update=ns2", map[string]any{"enabled": false, "interface": "eth9", "server": "192.0.2.53", "zone": "example.com"})
 	p := maps.Clone(pol)
 	p["dns-update"] = "ns2"
-	if rec := env.cfg("PUT", "instance=main/acme-proxy-policy=lan", p); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "instance=main/certificates/acme/policy=lan", p); rec.Code != http.StatusBadRequest {
 		t.Errorf("another VF's DNS update client accepted: %d %s", rec.Code, rec.Body)
 	}
-	env.put("instance=main/acme-proxy-policy=lan", pol)
-	env.patch("instance=main", map[string]any{"acme-proxy-enabled": true, "acme-proxy-certificate": "proxy", "acme-proxy-email": "admin@example.com"})
+	env.put("instance=main/certificates/acme/policy=lan", pol)
+	env.patch("instance=main", map[string]any{"certificates": map[string]any{"acme": map[string]any{"proxy": map[string]any{"enabled": true, "certificate": "proxy", "email": "admin@example.com"}}}})
 
 	doc, err := builder.Build(env.input(), 1)
 	if err != nil {
@@ -76,17 +76,17 @@ func TestACMEProxy(t *testing.T) {
 	}
 
 	// Renaming the host object rewrites the sources.
-	env.mustCfg("POST", "host=servers?action=rename", map[string]any{"keys": []string{"web-servers"}})
-	if got := env.node("instance=main/acme-proxy-policy=lan").LeafLists["sources"]; !slices.Equal(got, []string{"web-servers"}) {
+	env.mustCfg("POST", "objects/host=servers?action=rename", map[string]any{"keys": []string{"web-servers"}})
+	if got := env.node("instance=main/certificates/acme/policy=lan").LeafLists["sources"]; !slices.Equal(got, []string{"web-servers"}) {
 		t.Errorf("sources after rename: %v", got)
 	}
-	for _, path := range []string{"instance=main/dns-update=ns", "instance=main/certificate=proxy", "instance=main/acme-proxy-policy=lan"} {
+	for _, path := range []string{"instance=main/dns-update=ns", "instance=main/certificates/certificate=proxy", "instance=main/certificates/acme/policy=lan"} {
 		if rec := env.cfg("DELETE", path, nil); rec.Code != http.StatusBadRequest {
 			t.Errorf("delete %s: %d %s", path, rec.Code, rec.Body)
 		}
 	}
-	env.patch("instance=main", map[string]any{"acme-proxy-enabled": false})
-	env.mustCfg("DELETE", "instance=main/acme-proxy-policy=lan", nil)
+	env.patch("instance=main", map[string]any{"certificates": map[string]any{"acme": map[string]any{"proxy": map[string]any{"enabled": false}}}})
+	env.mustCfg("DELETE", "instance=main/certificates/acme/policy=lan", nil)
 }
 
 // A policy may get its names upstream by HTTP-01 on an interface instead
@@ -94,21 +94,21 @@ func TestACMEProxy(t *testing.T) {
 func TestACMEProxyHTTP01(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=lan", map[string]any{"kind": "physical", "ipv4-mode": "static", "addresses": []string{"192.168.1.1/24"}, "enabled": true, "acme-proxy-serve": true})
-	env.put("instance=main/interface=wan", map[string]any{"kind": "physical", "ipv4-mode": "static", "addresses": []string{"198.51.100.1/24"}, "enabled": true})
+	env.put("instance=main/interface=lan", map[string]any{"type": "physical", "ipv4-mode": "static", "addresses": []string{"192.168.1.1/24"}, "enabled": true, "acme-proxy-serve": true})
+	env.put("instance=main/interface=wan", map[string]any{"type": "physical", "ipv4-mode": "static", "addresses": []string{"198.51.100.1/24"}, "enabled": true})
 	env.vf("lab")
-	env.put("instance=lab/interface=eth9", map[string]any{"kind": "physical", "enabled": true})
+	env.put("instance=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
 
 	pol := map[string]any{"enabled": true, "challenge": "http-01", "domains": []string{"*.web.example.com"}, "sources": []string{"192.168.1.0/24"}}
 	for _, ifc := range []any{nil, "eth9"} {
 		pol["interface"] = ifc
-		if rec := env.cfg("PUT", "instance=main/acme-proxy-policy=web", pol); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "instance=main/certificates/acme/policy=web", pol); rec.Code != http.StatusBadRequest {
 			t.Errorf("interface %v: %d %s", ifc, rec.Code, rec.Body)
 		}
 	}
 	pol["interface"] = "wan"
-	env.put("instance=main/acme-proxy-policy=web", pol)
-	env.patch("instance=main", map[string]any{"acme-proxy-enabled": true})
+	env.put("instance=main/certificates/acme/policy=web", pol)
+	env.patch("instance=main", map[string]any{"certificates": map[string]any{"acme": map[string]any{"proxy": map[string]any{"enabled": true}}}})
 
 	doc, err := builder.Build(env.input(), 1)
 	if err != nil {
@@ -136,8 +136,8 @@ func TestACMEProxyHTTP01(t *testing.T) {
 	}
 	// Back to DNS-01: the interface is dropped.
 	env.put("instance=main/dns-update=ns", map[string]any{"enabled": false, "interface": "lan", "server": "192.0.2.53", "zone": "example.com"})
-	env.patch("instance=main/acme-proxy-policy=web", map[string]any{"challenge": "dns-01", "dns-update": "ns"})
-	if got := env.node("instance=main/acme-proxy-policy=web"); got.Leaf("interface") != "" || got.Leaf("dns-update") != "ns" {
+	env.patch("instance=main/certificates/acme/policy=web", map[string]any{"challenge": "dns-01", "dns-update": "ns"})
+	if got := env.node("instance=main/certificates/acme/policy=web"); got.Leaf("interface") != "" || got.Leaf("dns-update") != "ns" {
 		t.Errorf("after DNS-01: %+v", got.Leaves)
 	}
 }

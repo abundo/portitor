@@ -31,9 +31,9 @@ func TestImportNftables(t *testing.T) {
 	env := newEnv(t)
 	env.srv.newAgent = func(*models.Firewall) (agentAPI, error) { return parseAgent{}, nil }
 	env.host("main")
-	env.post("instance=main/interface", map[string]any{"kind": "physical", "name": "wan", "enabled": true})
-	env.post("instance=main/interface", map[string]any{"kind": "physical", "name": "lan", "enabled": true})
-	env.post("instance=main/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "wan", "enabled": true})
+	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "lan", "enabled": true})
+	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 
 	count := func(model any) int {
 		v := env.view()

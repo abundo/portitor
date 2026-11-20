@@ -59,7 +59,7 @@ commit now
 
 	// An edit in the CLI, then one in the GUI: the commit has both.
 	cliScript(t, cenv, "configure\ninstance "+host.Name+" interface lo1 description cli\n")
-	env.put("instance="+host.Name+"/interface=lo2", map[string]any{"kind": "loopback", "enabled": true, "ipv4-mode": "static"})
+	env.put("instance="+host.Name+"/interface=lo2", map[string]any{"type": "loopback", "enabled": true, "ipv4-mode": "static"})
 	out = cliScript(t, cenv, "configure\ndiff flat\ncommit stay\n")
 	if strings.Contains(out, "pending") {
 		cliScript(t, cenv, "confirm\n")
@@ -131,7 +131,7 @@ func TestNETCONFOverSSH(t *testing.T) {
 	if err := env.srv.ensureDefaultInstance(); err != nil {
 		t.Fatal(err)
 	}
-	host := env.instanceRow("")
+	env.instanceRow("")
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	dir := t.TempDir()
@@ -181,7 +181,7 @@ func TestNETCONFOverSSH(t *testing.T) {
 	read() // hello
 	io.WriteString(in, `<hello xmlns="urn:ietf:params:xml:ns:netconf:base:1.0"><capabilities><capability>urn:ietf:params:netconf:base:1.0</capability></capabilities></hello>]]>]]>`)
 	r := send(`<rpc xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="1"><edit-config><target><candidate/></target><config>` +
-		`<instance xmlns="urn:portitor:config"><name>` + host.Name + `</name><interface><name>lo7</name><kind>loopback</kind><addresses>10.77.0.1/32</addresses></interface></instance>` +
+		`<interface xmlns="urn:portitor:config"><name>lo7</name><type>loopback</type><addresses>10.77.0.1/32</addresses></interface>` +
 		`</config></edit-config></rpc>`)
 	if !strings.Contains(r, "<ok/>") {
 		t.Fatalf("edit-config: %s", r)
@@ -201,21 +201,21 @@ func TestNETCONFOverSSH(t *testing.T) {
 	// output, and one refused.
 	action := func(id, inner string) string {
 		return send(`<rpc xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="` + id + `"><action xmlns="urn:ietf:params:xml:ns:yang:1">` +
-			`<instance xmlns="urn:portitor:config"><name>` + host.Name + `</name>` + inner + `</instance></action></rpc>`)
+			inner + `</action></rpc>`)
 	}
-	if r := action("3", `<certificate><name>n1</name><generate><domains>n1.example.com</domains><days>30</days></generate></certificate>`); !strings.Contains(r, "<ok/>") {
+	if r := action("3", `<certificates xmlns="urn:portitor:config"><certificate><name>n1</name><generate><domains>n1.example.com</domains><days>30</days></generate></certificate></certificates>`); !strings.Contains(r, "<ok/>") {
 		t.Errorf("generate: %s", r)
 	}
 	send(`<rpc xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="4"><edit-config><target><candidate/></target><config>` +
-		`<instance xmlns="urn:portitor:config"><name>` + host.Name + `</name><interface><name>wg7</name><kind>wireguard</kind></interface></instance>` +
+		`<interface xmlns="urn:portitor:config"><name>wg7</name><type>wireguard</type></interface>` +
 		`</config></edit-config></rpc>`)
-	if r := action("5", `<interface><name>wg7</name><wg-rekey/></interface>`); !strings.Contains(r, `<wg-public-key xmlns="urn:portitor:config">`) {
+	if r := action("5", `<vpn xmlns="urn:portitor:config"><wireguard><interface>wg7</interface><rekey/></wireguard></vpn>`); !strings.Contains(r, `<public-key xmlns="urn:portitor:config">`) {
 		t.Errorf("wg-rekey: %s", r)
 	}
-	if r := action("6", `<interface><name>lo7</name><wg-rekey/></interface>`); !strings.Contains(r, "<rpc-error>") || !strings.Contains(r, "not a WireGuard interface") {
+	if r := action("6", `<vpn xmlns="urn:portitor:config"><wireguard><interface>lo7</interface><rekey/></wireguard></vpn>`); !strings.Contains(r, "<rpc-error>") {
 		t.Errorf("wg-rekey of a loopback: %s", r)
 	}
-	if r := action("7", `<certificate><name>n2</name><generate><days>0</days></generate></certificate>`); !strings.Contains(r, "invalid-value") {
+	if r := action("7", `<certificates xmlns="urn:portitor:config"><certificate><name>n2</name><generate><days>0</days></generate></certificate></certificates>`); !strings.Contains(r, "invalid-value") {
 		t.Errorf("generate with days 0: %s", r)
 	}
 }
@@ -259,7 +259,7 @@ func TestCLIInstanceRoles(t *testing.T) {
 	env.do("PUT", "/api/roles/"+itoa(r.ID), map[string]any{"members": []map[string]any{{"user_id": ann, "level": "admin"}}})
 	ops := env.create("/api/roles", map[string]any{"name": "ops", "instances": []string{"lab"}})
 
-	cliScript(t, cenv, "configure\nrename instance lab to lab2\n")
+	cliScript(t, cenv, "configure\nrename virtual-firewall lab to lab2\n")
 	roles := env.roles()
 	if got := roles["vf-lab2"]; got.ID != r.ID || len(got.Members) != 1 || got.Instance == nil || *got.Instance != "lab2" {
 		t.Errorf("renamed: %+v", roles)
@@ -268,9 +268,7 @@ func TestCLIInstanceRoles(t *testing.T) {
 		t.Errorf("grant: %v", g)
 	}
 
-	var fw models.Firewall
-	fw = env.firstFirewall()
-	cliScript(t, cenv, "configure\ninstance shop firewall "+fw.Name+"\n")
+	cliScript(t, cenv, "configure\nvirtual-firewall shop description shop\n")
 	if _, ok := env.roles()["vf-shop"]; !ok {
 		t.Errorf("no role for a virtual firewall made in the CLI: %v", env.roles())
 	}

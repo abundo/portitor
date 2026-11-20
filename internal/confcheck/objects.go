@@ -23,15 +23,15 @@ import (
 // starts with.
 
 func init() {
-	register("/host", hook{check: checkHost})
-	register("/address-list", hook{check: checkAddressList})
-	register("/ip-list", hook{normalize: normalizeIPList, check: checkIPList})
-	register("/service", hook{normalize: normalizeService, check: checkService})
-	register("/port-name", hook{normalize: normalizePortName, check: checkPortName})
-	register("/object-folder", hook{normalize: normalizeFolder, check: checkFolder})
+	register("/objects/host", hook{check: checkHost})
+	register("/objects/address-list", hook{check: checkAddressList})
+	register("/objects/ip-list", hook{normalize: normalizeIPList, check: checkIPList})
+	register("/objects/service", hook{normalize: normalizeService, check: checkService})
+	register("/objects/port-name", hook{normalize: normalizePortName, check: checkPortName})
+	register("/objects/folder", hook{normalize: normalizeFolder, check: checkFolder})
 	register("/task", hook{normalize: normalizeTask, check: checkTask})
-	register("/instance/rate-limit", hook{normalize: normalizeRateLimit, check: checkRateLimit})
-	register("/syslog-server", hook{check: checkSyslogServer})
+	register("/virtual-firewall/firewall/rate-limit/rate", hook{normalize: normalizeRateLimit, check: checkRateLimit})
+	register("/log/syslog-server", hook{check: checkSyslogServer})
 }
 
 func checkHost(c *Ctx, o *datastore.Node) []error {
@@ -40,7 +40,7 @@ func checkHost(c *Ctx, o *datastore.Node) []error {
 	if !netobj.ValidName(name) {
 		errs = append(errs, fail("name: letters, digits, _ . -, starting with a letter, at most 63 characters (not \"default\" or \"any\")"))
 	}
-	if c.T.Root.Entry("address-list", []string{name}) != nil {
+	if c.T.Root.EntryAt("objects/address-list", []string{name}) != nil {
 		errs = append(errs, fail("name: an address list is named %s", name))
 	}
 	if len(o.LeafLists["addresses"]) == 0 {
@@ -52,11 +52,11 @@ func checkHost(c *Ctx, o *datastore.Node) []error {
 // nameSet is the hosts and address lists of the tree, for netobj.
 func nameSet(c *Ctx) netobj.Set {
 	var objs []models.AddressObject
-	for _, o := range c.T.Root.Lists["host"] {
+	for _, o := range c.T.Root.ListAt("objects/host") {
 		objs = append(objs, models.AddressObject{Name: o.Leaf("name"), Addresses: o.LeafLists["addresses"]})
 	}
 	var lists []models.AddressList
-	for _, l := range c.T.Root.Lists["address-list"] {
+	for _, l := range c.T.Root.ListAt("objects/address-list") {
 		lists = append(lists, models.AddressList{Name: l.Leaf("name"), Entries: l.LeafLists["entries"]})
 	}
 	return netobj.New(objs, lists...)
@@ -68,7 +68,7 @@ func checkAddressList(c *Ctx, l *datastore.Node) []error {
 	if !netobj.ValidName(name) {
 		errs = append(errs, fail("name: letters, digits, _ . -, starting with a letter, at most 63 characters (not \"default\" or \"any\")"))
 	}
-	if c.T.Root.Entry("host", []string{name}) != nil {
+	if c.T.Root.EntryAt("objects/host", []string{name}) != nil {
 		errs = append(errs, fail("name: a host is named %s", name))
 	}
 	entries := l.LeafLists["entries"]
@@ -88,8 +88,8 @@ func normalizeIPList(c *Ctx, l *datastore.Node) error {
 	if old := c.old(l); old != nil && old.Leaf("name") != l.Leaf("name") {
 		from, to := fwconfig.IPListRef+old.Leaf("name"), fwconfig.IPListRef+l.Leaf("name")
 		for _, in := range instances(c.T) {
-			for _, list := range []string{"rule", "policy-route"} {
-				for _, r := range in.Lists[list] {
+			for _, list := range []string{"firewall/rules/rule", "routing/policy-route"} {
+				for _, r := range in.ListAt(list) {
 					for _, leaf := range []string{"src-addrs", "dst-addrs"} {
 						for i, v := range r.LeafLists[leaf] {
 							if v == from {
@@ -205,7 +205,7 @@ func normalizePortName(c *Ctx, p *datastore.Node) error {
 	}
 	from, to := old.Leaf("name"), p.Leaf("name")
 	for _, in := range instances(c.T) {
-		for _, n := range in.Lists["nat-rule"] {
+		for _, n := range in.ListAt("firewall/nat/rule") {
 			ports, ok := n.Leaves["dst-ports"]
 			if !ok {
 				continue
@@ -248,7 +248,7 @@ func normalizeFolder(c *Ctx, f *datastore.Node) error {
 			return fail("parent: a folder can't be inside itself")
 		}
 		seen[id] = true
-		p := c.T.Root.Entry("object-folder", []string{id})
+		p := c.T.Root.EntryAt("objects/folder", []string{id})
 		if p == nil {
 			break
 		}
@@ -267,7 +267,7 @@ func normalizeTask(c *Ctx, t *datastore.Node) error {
 	// Without a firewall, the host's: the one that is no HA secondary.
 	if t.Leaf("firewall") == "" {
 		var fws []string
-		for _, f := range c.T.Root.Lists["firewall"] {
+		for _, f := range c.T.Root.ListAt("system/firewall") {
 			if f.Leaf("cluster-primary") == "" {
 				fws = append(fws, f.Leaf("name"))
 			}
@@ -303,7 +303,7 @@ func normalizeRateLimit(c *Ctx, l *datastore.Node) error {
 		}
 	} else if svc := l.Leaf("service"); svc != "" {
 		// One rate limit per service: the seeded one.
-		for _, o := range l.Parent.Lists["rate-limit"] {
+		for _, o := range l.Parent.Lists["rate"] {
 			if o != l && o.Leaf("service") == svc {
 				clear(l, "service")
 			}
@@ -336,7 +336,7 @@ func checkRateLimit(c *Ctx, l *datastore.Node) []error {
 			errs = append(errs, fail("shape: this is a service's rate limit, which polices; it can't shape"))
 		}
 		n := 0
-		for _, o := range instanceOf(l).Lists["rate-limit"] {
+		for _, o := range instanceOf(l).ListAt("firewall/rate-limit/rate") {
 			if on(o, "shape") {
 				n++
 			}
@@ -364,7 +364,7 @@ func checkSyslogServer(c *Ctx, s *datastore.Node) []error {
 	if errs := fwconfig.CheckSyslogServer(srv); len(errs) > 0 {
 		return []error{fail("%s", strings.Join(errs, "; "))}
 	}
-	for _, o := range s.Parent.Lists["syslog-server"] {
+	for _, o := range s.Parent.ListAt("log/syslog-server") {
 		if o != s && o.Leaf("address") == s.Leaf("address") && o.Leaf("protocol") == s.Leaf("protocol") && (num(o, "port") == port || (o.Leaf("port") == "" && port == fwconfig.SyslogPort)) {
 			return []error{fail("there is a syslog server %s port %s/%d already", srv.Address, srv.Protocol, port)}
 		}
@@ -377,9 +377,9 @@ var portNameRe = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,62}$`)
 // The services with a rate limit of their own: the instance's leaf that
 // switches it on, and the rate limit's name and description.
 var serviceRateLimits = []struct{ service, leaf, name, description string }{
-	{"dns", "dns-rate-limit", "dns server", "What comes in to the DNS server"},
-	{"dhcp", "dhcp-rate-limit", "dhcp server", "What comes in to the DHCP server"},
-	{"ntp", "ntp-rate-limit", "ntp server", "What comes in to the NTP server"},
+	{"dns", "dns-server/rate-limit", "dns server", "What comes in to the DNS server"},
+	{"dhcp", "dhcp-server/rate-limit", "dhcp server", "What comes in to the DHCP server"},
+	{"ntp", "ntp/rate-limit", "ntp server", "What comes in to the NTP server"},
 }
 
 // seedInstance gives a new virtual firewall its services' rate limits,
@@ -392,8 +392,8 @@ func seedInstance(c *Ctx, in *datastore.Node) error {
 	if err := ensureServiceRateLimits(c, in, nil); err != nil {
 		return err
 	}
-	if len(in.Lists["rule"]) == 0 {
-		r := in.AddEntry(in.S.Child("rule"), map[string]string{"id": strconv.FormatUint(nextRuleID(c), 10)})
+	if len(in.ListAt("firewall/rules/rule")) == 0 {
+		r := in.AddEntryAt("firewall/rules/rule", map[string]string{"id": strconv.FormatUint(nextRuleID(c), 10)})
 		set(r, "chain", fwconfig.ChainOutput)
 		set(r, "action", fwconfig.ActionAccept)
 		set(r, "description", "allow all output")
@@ -407,16 +407,15 @@ func seedInstance(c *Ctx, in *datastore.Node) error {
 // fwconfig.DefaultServiceRate Mbit/s of connections, named after the
 // service, or with a number when that name is taken.
 func ensureServiceRateLimits(c *Ctx, in, old *datastore.Node) error {
-	s := in.S.Child("rate-limit")
 	for _, sv := range serviceRateLimits {
 		if !on(in, sv.leaf) || (old != nil && on(old, sv.leaf)) || serviceLimit(in, sv.service) != nil {
 			continue
 		}
 		name := sv.name
-		for k := 2; in.Entry("rate-limit", []string{name}) != nil; k++ {
+		for k := 2; in.EntryAt("firewall/rate-limit/rate", []string{name}) != nil; k++ {
 			name = fmt.Sprintf("%s %d", sv.name, k)
 		}
-		l := in.AddEntry(s, map[string]string{"name": name})
+		l := in.AddEntryAt("firewall/rate-limit/rate", map[string]string{"name": name})
 		set(l, "description", sv.description)
 		set(l, "service", sv.service)
 		set(l, "rate", strconv.Itoa(fwconfig.DefaultServiceRate))
@@ -429,7 +428,7 @@ func ensureServiceRateLimits(c *Ctx, in, old *datastore.Node) error {
 
 // serviceLimit is the instance's rate limit of the service, or nil.
 func serviceLimit(in *datastore.Node, service string) *datastore.Node {
-	for _, l := range in.Lists["rate-limit"] {
+	for _, l := range in.ListAt("firewall/rate-limit/rate") {
 		if l.Leaf("service") == service {
 			return l
 		}
@@ -456,7 +455,7 @@ func nextRuleID(c *Ctx) uint64 {
 			continue
 		}
 		for _, in := range instances(t) {
-			for _, r := range in.Lists["rule"] {
+			for _, r := range in.ListAt("firewall/rules/rule") {
 				if id, _ := strconv.ParseUint(r.Leaf("id"), 10, 32); id > max {
 					max = id
 				}
@@ -470,12 +469,12 @@ func nextRuleID(c *Ctx) uint64 {
 // folder of its kind.
 func checkFolder(c *Ctx, f *datastore.Node) []error {
 	var errs []error
-	for _, o := range c.T.Root.Lists["object-folder"] {
+	for _, o := range c.T.Root.ListAt("objects/folder") {
 		if o != f && o.Leaf("kind") == f.Leaf("kind") && o.Leaf("name") == f.Leaf("name") && o.Leaf("parent") == f.Leaf("parent") {
 			errs = append(errs, fail("name: there is a folder %s here already", f.Leaf("name")))
 		}
 	}
-	if p := c.T.Root.Entry("object-folder", []string{f.Leaf("parent")}); p != nil && p.Leaf("kind") != f.Leaf("kind") {
+	if p := c.T.Root.EntryAt("objects/folder", []string{f.Leaf("parent")}); p != nil && p.Leaf("kind") != f.Leaf("kind") {
 		errs = append(errs, fail("parent: a folder of %s, not %s", p.Leaf("kind"), f.Leaf("kind")))
 	}
 	return errs
@@ -483,7 +482,7 @@ func checkFolder(c *Ctx, f *datastore.Node) []error {
 
 // checkItemFolder: an item is in a folder of its kind.
 func checkItemFolder(c *Ctx, e *datastore.Node, kind string) []error {
-	if f := c.T.Root.Entry("object-folder", []string{e.Leaf("folder")}); f != nil && f.Leaf("kind") != kind {
+	if f := c.T.Root.EntryAt("objects/folder", []string{e.Leaf("folder")}); f != nil && f.Leaf("kind") != kind {
 		return []error{fail("folder: a folder of %s, not %s", f.Leaf("kind"), kind)}
 	}
 	return nil

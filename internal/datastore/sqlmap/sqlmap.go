@@ -34,6 +34,10 @@ type Mapping struct {
 	// host's instance row), nil without one. The lists below it with a
 	// px:parent-column are its children; those without are of no row.
 	rootTable *table
+	// via are the lists of no table whose entries stand for the entry their
+	// key leaf names as the parent of the rows below them (px:parent-via:
+	// ipam vrf <name> for the VRF's row).
+	via map[*schema.Node]*schema.Node
 }
 
 type table struct {
@@ -42,9 +46,40 @@ type table struct {
 	singleton int64
 	parent    *table // the nearest table above; nil at the root
 	parentCol string
-	position  string
-	cols      []*col
-	jsons     []*jsonCol
+	// dir are the containers between the parent's row (or the root) and
+	// the list: a list moved into a container stays the row's child.
+	dir      []string
+	position string
+	cols     []*col
+	jsons    []*jsonCol
+	// container: the table's row is a container's (px:table on a
+	// container that is no px:singleton), there when the container is.
+	container bool
+	// fixed are columns of constant values (px:fixed "version=2;vrf_id="),
+	// nil for an empty one.
+	fixed map[string]any
+	// inherit are columns whose values are the nearest row's above that
+	// has them (px:inherit "vrf_id": a neighbour's VRF, its BGP block's).
+	inherit []string
+	// fromParent are columns whose values are a leaf of the nearest entry
+	// above (px:from-parent "destination=prefix": a next hop's route's).
+	fromParent map[string]string
+	// fromParentRef are columns whose values are the row id of what a
+	// leafref leaf of the nearest entry above that has it names
+	// (px:from-parent-ref "vrf_id=name": a VRF's static route's VRF).
+	fromParentRef map[string]string
+	// extras are lists whose entries' leaves are columns of the row of the
+	// entry they name (px:same-row-as: vpn wireguard <interface>).
+	extras []*extra
+}
+
+// extra is a list whose entries add columns to the rows of the entries
+// their key leaf names (px:same-row-as).
+type extra struct {
+	list  *schema.Node
+	leaf  *schema.Node // the key leaf, a leafref to t's list
+	cols  []*col
+	jsons []*jsonCol
 }
 
 type colKind uint8
@@ -56,7 +91,10 @@ const (
 )
 
 type col struct {
-	leaf      *schema.Node
+	leaf *schema.Node
+	// dir are the containers between the row's entry and the leaf: a
+	// leaf of a container is a column of the entry's row.
+	dir       []string
 	column    string
 	kind      colKind
 	target    *table // ref: the referenced list's table
@@ -66,15 +104,18 @@ type col struct {
 
 type jsonCol struct {
 	list   *schema.Node
+	dir    []string
 	column string
 	isMap  bool
 }
 
 // New maps the schema's tables.
 func New(root *schema.Node) (*Mapping, error) {
-	m := &Mapping{root: root, byList: map[*schema.Node]*table{}}
-	var walk func(s *schema.Node, parent *table) error
-	walk = func(s *schema.Node, parent *table) error {
+	m := &Mapping{root: root, byList: map[*schema.Node]*table{}, via: map[*schema.Node]*schema.Node{}}
+	var sameRow []*schema.Node
+	// above are the tables above, nearest last (px:parent-table).
+	var walk func(s *schema.Node, parent *table, dir []string, above []*table) error
+	walk = func(s *schema.Node, parent *table, dir []string, above []*table) error {
 		for _, c := range s.Children {
 			if !c.IsDir() || c.State {
 				continue
@@ -87,14 +128,80 @@ func New(root *schema.Node) (*Mapping, error) {
 				if _, nested := c.Ext["json-map"]; nested {
 					continue
 				}
-				if err := walk(c, parent); err != nil {
+				if leaf := c.Ext["same-row-as"]; leaf != "" {
+					sameRow = append(sameRow, c)
+					// Its entries stand for the entry they name as the
+					// parent of the rows below them too (its peers).
+					if k := c.Child(leaf); k != nil {
+						m.via[c] = k
+					}
+				}
+				if leaf := c.Ext["parent-via"]; leaf != "" {
+					k := c.Child(leaf)
+					if k == nil {
+						return fmt.Errorf("%s: px:parent-via names no leaf", c.Path())
+					}
+					m.via[c] = k
+				}
+				if err := walk(c, parent, append(slices.Clone(dir), c.Name), above); err != nil {
 					return err
 				}
 				continue
 			}
-			t := &table{s: c, name: name, parent: parent, parentCol: c.Ext["parent-column"], position: c.Ext["position"]}
+			t := &table{s: c, name: name, parent: parent, parentCol: c.Ext["parent-column"], position: c.Ext["position"], dir: dir}
 			if id, ok := c.Ext["singleton"]; ok {
 				t.singleton, _ = strconv.ParseInt(id, 10, 64)
+			} else if c.Kind == schema.Container {
+				t.container = true
+			}
+			if pt := c.Ext["parent-table"]; pt != "" {
+				t.parent = nil
+				for i := len(above) - 1; i >= 0; i-- {
+					if above[i].name == pt {
+						t.parent = above[i]
+						break
+					}
+				}
+				if t.parent == nil {
+					for _, x := range m.tables {
+						if x.name == pt {
+							t.parent = x // a table elsewhere (px:parent-via's)
+						}
+					}
+				}
+				if t.parent == nil {
+					return fmt.Errorf("%s: px:parent-table %s is not above it", c.Path(), pt)
+				}
+			}
+			if f := c.Ext["fixed"]; f != "" {
+				t.fixed = map[string]any{}
+				for kv := range strings.SplitSeq(f, ";") {
+					k, v, _ := strings.Cut(kv, "=")
+					if v == "" {
+						t.fixed[k] = nil
+					} else if n, err := strconv.ParseInt(v, 10, 64); err == nil {
+						t.fixed[k] = n
+					} else {
+						t.fixed[k] = v
+					}
+				}
+			}
+			if f := c.Ext["inherit"]; f != "" {
+				t.inherit = strings.Fields(f)
+			}
+			if f := c.Ext["from-parent-ref"]; f != "" {
+				t.fromParentRef = map[string]string{}
+				for kv := range strings.SplitSeq(f, ";") {
+					k, v, _ := strings.Cut(kv, "=")
+					t.fromParentRef[k] = v
+				}
+			}
+			if f := c.Ext["from-parent"]; f != "" {
+				t.fromParent = map[string]string{}
+				for kv := range strings.SplitSeq(f, ";") {
+					k, v, _ := strings.Cut(kv, "=")
+					t.fromParent[k] = v
+				}
 			}
 			if t.parent != nil && t.parent == m.rootTable && t.parentCol == "" {
 				t.parent = nil
@@ -104,7 +211,7 @@ func New(root *schema.Node) (*Mapping, error) {
 			}
 			m.tables = append(m.tables, t)
 			m.byList[c] = t
-			if err := walk(c, t); err != nil {
+			if err := walk(c, t, nil, append(slices.Clone(above), t)); err != nil {
 				return err
 			}
 		}
@@ -115,27 +222,101 @@ func New(root *schema.Node) (*Mapping, error) {
 		m.tables = append(m.tables, m.rootTable)
 		m.byList[root] = m.rootTable
 	}
-	if err := walk(root, m.rootTable); err != nil {
+	var top []*table
+	if m.rootTable != nil {
+		top = []*table{m.rootTable}
+	}
+	if err := walk(root, m.rootTable, nil, top); err != nil {
 		return nil, err
 	}
 	for _, t := range m.tables {
-		for _, c := range t.s.Children {
-			switch {
-			case c.State:
-			case c.Kind == schema.Leaf || c.Kind == schema.LeafList:
-				cl, err := m.column(c)
-				if err != nil {
-					return nil, err
-				}
-				t.cols = append(t.cols, cl)
-			case c.Ext["json"] != "":
-				t.jsons = append(t.jsons, &jsonCol{list: c, column: c.Ext["json"]})
-			case c.Ext["json-map"] != "":
-				t.jsons = append(t.jsons, &jsonCol{list: c, column: c.Ext["json-map"], isMap: true})
+		if err := m.collect(t, t.s, nil); err != nil {
+			return nil, err
+		}
+	}
+	// The lists whose leaves are another entry's row's columns.
+	for _, l := range sameRow {
+		k := l.Child(l.Ext["same-row-as"])
+		if k == nil || len(k.Type.Leafrefs()) == 0 {
+			return nil, fmt.Errorf("%s: px:same-row-as names no leafref", l.Path())
+		}
+		tgt := datastore.LeafrefTarget(k, k.Type.Leafrefs()[0])
+		t := m.byList[tgt.Parent]
+		if tgt == nil || t == nil {
+			return nil, fmt.Errorf("%s: px:same-row-as: no table's entry", l.Path())
+		}
+		x := &extra{list: l, leaf: k}
+		tmp := &table{s: l}
+		if err := m.collect(tmp, l, nil); err != nil {
+			return nil, err
+		}
+		for _, c := range tmp.cols {
+			if c.leaf != k {
+				x.cols = append(x.cols, c)
+			}
+		}
+		x.jsons = tmp.jsons
+		t.extras = append(t.extras, x)
+	}
+	return m, nil
+}
+
+// collect gives t the columns of s's leaves and JSON lists, and of those
+// of its containers that are no table (dir the containers' names).
+func (m *Mapping) collect(t *table, s *schema.Node, dir []string) error {
+	for _, c := range s.Children {
+		switch {
+		case c.State:
+		case c.Kind == schema.Leaf || c.Kind == schema.LeafList:
+			cl, err := m.column(c)
+			if err != nil {
+				return err
+			}
+			cl.dir = dir
+			t.cols = append(t.cols, cl)
+		case c.Ext["json"] != "":
+			t.jsons = append(t.jsons, &jsonCol{list: c, column: c.Ext["json"], dir: dir})
+		case c.Ext["json-map"] != "":
+			t.jsons = append(t.jsons, &jsonCol{list: c, column: c.Ext["json-map"], isMap: true, dir: dir})
+		case c.Kind == schema.Container && c.Ext["table"] == "":
+			if err := m.collect(t, c, append(slices.Clone(dir), c.Name)); err != nil {
+				return err
 			}
 		}
 	}
-	return m, nil
+	return nil
+}
+
+// dirNode is the container dir below n, nil when it isn't there.
+func dirNode(n *datastore.Node, dir []string) *datastore.Node {
+	for _, name := range dir {
+		if n == nil {
+			return nil
+		}
+		n = n.Containers[name]
+	}
+	return n
+}
+
+// ensureDir is the container dir below n, made where missing.
+func ensureDir(n *datastore.Node, dir []string) *datastore.Node {
+	for _, name := range dir {
+		n = n.AddContainer(n.S.Child(name))
+	}
+	return n
+}
+
+// pruneDirs removes the containers below n left empty (no tables').
+func pruneDirs(n *datastore.Node) {
+	for name, c := range n.Containers {
+		if c.S.Ext["table"] != "" {
+			continue
+		}
+		pruneDirs(c)
+		if c.Empty() {
+			delete(n.Containers, name)
+		}
+	}
 }
 
 func (m *Mapping) column(s *schema.Node) (*col, error) {
@@ -149,8 +330,10 @@ func (m *Mapping) column(s *schema.Node) (*col, error) {
 		return c, nil
 	}
 	c.column = idCol
-	if len(s.Type.Leafrefs()) == 0 {
-		// A plain leaf in a column of another name.
+	if len(s.Type.Leafrefs()) == 0 || s.Kind == schema.LeafList || !strings.HasSuffix(idCol, "_id") {
+		// A plain leaf (or a leaf-list, names in JSON; or a leafref whose
+		// column holds the name, not a row id: not *_id) in a column of
+		// another name.
 		return c, nil
 	}
 	var path string
@@ -173,7 +356,7 @@ type Index map[*datastore.Node]int64
 // its path ends at.
 func keyOf(tgt *datastore.Node, leaf *schema.Node) string {
 	// The first of its paths whose leaf tgt has (a link's end: an
-	// instance's name, or the host's host-name).
+	// instance's name, or the host's hostname).
 	for _, p := range leaf.Type.Leafrefs() {
 		parts := strings.Split(p, "/")
 		if v, ok := tgt.Leaves[parts[len(parts)-1]]; ok {
@@ -348,7 +531,7 @@ func pathKey(root *schema.Node, n *datastore.Node) string {
 func (m *Mapping) columns(t *table, tree *datastore.Tree, e *datastore.Node, pos int, idx Index, strict bool) (map[string]any, error) {
 	out := map[string]any{}
 	if t.parent != nil {
-		pid, ok := idx[parentEntry(e)]
+		pid, ok := idx[m.parentEntry(tree, t, e)]
 		if !ok {
 			return nil, fmt.Errorf("%s: its parent has no row", pathKey(m.root, e))
 		}
@@ -358,12 +541,17 @@ func (m *Mapping) columns(t *table, tree *datastore.Tree, e *datastore.Node, pos
 		out[t.position] = int64(pos)
 	}
 	for _, c := range t.cols {
-		v, set := e.Leaves[c.leaf.Name]
+		var v string
+		var set bool
+		var vs []string
+		if d := dirNode(e, c.dir); d != nil {
+			v, set = d.Leaves[c.leaf.Name]
+			vs = d.LeafLists[c.leaf.Name]
+		}
 		switch c.kind {
 		case plain:
 			out[c.column] = columnValue(c, v, set)
 		case leafList:
-			vs := e.LeafLists[c.leaf.Name]
 			if vs == nil {
 				vs = []string{}
 			}
@@ -372,7 +560,21 @@ func (m *Mapping) columns(t *table, tree *datastore.Tree, e *datastore.Node, pos
 		}
 	}
 	for _, j := range t.jsons {
-		out[j.column] = jsonColumn(e, j)
+		out[j.column] = jsonColumn(dirNode(e, j.dir), j)
+	}
+	for k, v := range t.fixed {
+		out[k] = v
+	}
+	for col, leaf := range t.fromParent {
+		for p := e.Parent; p != nil; p = p.Parent {
+			if p.IsEntry() {
+				out[col] = p.Leaves[leaf]
+				break
+			}
+		}
+	}
+	if err := m.fromParentRefs(t, tree, e, idx, strict, out); err != nil {
+		return nil, err
 	}
 	r, err := m.refColumns(t, tree, e, idx, strict)
 	if err != nil {
@@ -384,8 +586,54 @@ func (m *Mapping) columns(t *table, tree *datastore.Tree, e *datastore.Node, pos
 	return out, nil
 }
 
-// parentEntry is the entry or singleton above e that has a row.
-func parentEntry(e *datastore.Node) *datastore.Node { return e.Parent }
+// fromParentRefs sets out's px:from-parent-ref columns of e.
+func (m *Mapping) fromParentRefs(t *table, tree *datastore.Tree, e *datastore.Node, idx Index, strict bool, out map[string]any) error {
+	for col, leaf := range t.fromParentRef {
+		out[col] = nil
+		for p := e.Parent; p != nil; p = p.Parent {
+			s := p.S.Child(leaf)
+			if !p.IsEntry() || s == nil || len(s.Type.Leafrefs()) == 0 {
+				continue
+			}
+			tgt := tree.Referenced(p, s, p.Leaves[leaf])
+			if tgt == nil {
+				return fmt.Errorf("%s: %q doesn't name a %s", pathKey(m.root, p)+"/"+leaf, p.Leaves[leaf], s.Name)
+			}
+			if id, ok := idx[tgt]; ok {
+				out[col] = id
+			} else if strict {
+				return fmt.Errorf("%s: %s has no row", pathKey(m.root, e), pathKey(m.root, tgt))
+			} else {
+				out[col] = int64(0)
+			}
+			break
+		}
+	}
+	return nil
+}
+
+// parentEntry is the entry or container above e whose row is the parent
+// row of e's table t: above the containers it may be in, and the rows of
+// other tables (px:parent-table); an entry of a px:parent-via list stands
+// for the entry it names.
+func (m *Mapping) parentEntry(tree *datastore.Tree, t *table, e *datastore.Node) *datastore.Node {
+	for p := e.Parent; p != nil; p = p.Parent {
+		if k := m.via[p.S]; k != nil && p.IsEntry() {
+			return tree.Referenced(p, k, p.Leaves[k.Name])
+		}
+		if p.Parent == nil {
+			return p
+		}
+		pt := m.byList[p.S]
+		if pt == nil || (!p.IsEntry() && !pt.container && pt.singleton == 0) {
+			continue
+		}
+		if t == nil || t.parent == nil || pt == t.parent || pt.name == t.parent.name {
+			return p
+		}
+	}
+	return nil
+}
 
 // refColumns are the columns of e's references to other entries. Without
 // strict, a reference to an entry without a row yet is NULL (or 0).
@@ -395,12 +643,20 @@ func (m *Mapping) refColumns(t *table, tree *datastore.Tree, e *datastore.Node, 
 		if c.kind != ref {
 			continue
 		}
-		v, set := e.Leaves[c.leaf.Name]
+		var v string
+		var set bool
+		if d := dirNode(e, c.dir); d != nil {
+			v, set = d.Leaves[c.leaf.Name]
+		}
 		if !set || (c.nullValue != "" && v == c.nullValue) {
 			out[c.column] = nil
 			continue
 		}
-		tgt := tree.Referenced(e, c.leaf, v)
+		holder := e
+		if d := dirNode(e, c.dir); d != nil {
+			holder = d
+		}
+		tgt := tree.Referenced(holder, c.leaf, v)
 		if tgt == nil {
 			return nil, fmt.Errorf("%s: %q doesn't name a %s", pathKey(m.root, e)+"/"+c.leaf.Name, v, c.target.s.Name)
 		}
@@ -440,7 +696,10 @@ func typed(s *schema.Node, v string) any {
 }
 
 func jsonColumn(e *datastore.Node, j *jsonCol) string {
-	es := e.Lists[j.list.Name]
+	var es []*datastore.Node
+	if e != nil {
+		es = e.Lists[j.list.Name]
+	}
 	if j.isMap {
 		obj := map[string]string{}
 		for _, x := range es {
@@ -532,6 +791,7 @@ func (m *Mapping) Rows(tree *datastore.Tree, ids IDs) (map[string][]Row, Index, 
 			idx[e] = r.id
 		}
 	})
+	rowOf := map[*datastore.Node]Row{}
 	var walk func(n *datastore.Node) error
 	walk = func(n *datastore.Node) error {
 		for _, s := range n.S.Children {
@@ -545,12 +805,26 @@ func (m *Mapping) Rows(tree *datastore.Tree, ids IDs) (map[string][]Row, Index, 
 						return err
 					}
 				}
+				// A list of no table (px:parent-via, px:same-row-as): the
+				// tables below its entries.
+				if s.Kind == schema.List && s.Ext["json"] == "" && s.Ext["json-map"] == "" {
+					for _, e := range n.Lists[s.Name] {
+						if err := walk(e); err != nil {
+							return err
+						}
+					}
+				}
 				continue
 			}
 			var nodes []*datastore.Node
-			if t.singleton != 0 {
+			switch {
+			case t.singleton != 0:
 				nodes = []*datastore.Node{n.Containers[s.Name]}
-			} else {
+			case t.container:
+				if c := n.Containers[s.Name]; c != nil {
+					nodes = []*datastore.Node{c}
+				}
+			default:
 				nodes = n.Lists[s.Name]
 			}
 			for pos, e := range nodes {
@@ -564,6 +838,7 @@ func (m *Mapping) Rows(tree *datastore.Tree, ids IDs) (map[string][]Row, Index, 
 				}
 				row["id"] = idx[e]
 				entries = append(entries, entry{e, t, row})
+				rowOf[e] = row
 				if err := walk(e); err != nil {
 					return err
 				}
@@ -582,6 +857,7 @@ func (m *Mapping) Rows(tree *datastore.Tree, ids IDs) (map[string][]Row, Index, 
 		}
 		row["id"] = idx[tree.Root]
 		entries = append(entries, entry{tree.Root, t, row})
+		rowOf[tree.Root] = row
 	}
 	if err := walk(tree.Root); err != nil {
 		return nil, nil, err
@@ -594,9 +870,108 @@ func (m *Mapping) Rows(tree *datastore.Tree, ids IDs) (map[string][]Row, Index, 
 		for k, v := range refs {
 			e.row[k] = v
 		}
+		if err := m.fromParentRefs(e.t, tree, e.n, idx, true, e.row); err != nil {
+			return nil, nil, err
+		}
+	}
+	// The columns other lists' entries give a row (px:same-row-as).
+	for _, t := range m.tables {
+		for _, x := range t.extras {
+			var each func(n *datastore.Node) error
+			each = func(n *datastore.Node) error {
+				return m.eachOf(n, x.list, func(xe *datastore.Node) error {
+					tgt := tree.Referenced(xe, x.leaf, xe.Leaves[x.leaf.Name])
+					row := rowOf[tgt]
+					if row == nil {
+						return fmt.Errorf("%s: %q names no %s", pathKey(m.root, xe), xe.Leaves[x.leaf.Name], t.s.Name)
+					}
+					for _, c := range x.cols {
+						d := dirNode(xe, c.dir)
+						var v string
+						var set bool
+						var vs []string
+						if d != nil {
+							v, set = d.Leaves[c.leaf.Name]
+							vs = d.LeafLists[c.leaf.Name]
+						}
+						switch c.kind {
+						case plain:
+							row[c.column] = columnValue(c, v, set)
+						case leafList:
+							if vs == nil {
+								vs = []string{}
+							}
+							b, _ := json.Marshal(vs)
+							row[c.column] = string(b)
+						case ref:
+							if !set || (c.nullValue != "" && v == c.nullValue) {
+								row[c.column] = nil
+								continue
+							}
+							r := tree.Referenced(d, c.leaf, v)
+							if r == nil {
+								return fmt.Errorf("%s: %q doesn't name a %s", pathKey(m.root, xe)+"/"+c.leaf.Name, v, c.target.s.Name)
+							}
+							row[c.column] = idx[r]
+						}
+					}
+					for _, j := range x.jsons {
+						row[j.column] = jsonColumn(dirNode(xe, j.dir), j)
+					}
+					return nil
+				})
+			}
+			if err := each(tree.Root); err != nil {
+				return nil, nil, err
+			}
+		}
+	}
+	// The columns a row takes from the rows above it (px:inherit), in
+	// order: those above have theirs.
+	for _, e := range entries {
+		for _, col := range e.t.inherit {
+			for p := e.n.Parent; p != nil; p = p.Parent {
+				if r := rowOf[p]; r != nil {
+					if v, ok := r[col]; ok {
+						e.row[col] = v
+						break
+					}
+				}
+			}
+		}
 		out[e.t.name] = append(out[e.t.name], e.row)
 	}
 	return out, idx, nil
+}
+
+// eachOf calls fn for every entry of the list s in the tree below n.
+func (m *Mapping) eachOf(n *datastore.Node, s *schema.Node, fn func(*datastore.Node) error) error {
+	for _, c := range n.S.Children {
+		if c.State {
+			continue
+		}
+		switch {
+		case c == s:
+			for _, e := range n.Lists[c.Name] {
+				if err := fn(e); err != nil {
+					return err
+				}
+			}
+		case c.Kind == schema.Container:
+			if x := n.Containers[c.Name]; x != nil {
+				if err := m.eachOf(x, s, fn); err != nil {
+					return err
+				}
+			}
+		case c.Kind == schema.List:
+			for _, e := range n.Lists[c.Name] {
+				if err := m.eachOf(e, s, fn); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // Tables are the tables (lists of rows) the tree maps onto.
@@ -642,6 +1017,26 @@ func (m *Mapping) Columns(tbl string) []string {
 		}
 		for _, j := range t.jsons {
 			add(j.column)
+		}
+		for _, k := range slices.Sorted(maps.Keys(t.fixed)) {
+			add(k)
+		}
+		for _, k := range t.inherit {
+			add(k)
+		}
+		for _, k := range slices.Sorted(maps.Keys(t.fromParent)) {
+			add(k)
+		}
+		for _, k := range slices.Sorted(maps.Keys(t.fromParentRef)) {
+			add(k)
+		}
+		for _, x := range t.extras {
+			for _, c := range x.cols {
+				add(c.column)
+			}
+			for _, j := range x.jsons {
+				add(j.column)
+			}
 		}
 	}
 	return out

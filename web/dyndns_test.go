@@ -15,9 +15,9 @@ import (
 func TestDynDNS(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 	env.vf("lab")
-	env.put("instance=lab/interface=eth9", map[string]any{"kind": "physical", "enabled": true})
+	env.put("instance=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
 
 	const secret = "c2VjcmV0c2VjcmV0c2VjcmV0"
 	client := map[string]any{
@@ -110,7 +110,7 @@ func TestDynDNS(t *testing.T) {
 func TestDNSUpdateProvider(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 
 	const token = "cf-token-secret"
 	settings := func(m map[string]string) []map[string]any {
@@ -178,7 +178,7 @@ func TestDNSUpdateProvider(t *testing.T) {
 func TestDynDNSRecordsReplace(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 	env.put("instance=main/dns-update=home", map[string]any{"enabled": false, "interface": "eth0", "server": "192.0.2.53", "zone": "example.com"})
 	path := "instance=main/dns-update=home/record"
 	for what, body := range map[string][]map[string]any{

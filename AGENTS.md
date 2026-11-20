@@ -92,17 +92,18 @@ inside the program, units, function or set names; those go in `dev/`.
   and HA pairs over SSH, proxies each at `/fw/<name>/` with its pinned certificate,
   and can be an HA pair's witness. The code map is in
   [dev/arch-portal.md](dev/arch-portal.md).
-- **Firewalls** (the global list `firewall` of the tree, `web/firewalls.go`, Admin → Firewalls; `firewallsResource`, a `treeResource` committed on write; each one's generation is runtime, `records.Generations`, in `sessions.json`; instances' and tasks' `firewall` leaves are leafrefs, so a rename follows; a backup keeps this installation's own, a replica's copy takes the primary's whole): the hosts
+- **Firewalls** (the global list `system firewall` of the tree, `web/firewalls.go`, Admin → Firewalls; `firewallsResource`, a `treeResource` committed on write; each one's generation is runtime, `records.Generations`, in `sessions.json`; tasks' `firewall` leaves are leafrefs, so a rename follows; a backup keeps this installation's own, a replica's copy takes the primary's whole): the hosts
   portitor-config deploys to, each with its agent (URL, token, fingerprint) and its
   `generation`: its own firewall, and its HA secondary. The agent URL is the host's address on the network; a
   portitor-config reaches its own agent, the one with its agent's fingerprint, at
   its `agent_url` (`Server.agentURL`), so the replica's copy of the rows works too. A
   configuration is one firewall's and its HA secondary's (`prepareFirewall` refuses a
   second firewall of its own); its host, the default instance, is the configuration's
-  top level (see Configuration tree), named `host-name` when the first firewall is
-  made (`addDefaultInstanceTo`), on the firewall that is no secondary (confview sets
-  its row's `firewall_id`). Every virtual firewall is on one (`instance/firewall`). A
-  link joins instances on one firewall (an end may be the host, by its `host-name`), a task runs on one (`tasks.firewall_id`), known NICs are per firewall,
+  top level (see Configuration tree), named `hostname` when the first firewall is
+  made (`addDefaultInstanceTo`). Every virtual firewall runs on the configuration's
+  firewall, the one that is no secondary: no leaf names it (confview sets every
+  instance row's `firewall_id`, `instancesOn`). A
+  link joins instances on one firewall (an end may be the host, by its `hostname`), a task runs on one (`tasks.firewall_id`), known NICs are per firewall,
   and IP lists go to all. A proxy for one instance asks its firewall's agent
   (`instanceAgent`); the live views (status, leases, neighbours, routes, routing
   protocols, counters) ask all of them and merge (`fromAll`; an unreachable one is
@@ -182,10 +183,21 @@ inside the program, units, function or set names; those go in `dev/`.
   two-factor codes, the login limits), with their access by path (`treeAccess`), and
   NETCONF as its `netconf` subsystem (`internal/netconf`, sharing the candidate and
   the locks). The firewall's host (the default instance) is the tree's top level
-  (since 1.1.0; `yang/portitor-system.yang` grouping `host`: `host-name`, the
-  `vf-settings` leaves and the lists a virtual firewall has), and the virtual
-  firewalls are the `instance` list, whose `vf-dns-templates` the host has not: its
-  DNS templates are the firewall's (`firewall-services`). The module's `px:table
+  (since 1.1.0; `yang/portitor-system.yang` grouping `host`: `hostname` and the
+  grouping `vf-config`), and the virtual firewalls are the `virtual-firewall` list
+  (`datastore.VFList`; `instance` before 1.1.0), whose `dns-server` holds
+  `vf-dns-templates` where the host's holds the firewall's. The tree is grouped by
+  function (since 1.1.0; `dev/design-functional-tree.md`): `dns-resolver`,
+  `dns-server`, `dhcp-server`, `ntp`, `snmp`, `log`, `firewall { rules rate-limit nat
+  nat64 }`, `routing` (`vrf`, `static [vrf] route <prefix> next-hop|interface`, `bgp`
+  with `vrf <name>` blocks inside, `ospf`, `ospf3`, `isis` likewise, `bfd`, `vrrp`,
+  `policy-route`, the policy lists), `ipam` (`vrf <name>` for a VRF's), `vpn
+  { wireguard openvpn }` (an interface's VPN settings by its name), `certificates`,
+  and at the top `objects`, `aaa { user role directory }`, `system { firewall }` (with
+  the state). Code reads it by path: `Node.ListAt("firewall/rules/rule")`,
+  `LeafAt`, `EntryAt`, `AddEntryAt`, `EnsureAt`; confcheck's routing blocks by
+  `blockOf`/`vrfOf`/`protocolOf` (a protocol container is checked with its virtual
+  firewall, `routingBlocks`), a VPN entry with its interface (`vpnOf`). The module's `px:table
   "instances"` makes the top level the host's row (`sqlmap` `rootTable`, path key
   `/`; its lists with a `px:parent-column` are its children, those without of no
   row); leafrefs from a list both have to a top-level list are absolute
@@ -194,7 +206,7 @@ inside the program, units, function or set names; those go in `dev/`.
   instance or the top level (`isHost`), `vfOf` its instance alone; web's `instPath`,
   `instNode`, `instNodes` (`web/host.go`) and the GUI's `instPath`/`instAt`
   (`api/config.js`) name either by name. Until 1.2.0 a path may name the host as
-  `instance <host-name>` (`Tree.HostPath`, in every edit and find; an edit's
+  `instance <hostname>` (`Tree.HostPath`, in every edit and find; an edit's
   `Tree.Deprecated` warns in the API and the CLI). A tree of 1.0.0 (the host as the
   instance with `is-default`) is migrated where a whole tree is read
   (`datastore.Migrate`, `hostToRoot`, in `Tree.UnmarshalJSON`: the candidate, kept
@@ -775,7 +787,17 @@ the certificate portitor-config serves, chosen under Settings
   commits, backups, bundles and replica copies, which have it: since production
   (1.0.0) such a change needs a migration on read (`datastore.Migrate`, as
   `hostToRoot` and `haToCluster`), old CLI/API paths kept or translated for a release,
-  and a test. A renamed node carries `px:was "<old name>"`: `schema.Node.Renamed`
+  and a test. A node moved below containers carries `px:moved-from "<old name>"`
+  (its name before as a child of its entry or the top level): `schema.Node.Moved`
+  gives the moves one table, which drives the migration of stored trees
+  (`moveObject`, last of `datastore.Migrate`), the kept ids (`MoveIDPaths`) and the
+  CLI's old paths (`movedChain`; what isn't a move, the routing lists of every VRF's,
+  `oldRouting`); a regrouping that is no move is its own migration
+  (`routingGroups`). `sqlmap` maps a container's leaves onto its entry's row, and
+  maps by `px:fixed`, `px:inherit`, `px:from-parent`, `px:from-parent-ref`,
+  `px:parent-table`, `px:parent-via` and `px:same-row-as` (see
+  `portitor-extensions.yang`) what the tree groups otherwise than the rows; those
+  tables are written through the tree, not by `sqlmap.Adder` (`writable`). A renamed node carries `px:was "<old name>"`: `schema.Node.Renamed`
   finds it, so CLI paths (`childOf`), API paths (`datastore.RenamedPath`, in
   `configRequest` and `Tree.HostPath`), API bodies (`mergeObject`, a value through
   `renamedValue`) and the agent's state fields (`fillObject`) take the old name, with

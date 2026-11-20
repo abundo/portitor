@@ -35,8 +35,10 @@
 #
 # "Never both open" is checked on samples: each firewall writes its gate's
 # state every 100 ms (a systemd unit, /root/gate-samples), and the samples of
-# the two are compared by their clocks (kvmclock, the same host). A sample is
-# evidence, not a proof. Logs in build/vm-{fw1,fw2,mgr}. KEEP=1 leaves the
+# the two are compared by their clocks, each corrected by its offset from the
+# host's (they differ by up to seconds). fw2 counts as open at a sample of
+# fw1's when its samples on both sides are open, so an overlap shorter than
+# a sampling interval goes unseen: evidence, not a proof. Logs in build/vm-{fw1,fw2,mgr}. KEEP=1 leaves the
 # virtual machines running; REUSE=1 installs nothing when the disks of an
 # earlier run's installs are there (build/vm-*/pristine.qcow2); ONLY="baseline
 # netns" runs those scenarios alone (setup always runs). Needs what
@@ -188,28 +190,39 @@ settled() {
 log "Waiting for the cluster to settle"
 settled 300 || die "the cluster did not settle"
 deadline=$((SECONDS + 120))
-until witnessed fw1 && witnessed fw2; do
-	((SECONDS < deadline)) || die "the witness is not heard by both firewalls"
+# witness_seen is the witness's last vote: the active host's alone.
+until witnessed fw1; do
+	((SECONDS < deadline)) || die "the witness's vote doesn't reach fw1"
 	sleep 3
 done
-ok "fw1 active, fw2 standby, the witness heard by both"
+ok "fw1 active, fw2 standby, fw1 holding the witness's vote"
 
 # --- samples of the gates ----------------------------------------------------
-SAMPLER='while :; do n=$(nft list table netdev portitor_gate 2>/dev/null | grep -c "policy accept"); echo "$(date +%s.%N) $n"; sleep 0.1; done'
+SAMPLER='while :; do n=$(nft list table netdev portitor_gate 2>/dev/null | grep -c "policy accept"); echo "$(date +%s.%N) $n"; sync /root/gate-samples; sleep 0.1; done'
 sample_start() {
 	for name in fw1 fw2; do
 		guest "$name" sh -c "systemctl stop gate-sampler 2>/dev/null; rm -f /root/gate-samples; systemd-run --quiet --unit=gate-sampler sh -c '$SAMPLER >>/root/gate-samples'" ||
 			echo "      no sampler on $name" >&2
 	done
 }
+# offset NAME: how far NAME's clock is ahead of the host's, in seconds, to
+# within the guest agent's round trip.
+offset() {
+	local t0 g t1
+	t0=$(date +%s.%N); g=$(guest "$1" date +%s.%N); t1=$(date +%s.%N)
+	python3 -I -c "import sys; print(float(sys.argv[2]) - (float(sys.argv[1]) + float(sys.argv[3])) / 2)" "$t0" "$g" "$t1"
+}
+# The samples are synced as they come: the watchdog's reset would lose them.
 # sample_check WHAT: fails WHAT if the samples show both gates open at once.
 sample_check() {
 	for name in fw1 fw2; do
 		guest "$name" systemctl stop gate-sampler 2>/dev/null || true
 		guest "$name" cat /root/gate-samples >"build/vm-$name/gate-samples" 2>/dev/null || : >"build/vm-$name/gate-samples"
 	done
-	local out
-	if out=$(python3 -I - build/vm-fw1/gate-samples build/vm-fw2/gate-samples <<'EOF'
+	local out slug=${1// /-} off1 off2
+	off1=$(offset fw1) off2=$(offset fw2)
+	for name in fw1 fw2; do cp "build/vm-$name/gate-samples" "build/vm-$name/gate-samples-$slug"; done
+	if out=$(python3 -I - "build/vm-fw1/gate-samples-$slug" "build/vm-fw2/gate-samples-$slug" "$off1" "$off2" <<'EOF'
 import bisect, sys
 def load(p):
     rows = []
@@ -220,7 +233,10 @@ def load(p):
         except ValueError:
             pass
     return rows
-a, b = load(sys.argv[1]), load(sys.argv[2])
+# The guests' clocks differ (by more than a second): each to the host's.
+def shift(rows, off):
+    return [(t - off, o) for t, o in rows]
+a, b = shift(load(sys.argv[1]), float(sys.argv[3])), shift(load(sys.argv[2]), float(sys.argv[4]))
 if not a or not b:
     sys.exit("no samples")
 bt = [t for t, _ in b]
@@ -229,9 +245,11 @@ for t, open_a in a:
     if not open_a:
         continue
     i = bisect.bisect_right(bt, t) - 1
-    # fw2's latest sample, if it is recent: a host that stopped sampling
-    # (reset) is not known to be open.
-    if i >= 0 and t - bt[i] < 0.3 and b[i][1]:
+    # fw2 open at t: its samples on both sides of t are open, close by (a
+    # host that stopped sampling, reset, is not known to be open). One side
+    # alone is not: a handover closes one and opens the other within a
+    # sampling interval.
+    if 0 <= i < len(b) - 1 and b[i][1] and b[i + 1][1] and bt[i + 1] - bt[i] < 0.5:
         both.append(t)
 print(f"{len(a)} and {len(b)} samples, both open in {len(both)}")
 sys.exit(1 if both else 0)
@@ -239,7 +257,7 @@ EOF
 	); then
 		ok "$1: never both open ($out)"
 	else
-		fail "$1: both gates open ($out; build/vm-fw*/gate-samples)"
+		fail "$1: both gates open ($out; build/vm-fw*/gate-samples-$slug)"
 	fi
 }
 
@@ -274,8 +292,9 @@ if wants baseline; then
 	silent_start fw2
 	sleep 15
 	silent_check fw2 "standby"
-	pconfig fw1 api POST /api/config/candidate/firewall=fw1?action=check '{}' >build/vm-fw1/check.json 2>&1 &&
-		! grep -q '"fail"' build/vm-fw1/check.json && ok "the cluster's check passes" ||
+	# fw1's firewall is "firewall", the name setup gives the first one.
+	pconfig fw1 api GET '/api/config/candidate/system/firewall=firewall?action=check' >build/vm-fw1/check.json 2>&1 &&
+		grep -q '"failover-ready": *true' build/vm-fw1/check.json && ok "the cluster's check passes" ||
 		fail "the cluster's check (build/vm-fw1/check.json)"
 fi
 
@@ -371,7 +390,14 @@ if wants durability; then
 
 	log "durability: a commit the secondary copied, then the primary lost"
 	out=$(commit fw1 durability-a) || fail "commit on fw1: $out"
-	grep -q '"replicated": *true' <<<"$out" && ok "the commit is copied to fw2" || fail "the commit is not reported copied: $out"
+	# Not the answer's "replication": a console commit runs in a process of
+	# its own, which the replica's reports never reach. The copy itself:
+	deadline=$((SECONDS + 30))
+	until has_host fw2 durability-a; do
+		((SECONDS < deadline)) || { fail "fw2 has not copied the commit after 30 s"; break; }
+		sleep 2
+	done
+	has_host fw2 durability-a && ok "the commit is copied to fw2"
 	poweroff fw1
 	await fw2 active 60 || fail "fw2 did not take over from the powered-off fw1"
 	if out=$(pconfig fw2 promote 2>&1); then ok "fw2 promoted"; else fail "promote on fw2: $out"; fi

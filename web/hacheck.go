@@ -27,8 +27,8 @@ import (
 // on a firewall in no pair it says so.
 
 func init() {
-	registerAction("/firewall", "check", checkPair)
-	registerAction("/firewall", "test-switchover", testSwitchover)
+	registerAction("/system/firewall", "check", checkPair)
+	registerAction("/system/firewall", "test-switchover", testSwitchover)
 }
 
 // pairHost is what the check asks of each host.

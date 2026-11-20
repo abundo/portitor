@@ -10,7 +10,7 @@ import { useToast } from '@nuxt/ui/composables'
 import CrudPage from '@/components/CrudPage.vue'
 import EntriesEditor from '@/components/EntriesEditor.vue'
 import FormHeader from '@/components/FormHeader.vue'
-import { vfApi } from '@/api/config'
+import { routingBlocks, routingEntries } from '@/api/config'
 import { errMsg } from '@/api/http'
 import { usePageForm } from '@/composables/useFormGuard'
 import { useInstanceRefs } from '@/composables/useInstanceRefs'
@@ -26,8 +26,10 @@ const { store, ifaceList, ifaceNames, ifaceText } = useInstanceRefs()
 const { vrfName, vrfKey, inVrfKey } = useVrfChoice()
 // IS-IS is in the configuration tree: isis=<vrf or main>, and its
 // interfaces isis-interface=<name>.
-const isisConfig = vfApi('isis', ['vrf'])
-const isisInterfaces = vfApi('isis-interface')
+const isisConfig = routingBlocks(['isis'], ['interface'])
+const isisInterfaces = routingEntries(['isis'], 'interface', 'name', {
+  vrfOf: (r) => ifaceList.value.find((i) => i.name === r.name)?.vrf,
+})
 // inVrf reports whether an interface (or link end, in none) is in the VRF.
 const inVrf = (name) => (ifaceList.value.find((i) => i.name === name)?.vrf || '') === vrfName.value
 const readOnly = computed(() => !auth.canEdit)

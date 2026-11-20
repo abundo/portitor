@@ -36,13 +36,8 @@ func renumber(c *Ctx, i, old *datastore.Node) {
 func movePrefixSettings(c *Ctx, i *datastore.Node, from, to netip.Prefix) {
 	in := instanceOf(i)
 	// The interface's prefixes are its VRF's.
-	holder := in
-	if v := i.Leaf("vrf"); v != "" {
-		if holder = in.Entry("vrf", []string{v}); holder == nil {
-			return
-		}
-	}
-	src := holder.Entry("ipam-prefix", []string{from.String()})
+	holder := ipamHolder(in, i.Leaf("vrf"), false)
+	src := ipamPrefix(holder, from.String())
 	if src == nil || (!on(src, "dhcp-enabled") && !on(src, "ra-enabled")) {
 		return
 	}
@@ -51,9 +46,9 @@ func movePrefixSettings(c *Ctx, i *datastore.Node, from, to netip.Prefix) {
 			return // still served there
 		}
 	}
-	dst := holder.Entry("ipam-prefix", []string{to.String()})
+	dst := ipamPrefix(holder, to.String())
 	if dst == nil {
-		dst = holder.AddEntry(holder.S.Child("ipam-prefix"), map[string]string{"prefix": to.String()})
+		dst = addIpamPrefix(holder, to.String())
 	} else if on(dst, "dhcp-enabled") || on(dst, "ra-enabled") {
 		return // the new prefix has its own settings
 	}

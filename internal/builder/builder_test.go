@@ -90,6 +90,21 @@ func mustCreate(t *testing.T, db *testRecs, v any) {
 	setID(t, db, datastore.PathOf(n).String(tt.tree.Root.S), tbl, int64(id))
 }
 
+// mustJSON writes what the adder can't (the lists the tree groups by VRF
+// or prefix): an edit of the host's tree at path (a "/"-separated list
+// path), as RFC 7951 JSON.
+func mustJSON(t *testing.T, db *testRecs, path, body string) {
+	t.Helper()
+	tt := testTrees[db]
+	var p datastore.Path
+	for name := range strings.SplitSeq(path, "/") {
+		p = append(p, datastore.Elem{Name: name})
+	}
+	if err := tt.tree.EditJSON(p, datastore.EditMerge, []byte(body)); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+}
+
 func ptr(v uint) *uint { return &v }
 
 func TestBuildHome(t *testing.T) {
@@ -104,15 +119,16 @@ func TestBuildHome(t *testing.T) {
 	eth1 := models.Interface{InstanceID: main.ID, Name: "eth1", Kind: "physical", Enabled: true, Ipv4Mode: "static", DnsListen: true,
 		Addresses: models.StringList{"192.168.1.1/24"}}
 	priv, _, _ := wgkeys.Generate()
-	wg0 := models.Interface{InstanceID: main.ID, Name: "wg0", Kind: "wireguard", Enabled: true, Ipv4Mode: "static", WgPrivateKey: priv, WgListenPort: 51820,
+	wg0 := models.Interface{InstanceID: main.ID, Name: "wg0", Kind: "wireguard", Enabled: true, Ipv4Mode: "static",
 		Addresses: models.StringList{"10.99.0.1/24"}}
 	for _, i := range []*models.Interface{&eth0, &eth1, &wg0} {
 		mustCreate(t, db, i)
 	}
 	_, peerPub, _ := wgkeys.Generate()
-	mustCreate(t, db, &models.WgPeer{InterfaceID: wg0.ID, Name: "phone", Enabled: true, PublicKey: peerPub, AllowedIPs: models.StringList{"10.99.0.2/32"}})
 	_, oldPub, _ := wgkeys.Generate()
-	mustCreate(t, db, &models.WgPeer{InterfaceID: wg0.ID, Name: "old", Enabled: false, PublicKey: oldPub})
+	mustJSON(t, db, "vpn", `{"wireguard": [{"interface": "wg0", "private-key": "`+priv+`", "listen-port": 51820, "peer": [
+		{"name": "phone", "public-key": "`+peerPub+`", "allowed-ips": ["10.99.0.2/32"]},
+		{"name": "old", "enabled": false, "public-key": "`+oldPub+`"}]}]}`)
 
 	mustCreate(t, db, &models.IpamPrefix{InstanceID: main.ID, Prefix: "192.168.0.0/16"})
 	mustCreate(t, db, &models.IpamPrefix{InstanceID: main.ID, Prefix: "192.168.1.0/24", DhcpEnabled: true, DhcpRangeStart: "192.168.1.100", DhcpRangeEnd: "192.168.1.199"})
@@ -265,7 +281,7 @@ func TestBuildIPv6AndObjects(t *testing.T) {
 	}
 	mustCreate(t, db, &models.Rule{InstanceID: main.ID, Chain: "forward", DstAddrs: models.StringList{"nas"}, Services: models.StringList{"ssh"}, Action: "accept", Enabled: true})
 	mustCreate(t, db, &models.NatRule{InstanceID: main.ID, Kind: "dnat", InInterfaces: models.StringList{"eth0"}, Protocol: "tcp", DstPorts: "443", ToAddr: "nas", Enabled: true})
-	mustCreate(t, db, &models.Route{InstanceID: main.ID, Destination: "remote", Gateway: "upstream", Enabled: true})
+	mustJSON(t, db, "routing/static", `{"route": [{"prefix": "remote", "next-hop": [{"gateway": "upstream"}]}]}`)
 
 	doc, err := Build(input(t, db), 1)
 	if err != nil {
@@ -444,18 +460,12 @@ func TestBuildVRFRouting(t *testing.T) {
 	mustCreate(t, db, &blue)
 	mustCreate(t, db, &models.Interface{InstanceID: main.ID, Name: "eth1", Kind: "physical", Enabled: true, Ipv4Mode: "static", Addresses: models.StringList{"192.0.2.1/24"}})
 	mustCreate(t, db, &models.Interface{InstanceID: main.ID, Name: "eth2", Kind: "physical", Enabled: true, Ipv4Mode: "static", Addresses: models.StringList{"10.2.0.1/24"}, Vrf: "blue"})
-	mustCreate(t, db, &models.BgpConfig{InstanceID: main.ID, Enabled: true, Asn: 65000})
-	mustCreate(t, db, &models.BgpConfig{InstanceID: main.ID, VrfID: &blue.ID, Enabled: true, Asn: 65000, RouterID: "10.2.0.1"})
-	mustCreate(t, db, &models.BgpNeighbor{InstanceID: main.ID, Address: "192.0.2.2", Enabled: true, BgpPeerSettings: models.BgpPeerSettings{RemoteAs: "65001"}})
 	// The same address in the VRF is another neighbour.
-	mustCreate(t, db, &models.BgpNeighbor{InstanceID: main.ID, VrfID: &blue.ID, Address: "192.0.2.2", Enabled: true, BgpPeerSettings: models.BgpPeerSettings{RemoteAs: "65002"}})
-	for _, v := range []*uint{nil, &blue.ID} {
-		mustCreate(t, db, &models.OspfConfig{InstanceID: main.ID, VrfID: v, Version: 2, Enabled: true})
-	}
-	mustCreate(t, db, &models.OspfInterface{InstanceID: main.ID, Version: 2, Name: "eth1", Area: "0.0.0.0"})
-	mustCreate(t, db, &models.OspfInterface{InstanceID: main.ID, Version: 2, Name: "eth2", Area: "0.0.0.1"})
-	mustCreate(t, db, &models.IsisConfig{InstanceID: main.ID, VrfID: &blue.ID, Enabled: true, Net: "49.0001.0000.0000.0001.00"})
-	mustCreate(t, db, &models.IsisInterface{InstanceID: main.ID, Name: "eth2", IPv4: true})
+	mustJSON(t, db, "routing/bgp", `{"enabled": true, "autonomous-system": 65000, "neighbor": [{"address": "192.0.2.2", "peer-as": "65001"}],
+		"vrf": [{"name": "blue", "enabled": true, "autonomous-system": 65000, "router-id": "10.2.0.1", "neighbor": [{"address": "192.0.2.2", "peer-as": "65002"}]}]}`)
+	mustJSON(t, db, "routing/ospf", `{"enabled": true, "interface": [{"name": "eth1", "area": "0.0.0.0"}],
+		"vrf": [{"name": "blue", "enabled": true, "interface": [{"name": "eth2", "area": "0.0.0.1"}]}]}`)
+	mustJSON(t, db, "routing/isis", `{"vrf": [{"name": "blue", "enabled": true, "net": "49.0001.0000.0000.0001.00", "interface": [{"name": "eth2", "ipv4": true}]}]}`)
 
 	doc, err := Build(input(t, db), 1)
 	if err != nil {
@@ -503,7 +513,7 @@ func TestBuildDHCPInVRF(t *testing.T) {
 	mustCreate(t, db, &models.Interface{InstanceID: main.ID, Name: "eth1", Kind: "physical", Enabled: true, Ipv4Mode: "static", Addresses: models.StringList{"10.0.0.1/24"}})
 	mustCreate(t, db, &models.Interface{InstanceID: main.ID, Name: "eth2", Kind: "physical", Enabled: true, Ipv4Mode: "static", Vrf: "red", Addresses: models.StringList{"10.0.0.2/24"}})
 	mustCreate(t, db, &models.IpamPrefix{InstanceID: main.ID, Prefix: "10.0.0.0/24"})
-	mustCreate(t, db, &models.IpamPrefix{InstanceID: main.ID, VrfID: &red.ID, Prefix: "10.0.0.0/24", DhcpEnabled: true, DhcpRangeStart: "10.0.0.150", DhcpRangeEnd: "10.0.0.199"})
+	mustJSON(t, db, "ipam", `{"vrf": [{"name": "red", "prefix": [{"prefix": "10.0.0.0/24", "dhcp-enabled": true, "dhcp-range-start": "10.0.0.150", "dhcp-range-end": "10.0.0.199"}]}]}`)
 
 	doc, err := Build(input(t, db), 1)
 	if err != nil {

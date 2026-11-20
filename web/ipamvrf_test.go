@@ -17,13 +17,13 @@ import (
 func TestIpamVRF(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/vrf=red", map[string]any{"route-table": 10})
-	env.put("instance=main/vrf=blue", map[string]any{"route-table": 11})
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "enabled": true, "addresses": []string{"10.0.0.1/24"}})
-	env.put("instance=main/interface=eth2", map[string]any{"kind": "physical", "enabled": true, "vrf": "red", "addresses": []string{"10.0.0.2/24"}})
-	env.post("instance=main/ipam-prefix", map[string]any{"prefix": "10.0.0.0/24"})
-	env.post("instance=main/vrf=red/ipam-prefix", map[string]any{"prefix": "10.0.0.0/24", "description": "red's"})
-	env.post("instance=main/vrf=red/ipam-address", map[string]any{"address": "10.0.0.3"})
+	env.put("instance=main/routing/vrf=red", map[string]any{"route-table": 10})
+	env.put("instance=main/routing/vrf=blue", map[string]any{"route-table": 11})
+	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "enabled": true, "addresses": []string{"10.0.0.1/24"}})
+	env.put("instance=main/interface=eth2", map[string]any{"type": "physical", "enabled": true, "vrf": "red", "addresses": []string{"10.0.0.2/24"}})
+	env.post("instance=main/ipam/prefix", map[string]any{"prefix": "10.0.0.0/24"})
+	env.post("instance=main/ipam/vrf=red/prefix", map[string]any{"prefix": "10.0.0.0/24", "description": "red's"})
+	env.post("instance=main/ipam/vrf=red/address", map[string]any{"address": "10.0.0.3"})
 
 	rec := env.do("GET", "/api/ipam/tree?instance=main", nil)
 	var roots []struct {
@@ -45,34 +45,34 @@ func TestIpamVRF(t *testing.T) {
 	next := func(path string) string {
 		return env.do("GET", "/api/config/candidate/"+path+"?action=next-free", nil).Body.String()
 	}
-	if body := next("instance=main/vrf=red/ipam-prefix=10.0.0.0%2F24"); !strings.Contains(body, `"10.0.0.1"`) {
+	if body := next("instance=main/ipam/vrf=red/prefix=10.0.0.0%2F24"); !strings.Contains(body, `"10.0.0.1"`) {
 		t.Errorf("red's next free: %s", body)
 	}
-	if body := next("instance=main/ipam-prefix=10.0.0.0%2F24"); !strings.Contains(body, `"10.0.0.2"`) {
+	if body := next("instance=main/ipam/prefix=10.0.0.0%2F24"); !strings.Contains(body, `"10.0.0.2"`) {
 		t.Errorf("main's next free: %s", body)
 	}
 
 	// DHCP in one VRF only.
 	dhcp := map[string]any{"dhcp-enabled": true, "dhcp-range-start": "10.0.0.100", "dhcp-range-end": "10.0.0.199"}
-	env.patch("instance=main/vrf=red/ipam-prefix=10.0.0.0%2F24", dhcp)
-	if rec := env.cfg("PATCH", "instance=main/ipam-prefix=10.0.0.0%2F24", dhcp); rec.Code != http.StatusBadRequest {
+	env.patch("instance=main/ipam/vrf=red/prefix=10.0.0.0%2F24", dhcp)
+	if rec := env.cfg("PATCH", "instance=main/ipam/prefix=10.0.0.0%2F24", dhcp); rec.Code != http.StatusBadRequest {
 		t.Errorf("DHCP in two VRFs: %d", rec.Code)
 	}
 
 	// A new address of an interface in the VRF takes the VRF's prefix's
 	// DHCP settings along.
 	env.patch("instance=main/interface=eth2", map[string]any{"addresses": []string{"10.0.1.2/24"}})
-	if p := env.node("instance=main/vrf=red/ipam-prefix=10.0.1.0%2F24"); p == nil || !on(p, "dhcp-enabled") {
+	if p := env.node("instance=main/ipam/vrf=red/prefix=10.0.1.0%2F24"); p == nil || !on(p, "dhcp-enabled") {
 		t.Errorf("renumbered: %+v", p)
 	}
 
-	env.mustCfg("POST", "instance=main/vrf=red?action=rename", map[string]any{"keys": []string{"green"}})
-	if env.node("instance=main/vrf=green/ipam-prefix=10.0.1.0%2F24") == nil {
+	env.mustCfg("POST", "instance=main/routing/vrf=red?action=rename", map[string]any{"keys": []string{"green"}})
+	if env.node("instance=main/ipam/vrf=green/prefix=10.0.1.0%2F24") == nil {
 		t.Error("rename: the prefix is gone")
 	}
 	env.patch("instance=main/interface=eth2", map[string]any{"vrf": ""})
-	env.mustCfg("DELETE", "instance=main/vrf=green", nil)
-	if env.node("instance=main/ipam-prefix=10.0.0.0%2F24") == nil {
+	env.mustCfg("DELETE", "instance=main/routing/vrf=green", nil)
+	if env.node("instance=main/ipam/prefix=10.0.0.0%2F24") == nil {
 		t.Error("the prefix outside the VRFs went with the VRF")
 	}
 }

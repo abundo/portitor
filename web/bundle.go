@@ -19,6 +19,7 @@ import (
 	"github.com/abundo/portitor/internal/builder"
 	"github.com/abundo/portitor/internal/datastore"
 	"github.com/abundo/portitor/internal/fwconfig"
+	"github.com/abundo/portitor/internal/schema"
 	"github.com/abundo/portitor/models"
 )
 
@@ -44,7 +45,7 @@ const bundleFormat = 2
 
 // bundleShared are the top-level lists of objects shared by all
 // instances, which rules refer to by name, parents (folders) first.
-var bundleShared = []string{"object-folder", "host", "address-list", "service", "port-name", "ip-list"}
+var bundleShared = []string{"objects/folder", "objects/host", "objects/address-list", "objects/service", "objects/port-name", "objects/ip-list"}
 
 type Bundle struct {
 	Format int `json:"format"`
@@ -80,21 +81,23 @@ func exportBundle(tree *datastore.Tree, instance string) (*Bundle, error) {
 		}
 	}
 	out := datastore.New(tree.Root.S)
-	keep := map[string]bool{"instance": true, "link": true}
-	for _, l := range bundleShared {
-		keep[l] = true
-	}
+	keep := map[string]bool{datastore.VFList: true, "link": true}
 	all := tree.Clone()
 	for name := range all.Root.Lists {
 		if !keep[name] {
 			delete(all.Root.Lists, name)
 		}
 	}
+	// The shared objects are the objects container's, whole.
+	objects := all.Root.Containers["objects"]
 	all.Root.Containers = map[string]*datastore.Node{}
+	if objects != nil {
+		all.Root.Containers["objects"] = objects
+	}
 	all.Root.Leaves, all.Root.LeafLists = map[string]string{}, map[string][]string{}
-	all.Root.Lists["instance"] = slices.DeleteFunc(all.Root.Lists["instance"], func(e *datastore.Node) bool { return e.Leaf("name") != instance })
+	all.Root.Lists["virtual-firewall"] = slices.DeleteFunc(all.Root.Lists["virtual-firewall"], func(e *datastore.Node) bool { return e.Leaf("name") != instance })
 	if entry != nil {
-		all.Root.Lists["instance"] = []*datastore.Node{entry.Clone(all.Root)}
+		all.Root.Lists["virtual-firewall"] = []*datastore.Node{entry.Clone(all.Root)}
 	}
 	all.Root.Lists["link"] = slices.DeleteFunc(all.Root.Lists["link"], func(e *datastore.Node) bool {
 		return e.Leaf("instance-a") != instance && e.Leaf("instance-b") != instance
@@ -111,14 +114,18 @@ func exportBundle(tree *datastore.Tree, instance string) (*Bundle, error) {
 		for _, s := range n.S.Children {
 			v := n.Leaves[s.Name]
 			// An OpenVPN server's role is the installation's, left out.
-			if v == "" || len(s.Type.Leafrefs()) == 0 || s.Name == "ovpn-role" {
+			if v == "" || len(s.Type.Leafrefs()) == 0 || (s.Name == "role" && n.S.Name == "openvpn") {
 				continue
 			}
 			tg := tree.Referenced(n, s, v)
-			if tg == nil || tg.Parent != tree.Root || keep[tg.S.Name] || entry != nil && entry.S.Child(tg.S.Name) != nil {
+			if tg == nil || vfEntryOf(tg) != nil {
 				continue
 			}
-			if r := (bundleRef{tg.S.Name, v}); !slices.Contains(b.Refs, r) {
+			list := listPathOf(tg)
+			if keep[list] || strings.HasPrefix(list, "objects/") || entry != nil && entry.S.Find(list) != nil {
+				continue
+			}
+			if r := (bundleRef{list, v}); !slices.Contains(b.Refs, r) {
 				b.Refs = append(b.Refs, r)
 			}
 		}
@@ -165,7 +172,7 @@ func (s *Server) importBundle(work *datastore.Tree, b *Bundle, name string, fw *
 	// Folders by kind, parent and name, parents first; the entries that
 	// are in one follow the folder's id here.
 	folders := map[string]string{}
-	pending := slices.Clone(src.Root.Lists["object-folder"])
+	pending := slices.Clone(src.Root.ListAt("objects/folder"))
 	for len(pending) > 0 {
 		var later []*datastore.Node
 		for _, f := range pending {
@@ -178,7 +185,7 @@ func (s *Server) importBundle(work *datastore.Tree, b *Bundle, name string, fw *
 				}
 			}
 			var have *datastore.Node
-			for _, h := range work.Root.Lists["object-folder"] {
+			for _, h := range work.Root.ListAt("objects/folder") {
 				if h.Leaf("kind") == f.Leaf("kind") && h.Leaf("name") == f.Leaf("name") && h.Leaf("parent") == parent {
 					have = h
 				}
@@ -193,7 +200,7 @@ func (s *Server) importBundle(work *datastore.Tree, b *Bundle, name string, fw *
 					obj["parent"] = parent
 				}
 				body, _ := json.Marshal(obj)
-				if err := work.EditJSON(datastore.Path{{Name: "object-folder"}}, datastore.EditCreate, body); err != nil {
+				if err := work.EditJSON(listPath("objects/folder"), datastore.EditCreate, body); err != nil {
 					return err
 				}
 				folders[f.Leaf("id")] = strconv.FormatUint(id, 10)
@@ -208,7 +215,7 @@ func (s *Server) importBundle(work *datastore.Tree, b *Bundle, name string, fw *
 	}
 	// The shared objects: the same here, or added.
 	for _, list := range bundleShared[1:] {
-		for _, e := range src.Root.Lists[list] {
+		for _, e := range src.Root.ListAt(list) {
 			if f := e.Leaf("folder"); f != "" {
 				e.Leaves["folder"] = folders[f]
 			}
@@ -216,25 +223,29 @@ func (s *Server) importBundle(work *datastore.Tree, b *Bundle, name string, fw *
 			if err != nil {
 				return err
 			}
-			if have := work.Root.Entry(list, e.Keys()); have != nil {
+			if have := work.Root.EntryAt(list, e.Keys()); have != nil {
 				mine, err := datastore.NodeJSON(have, datastore.JSONOptions{Secrets: true})
 				if err != nil {
 					return err
 				}
 				if !bytes.Equal(mine, data) {
-					return &bundleConflict{fmt.Sprintf("%s %s exists here with other values", list, strings.Join(e.Keys(), " "))}
+					return &bundleConflict{fmt.Sprintf("%s %s exists here with other values", strings.ReplaceAll(list, "/", " "), strings.Join(e.Keys(), " "))}
 				}
 				continue
 			}
-			if err := work.EditJSON(datastore.Path{{Name: list}}, datastore.EditCreate, data); err != nil {
+			if err := work.EditJSON(listPath(list), datastore.EditCreate, data); err != nil {
 				return err
 			}
 		}
 	}
 	// The firewall's entries it names.
 	for _, r := range b.Refs {
-		if work.Root.Entry(r.List, []string{r.Name}) == nil {
-			return &bundleConflict{fmt.Sprintf("it uses the firewall's %s %s, which is not here", strings.ReplaceAll(r.List, "-", " "), r.Name)}
+		list := r.List
+		if m := work.Root.S.Moved(list); m != nil {
+			list = schemaListPath(m) // a bundle of 1.0.0
+		}
+		if work.Root.EntryAt(list, []string{r.Name}) == nil {
+			return &bundleConflict{fmt.Sprintf("it uses the firewall's %s %s, which is not here", strings.ReplaceAll(list, "/", " "), r.Name)}
 		}
 	}
 
@@ -246,11 +257,11 @@ func (s *Server) importBundle(work *datastore.Tree, b *Bundle, name string, fw *
 			return bad("virtual firewalls are turned off (Settings)")
 		}
 	}
-	in.Leaves["name"], in.Leaves["firewall"] = name, fw.Name
-	for _, ifc := range in.Lists["interface"] {
+	in.Leaves["name"] = name
+	for _, o := range in.ListAt("vpn/openvpn") {
 		// The roles are this installation's: an OpenVPN server that
 		// required one lets no one in until one is chosen.
-		delete(ifc.Leaves, "ovpn-role")
+		delete(o.Leaves, "role")
 	}
 	// New ids for the lists keyed by one.
 	var rekey error
@@ -276,7 +287,7 @@ func (s *Server) importBundle(work *datastore.Tree, b *Bundle, name string, fw *
 		if err := entryAsHost(work, in, name); err != nil {
 			return err
 		}
-	} else if err := work.EditJSON(datastore.Path{{Name: "instance"}}, datastore.EditCreate, data); err != nil {
+	} else if err := work.EditJSON(datastore.Path{{Name: datastore.VFList}}, datastore.EditCreate, data); err != nil {
 		return err
 	}
 	// Links to an instance that is here by name, unless there already.
@@ -367,7 +378,7 @@ func (s *Server) handleImportBundle(c *echo.Context) error {
 	}
 	warn(c, ws)
 	ctx := c.Request().Context()
-	id, _, err := s.entryID(ctx, datastore.Path{{Name: "instance", Keys: []string{name}}})
+	id, _, err := s.entryID(ctx, datastore.Path{{Name: datastore.VFList, Keys: []string{name}}})
 	if err != nil {
 		return err
 	}
@@ -388,4 +399,45 @@ func (s *Server) bundleFirewall(id uint) (*models.Firewall, error) {
 		return nil, bad("firewall: no such firewall")
 	}
 	return fw, nil
+}
+
+// listPath is the path of the list at path ("objects/host"), through its
+// containers.
+func listPath(path string) datastore.Path {
+	var p datastore.Path
+	for name := range strings.SplitSeq(path, "/") {
+		p = append(p, datastore.Elem{Name: name})
+	}
+	return p
+}
+
+// listPathOf is the path of the list of the entry e from its virtual
+// firewall's entry or the top level ("dns-server/soa-template").
+func listPathOf(e *datastore.Node) string {
+	names := []string{e.S.Name}
+	for n := e.Parent; n != nil && n.Parent != nil && !n.IsEntry(); n = n.Parent {
+		names = append(names, n.S.Name)
+	}
+	slices.Reverse(names)
+	return strings.Join(names, "/")
+}
+
+// schemaListPath is listPathOf of the list s.
+func schemaListPath(s *schema.Node) string {
+	names := []string{s.Name}
+	for n := s.Parent; n != nil && n.Parent != nil && n.Kind != schema.List; n = n.Parent {
+		names = append(names, n.Name)
+	}
+	slices.Reverse(names)
+	return strings.Join(names, "/")
+}
+
+// vfEntryOf is the virtual firewall's entry n is in, nil for the top level's.
+func vfEntryOf(n *datastore.Node) *datastore.Node {
+	for x := n; x != nil; x = x.Parent {
+		if x.Parent != nil && x.Parent.Parent == nil && x.S.Name == datastore.VFList {
+			return x
+		}
+	}
+	return nil
 }

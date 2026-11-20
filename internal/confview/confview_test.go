@@ -45,6 +45,15 @@ func newAdder(t *testing.T, db *testDB, tree *datastore.Tree) *adder {
 	return &adder{a: testMapping(t).NewAdder(tree, sqlmap.Index{}), next: 1000}
 }
 
+// json writes what the adder can't (the lists the tree groups by VRF or
+// prefix): an edit of the tree at path, as RFC 7951 JSON.
+func (a *adder) json(t *testing.T, tree *datastore.Tree, path datastore.Path, body string) {
+	t.Helper()
+	if err := tree.EditJSON(path, datastore.EditMerge, []byte(body)); err != nil {
+		t.Fatalf("%s: %v", path.CLI(), err)
+	}
+}
+
 func (a *adder) create(t *testing.T, model any) {
 	t.Helper()
 	tbl, row, err := RowOf(model)
@@ -66,7 +75,7 @@ func ptr(v uint) *uint { return &v }
 // seed makes a configuration that uses every kind of mapping: id
 // references, global DNS templates, JSON columns, ordered lists, nested
 // tables and external names.
-func seed(t *testing.T, db *testDB, add *adder) {
+func seed(t *testing.T, db *testDB, add *adder, tree *datastore.Tree) {
 	t.Helper()
 	fw := models.Firewall{Name: "fw1"}
 	add.create(t, &fw)
@@ -82,18 +91,18 @@ func seed(t *testing.T, db *testDB, add *adder) {
 	priv, pub, _ := wgkeys.Generate()
 	_, peerPub, _ := wgkeys.Generate()
 	wgKey = priv
-	wg := models.Interface{InstanceID: host.ID, Name: "wg0", Kind: "wireguard", Enabled: true, Ipv4Mode: "static", WgPrivateKey: priv, WgPublicKey: pub, Addresses: models.StringList{"10.9.0.1/24"}, HaMonitor: true, DelegatedSlaac: true, WgKeepalive: 25, OvpnMode: "adaptive", OvpnPort: 1194}
+	wg := models.Interface{InstanceID: host.ID, Name: "wg0", Kind: "wireguard", Enabled: true, Ipv4Mode: "static", Addresses: models.StringList{"10.9.0.1/24"}, HaMonitor: true, DelegatedSlaac: true, WgKeepalive: 25, OvpnMode: "adaptive", OvpnPort: 1194}
 	add.create(t, &wg)
-	add.create(t, &models.WgPeer{InterfaceID: wg.ID, Name: "phone", Enabled: true, PublicKey: peerPub, AllowedIPs: models.StringList{"10.9.0.2/32"}})
+	add.json(t, tree, datastore.Path{{Name: "vpn"}}, `{"wireguard": [{"interface": "wg0", "private-key": "`+priv+`", "public-key": "`+pub+`",
+		"peer": [{"name": "phone", "public-key": "`+peerPub+`", "allowed-ips": ["10.9.0.2/32"]}]}]}`)
 	vrf := models.Vrf{InstanceID: host.ID, Name: "red", RouteTable: 100, EvpnAdvertiseV4: true, EvpnAdvertiseV6: true}
 	add.create(t, &vrf)
-	add.create(t, &models.Route{InstanceID: host.ID, Destination: "10.0.0.0/8", Gateway: "192.168.1.254", InterfaceID: &lan.ID, VrfID: &vrf.ID, Enabled: true})
+	add.json(t, tree, datastore.Path{{Name: "routing"}, {Name: "static"}}, `{"vrf": [{"name": "red", "route": [{"prefix": "10.0.0.0/8", "next-hop": [{"gateway": "192.168.1.254", "interface": "lan0"}]}]}]}`)
 	add.create(t, &models.StaticNeighbour{InstanceID: host.ID, InterfaceID: lan.ID, Address: "192.168.1.9", MAC: "02:00:00:00:00:09", Enabled: true})
 	add.create(t, &models.InterfaceZone{InstanceID: host.ID, Name: "inside", Interfaces: models.StringList{"lan0", "wg0"}})
-	add.create(t, &models.BgpConfig{InstanceID: host.ID, Enabled: true, Asn: 65000, LogNeighborChanges: true,
-		Networks: models.JSONList[fwconfig.BGPNetwork]{{Prefix: "192.168.1.0/24"}}})
-	add.create(t, &models.BgpConfig{InstanceID: host.ID, VrfID: &vrf.ID, Asn: 65000, LogNeighborChanges: true})
-	add.create(t, &models.BgpNeighbor{InstanceID: host.ID, Address: "192.0.2.1", Enabled: true, BgpPeerSettings: models.BgpPeerSettings{RemoteAs: "65001", Password: "pw"}})
+	add.json(t, tree, datastore.Path{{Name: "routing"}, {Name: "bgp"}}, `{"enabled": true, "autonomous-system": 65000, "log-neighbor-changes": true,
+		"network": [{"prefix": "192.168.1.0/24"}], "neighbor": [{"address": "192.0.2.1", "peer-as": "65001", "password": "pw"}],
+		"vrf": [{"name": "red", "autonomous-system": 65000, "log-neighbor-changes": true}]}`)
 	add.create(t, &models.RoutePrefixList{InstanceID: host.ID, Name: "lan", Family: "ipv4",
 		Entries: models.JSONList[fwconfig.PrefixListEntry]{{Seq: 10, Action: "permit", Prefix: "192.168.0.0/16", LE: 24}}})
 	soa := models.DnsSoaTemplate{Name: "std", Mname: "ns1.example.com.", Rname: "hostmaster.example.com.", Refresh: 86400, Retry: 7200, Expire: 3600000, Minimum: 3600}
@@ -133,7 +142,7 @@ func seeded(t *testing.T) (*testDB, *datastore.Tree) {
 	t.Helper()
 	db := newTestDB(t)
 	tree := datastore.New(schemaRoot(t))
-	seed(t, db, newAdder(t, db, tree))
+	seed(t, db, newAdder(t, db, tree), tree)
 	return db, tree
 }
 
@@ -216,7 +225,12 @@ func TestRows(t *testing.T) {
 	v2, _ := LoadWith(back, ids)
 	v1.Tree, v1.Index, v2.Tree, v2.Index = nil, nil, nil, nil
 	if !reflect.DeepEqual(v1, v2) {
-		t.Error("the tree's JSON makes other rows")
+		r1, r2 := reflect.ValueOf(*v1), reflect.ValueOf(*v2)
+		for i := 0; i < r1.NumField(); i++ {
+			if !reflect.DeepEqual(r1.Field(i).Interface(), r2.Field(i).Interface()) {
+				t.Errorf("the tree's JSON makes other rows: %s %+v %+v", r1.Type().Field(i).Name, r1.Field(i).Interface(), r2.Field(i).Interface())
+			}
+		}
 	}
 }
 
@@ -309,8 +323,9 @@ var notMapped = map[string][]string{
 	"users": {"token_version", "totp_last_step", "totp_pending"},
 	// The generation of the last deployment: runtime.
 	"firewalls": {"generation"},
-	// The host's: the top level's row (Load sets them).
-	"instances": {"is_default"},
+	// The host's: the top level's row; every instance's firewall, the
+	// configuration's (Load sets them).
+	"instances": {"is_default", "firewall_id"},
 }
 
 // TestEveryFieldMapped keeps the YANG modules and the models in step: a

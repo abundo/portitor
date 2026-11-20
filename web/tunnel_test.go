@@ -17,7 +17,7 @@ import (
 func TestTunnel6in4(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 
 	const key = "UpD4teKey"
 	tunnel := map[string]any{

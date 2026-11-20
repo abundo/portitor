@@ -110,7 +110,7 @@ func TestCheckPairAction(t *testing.T) {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
 	for _, fw := range []string{"firewall", "fw1b"} {
-		rec := env.do("GET", "/api/config/candidate/firewall="+fw+"?action=check", nil)
+		rec := env.do("GET", "/api/config/candidate/system/firewall="+fw+"?action=check", nil)
 		if rec.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", fw, rec.Code, rec.Body)
 		}
@@ -132,7 +132,7 @@ func TestCheckPairAction(t *testing.T) {
 	}
 	// A firewall in no pair.
 	alone, _, _ := twoFirewalls(t)
-	if rec := alone.do("GET", "/api/config/candidate/firewall=firewall?action=check", nil); rec.Code != http.StatusConflict {
+	if rec := alone.do("GET", "/api/config/candidate/system/firewall=firewall?action=check", nil); rec.Code != http.StatusConflict {
 		t.Errorf("no pair: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -209,7 +209,7 @@ func TestSwitchoverTest(t *testing.T) {
 	}
 	// The secondary lacks the primary's interfaces: refused.
 	hosts[1].nics = nics
-	rec := env.do("POST", "/api/config/candidate/firewall=fw1b?action=test-switchover", map[string]any{})
+	rec := env.do("POST", "/api/config/candidate/system/firewall=fw1b?action=test-switchover", map[string]any{})
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "interface") {
 		t.Fatalf("not ready: %d %s", rec.Code, rec.Body)
 	}
@@ -219,7 +219,7 @@ func TestSwitchoverTest(t *testing.T) {
 
 	// With the same interfaces: over to the secondary and back.
 	hosts[pair].nics = nics
-	rec = env.do("POST", "/api/config/candidate/firewall=fw1b?action=test-switchover", map[string]any{})
+	rec = env.do("POST", "/api/config/candidate/system/firewall=fw1b?action=test-switchover", map[string]any{})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("ready: %d %s", rec.Code, rec.Body)
 	}
@@ -243,10 +243,10 @@ func TestSwitchoverTest(t *testing.T) {
 	}
 	for _, u := range []string{"vera", "nora", "tina"} {
 		env.login(u, "a long password")
-		if rec := env.do("POST", "/api/config/candidate/firewall=fw1b?action=test-switchover", map[string]any{}); rec.Code < 400 {
+		if rec := env.do("POST", "/api/config/candidate/system/firewall=fw1b?action=test-switchover", map[string]any{}); rec.Code < 400 {
 			t.Errorf("%s switched: %d %s", u, rec.Code, rec.Body)
 		}
-		rec := env.do("GET", "/api/config/candidate/firewall=fw1b?action=check", nil)
+		rec := env.do("GET", "/api/config/candidate/system/firewall=fw1b?action=check", nil)
 		if ok := rec.Code == http.StatusOK; ok != (u == "vera") {
 			t.Errorf("%s checked: %d %s", u, rec.Code, rec.Body)
 		}

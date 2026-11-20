@@ -221,11 +221,14 @@ func (s *Server) checkRole(ctx context.Context) {
 		r.mu.Unlock()
 		return
 	}
-	// A secondary whose configuration has it the primary of the pair was
-	// promoted here, and its agent waits for the promotion's commit (one
-	// that failed, before a restart). A stale agent is a primary taken
-	// over: its configuration is the old one.
-	replica := pc.Stale || (pc.Node == fwconfig.HASecondary && !s.primaryHere(me))
+	// A secondary whose configuration has it the primary of the pair at a
+	// higher epoch than its agent's was promoted here, and its agent waits
+	// for the promotion's commit (one that failed, before a restart). A
+	// stale agent is a primary taken over: its configuration is the old
+	// one. So is a secondary's whose configuration has it the primary at
+	// its agent's epoch or below: the old primary, caught up as the
+	// secondary before this portitor-config saw it stale.
+	replica := pc.Stale || (pc.Node == fwconfig.HASecondary && !s.primaryHere(me, pc.Epoch))
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.roleErr = ""
@@ -240,13 +243,13 @@ func (s *Server) checkRole(ctx context.Context) {
 }
 
 // primaryHere tells whether the configuration has the firewall the primary of
-// a pair.
-func (s *Server) primaryHere(me *models.Firewall) bool {
+// a pair, promoted past the agent's epoch.
+func (s *Server) primaryHere(me *models.Firewall, epoch int64) bool {
 	if me == nil || me.HAPrimaryID != nil {
 		return false
 	}
 	sec, _ := s.secondaryOf(me.ID)
-	return sec != nil
+	return sec != nil && sec.HAEpoch > epoch
 }
 
 // runRole follows the host's role, and copies the primary's files

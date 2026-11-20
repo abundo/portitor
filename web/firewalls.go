@@ -125,7 +125,7 @@ func (s *Server) prepareFirewall(v *confview.View, f, old *models.Firewall) erro
 // and a deleted one takes its host and tasks with it.
 func (s *Server) firewallsResource() *treeResource[models.Firewall, *models.Firewall] {
 	return &treeResource[models.Firewall, *models.Firewall]{
-		s: s, list: "firewall", table: "firewalls", restore: []string{"instance", "task"},
+		s: s, list: "system/firewall", table: "firewalls", restore: []string{datastore.VFList, "task"},
 		rows:    func(v *confview.View) []models.Firewall { return v.Firewalls },
 		named:   func(f *models.Firewall) string { return f.Name },
 		prepare: s.prepareFirewall,
@@ -165,10 +165,10 @@ func addDefaultInstanceTo(work *datastore.Tree, firewall, name string) error {
 	if h := hostName(work); h != "" {
 		return fmt.Errorf("the configuration has its host %s already (firewall %s is another's)", h, firewall)
 	}
-	if err := work.Set(datastore.Path{{Name: "host-name"}}, name); err != nil {
+	if err := work.Set(datastore.Path{{Name: "hostname"}}, name); err != nil {
 		return err
 	}
-	return work.SetList(datastore.Path{{Name: "log-drops"}}, []string{fwconfig.ChainInput, fwconfig.ChainForward, fwconfig.ChainOutput})
+	return work.SetList(datastore.Path{{Name: "log"}, {Name: "drops"}}, []string{fwconfig.ChainInput, fwconfig.ChainForward, fwconfig.ChainOutput})
 }
 
 // deleteFirewall refuses to delete the last firewall, one that is the HA
@@ -182,7 +182,7 @@ func (s *Server) deleteFirewall(c *echo.Context, work *datastore.Tree, v *confvi
 	if i := slices.IndexFunc(v.Firewalls, func(o models.Firewall) bool { return o.HAPrimaryID != nil && *o.HAPrimaryID == f.ID }); i >= 0 {
 		return bad(fmt.Sprintf("%s is the cluster primary of %s; delete that first", f.Name, v.Firewalls[i].Name))
 	}
-	for _, in := range work.Root.Lists["instance"] {
+	for _, in := range work.Root.Lists["virtual-firewall"] {
 		if in.Leaf("firewall") == f.Name {
 			return bad(fmt.Sprintf("virtual firewall %s is on %s; move or delete it first", in.Leaf("name"), f.Name))
 		}

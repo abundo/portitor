@@ -48,28 +48,26 @@ const templates = ref([])
 
 // The DNS templates a zone can use: the instance's own and the global ones.
 async function loadTemplates() {
-  templates.value = await vfWithGlobals('dns-template').list()
+  templates.value = await vfWithGlobals('dns-server/template').list()
 }
 watch(() => store.currentName, loadTemplates, { immediate: true })
 
-// The DNS server: the instance's dns_* fields, and per interface whether
-// BIND answers on it and whether its DHCP lease gives the upstream servers.
+// The DNS server: the virtual firewall's dns-server container (query_log its
+// query-log), and per interface whether BIND answers on it and whether its
+// DHCP lease gives the upstream servers.
 const upstreams = [
   { label: 'Forward to DNS servers', value: 'forward' },
   { label: 'DNS servers from the DHCP lease on an interface', value: 'dhcp' },
   { label: 'Root servers (resolve itself)', value: 'root' },
 ]
 const server = reactive({
-  dns_upstream: 'root',
-  dns_forwarders: [],
-  dns_forward_mode: 'first',
-  dns_allow_recursion: [],
-  dns_dnssec_validation: 'auto',
-  dns_query_log: false,
-  dns_query_log_clients: [],
-  dns_query_log_names: [],
-  dns_query_log_types: [],
-  dns_rate_limit: false,
+  upstream: 'root',
+  forwarders: [],
+  forward_mode: 'first',
+  allow_recursion: [],
+  dnssec_validation: 'auto',
+  query_log: { enabled: false, clients: [], names: [], types: [] },
+  rate_limit: false,
   ifaces: [], // { name, label, description, ipv4_mode, dns_listen, dns_from_dhcp }
 })
 const serverForm = usePageForm(server)
@@ -82,17 +80,21 @@ async function load() {
   const inst = fromEntry(await config.get(vfPath()))
   const ifs = inst.interface ?? []
   loaded = { inst, ifs }
+  const d = inst.dns_server ?? {}
+  const q = d.query_log ?? {}
   Object.assign(server, {
-    dns_upstream: inst.dns_upstream || 'root',
-    dns_forwarders: inst.dns_forwarders ?? [],
-    dns_forward_mode: inst.dns_forward_mode || 'first',
-    dns_allow_recursion: inst.dns_allow_recursion ?? [],
-    dns_dnssec_validation: inst.dns_dnssec_validation || 'auto',
-    dns_query_log: inst.dns_query_log ?? false,
-    dns_query_log_clients: inst.dns_query_log_clients ?? [],
-    dns_query_log_names: inst.dns_query_log_names ?? [],
-    dns_query_log_types: inst.dns_query_log_types ?? [],
-    dns_rate_limit: inst.dns_rate_limit ?? false,
+    upstream: d.upstream || 'root',
+    forwarders: d.forwarders ?? [],
+    forward_mode: d.forward_mode || 'first',
+    allow_recursion: d.allow_recursion ?? [],
+    dnssec_validation: d.dnssec_validation || 'auto',
+    query_log: {
+      enabled: q.enabled ?? false,
+      clients: q.clients ?? [],
+      names: q.names ?? [],
+      types: q.types ?? [],
+    },
+    rate_limit: d.rate_limit ?? false,
     ifaces: ifs.map((i) => ({
       name: i.name,
       label: i.label,
@@ -107,14 +109,14 @@ async function load() {
 watch(() => store.currentName, load, { immediate: true })
 
 const fallback = computed({
-  get: () => server.dns_forward_mode !== 'only',
-  set: (v) => (server.dns_forward_mode = v ? 'first' : 'only'),
+  get: () => server.forward_mode !== 'only',
+  set: (v) => (server.forward_mode = v ? 'first' : 'only'),
 })
 const dnssecValidation = computed({
-  get: () => server.dns_dnssec_validation !== 'no',
-  set: (v) => (server.dns_dnssec_validation = v ? 'auto' : 'no'),
+  get: () => server.dnssec_validation !== 'no',
+  set: (v) => (server.dnssec_validation = v ? 'auto' : 'no'),
 })
-const dhcpUpstream = computed(() => server.dns_upstream === 'dhcp')
+const dhcpUpstream = computed(() => server.upstream === 'dhcp')
 const { search: ifaceSearch, filtered: shownIfaces } = useSearch(
   () => server.ifaces,
   (i) => `${withLabel(i.label, i.name)} ${i.description}`,
@@ -149,17 +151,15 @@ const queryTypes = [
   'SVCB',
   'TXT',
 ]
-const queryTypeItems = computed(() => [...new Set([...queryTypes, ...server.dns_query_log_types])])
+const queryTypeItems = computed(() => [...new Set([...queryTypes, ...server.query_log.types])])
 function addQueryType(item) {
   const t = item.trim().toUpperCase()
-  if (t && !server.dns_query_log_types.includes(t)) {
-    server.dns_query_log_types = [...server.dns_query_log_types, t]
+  if (t && !server.query_log.types.includes(t)) {
+    server.query_log.types = [...server.query_log.types, t]
   }
 }
 
-const noForwarders = computed(
-  () => server.dns_upstream === 'forward' && !server.dns_forwarders.length,
-)
+const noForwarders = computed(() => server.upstream === 'forward' && !server.forwarders.length)
 
 async function save() {
   if (noForwarders.value) {
@@ -177,7 +177,7 @@ async function save() {
     await config.patch(
       vfPath(),
       toEntry({
-        ...dns,
+        dns_server: dns,
         ...(changed.length
           ? {
               interface: changed.map((i) => ({
@@ -414,7 +414,7 @@ const tab = computed({
                 </fieldset>
               </div>
               <fieldset :disabled="readOnly" class="mt-3 space-y-3">
-                <ServiceRateLimit v-model="server.dns_rate_limit" service="DNS server" />
+                <ServiceRateLimit v-model="server.rate_limit" service="DNS server" />
               </fieldset>
 
               <h2 class="border-b border-default pb-1 mt-8 mb-2 text-xl font-semibold">
@@ -425,7 +425,7 @@ const tab = computed({
               </p>
               <fieldset :disabled="readOnly" class="space-y-3">
                 <UFormField label="Upstream DNS" :ui="inlineField">
-                  <URadioGroup v-model="server.dns_upstream" :items="upstreams" />
+                  <URadioGroup v-model="server.upstream" :items="upstreams" />
                 </UFormField>
               </fieldset>
 
@@ -479,16 +479,16 @@ const tab = computed({
 
               <fieldset :disabled="readOnly" class="mt-3 space-y-3">
                 <UFormField
-                  v-if="server.dns_upstream === 'forward'"
+                  v-if="server.upstream === 'forward'"
                   label="Forwarders"
                   required
                   :error="noForwarders && 'Enter at least one DNS server.'"
                   :ui="inlineField"
                 >
-                  <AddrInput v-model="server.dns_forwarders" multiple placeholder="9.9.9.9" />
+                  <AddrInput v-model="server.forwarders" multiple placeholder="9.9.9.9" />
                 </UFormField>
                 <UFormField
-                  v-if="server.dns_upstream !== 'root'"
+                  v-if="server.upstream !== 'root'"
                   label="Fall back to the root servers"
                   help="When the upstream servers don't answer. Off: never ask anyone else."
                   :ui="inlineField"
@@ -501,7 +501,7 @@ const tab = computed({
                   :ui="inlineField"
                 >
                   <AddrInput
-                    v-model="server.dns_allow_recursion"
+                    v-model="server.allow_recursion"
                     multiple
                     placeholder="192.168.0.0/16"
                   />
@@ -525,16 +525,16 @@ const tab = computed({
               </p>
               <fieldset :disabled="readOnly" class="space-y-3">
                 <UFormField label="Log queries" :ui="inlineField">
-                  <USwitch v-model="server.dns_query_log" />
+                  <USwitch v-model="server.query_log.enabled" />
                 </UFormField>
-                <template v-if="server.dns_query_log">
+                <template v-if="server.query_log.enabled">
                   <UFormField
                     label="Clients"
                     help="Only queries from these addresses or prefixes."
                     :ui="inlineField"
                   >
                     <AddrInput
-                      v-model="server.dns_query_log_clients"
+                      v-model="server.query_log.clients"
                       multiple
                       placeholder="192.168.1.0/24"
                     />
@@ -544,7 +544,7 @@ const tab = computed({
                     help="Only queries for these domains and the names below them."
                     :ui="inlineField"
                   >
-                    <TagsInput v-model="server.dns_query_log_names" placeholder="example.com" />
+                    <TagsInput v-model="server.query_log.names" placeholder="example.com" />
                   </UFormField>
                   <UFormField
                     label="Query types"
@@ -552,7 +552,7 @@ const tab = computed({
                     :ui="inlineField"
                   >
                     <UInputMenu
-                      v-model="server.dns_query_log_types"
+                      v-model="server.query_log.types"
                       multiple
                       create-item
                       class="w-full"

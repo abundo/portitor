@@ -134,14 +134,14 @@ const ifaceRows = (i) => [...i.prefixes, ...i.delegated.map((d) => ({ delegated:
 const is6 = (p) => p.prefix.includes(':')
 const is64 = (p) => p.prefix.endsWith('/64')
 
-// The DHCP server: the instance's dhcp_* fields, and the DHCP settings of
+// The DHCP server: the virtual firewall's dhcp-server container, and the DHCP settings of
 // each interface's prefixes. orphans are prefixes with DHCP or router
 // advertisements on that no interface has an address in.
 const server = reactive({
-  dhcp_enabled: false,
-  dhcp_domain_name: '',
-  dhcp_lease_time: 86400,
-  dhcp_rate_limit: false,
+  enabled: false,
+  domain_name: '',
+  lease_time: 86400,
+  rate_limit: false,
   ifaces: [], // { id (its name), name, label, description, ipv4_mode, ipv6_accept_ra, prefixes: [prefixRow], delegated: [prefix], delegated_* }
   orphans: [],
 })
@@ -189,11 +189,12 @@ async function load() {
   }
   walk(tree)
   const served = new Set([...onIface.values()].flat().map((p) => p.id))
+  const d = inst.dhcp_server ?? {}
   Object.assign(server, {
-    dhcp_enabled: inst.dhcp_enabled,
-    dhcp_domain_name: inst.dhcp_domain_name ?? '',
-    dhcp_lease_time: inst.dhcp_lease_time,
-    dhcp_rate_limit: inst.dhcp_rate_limit ?? false,
+    enabled: d.enabled ?? false,
+    domain_name: d.domain_name ?? '',
+    lease_time: d.lease_time ?? 86400,
+    rate_limit: d.rate_limit ?? false,
     ifaces: ifs.map((i) => ({
       id: i.name,
       name: i.name,
@@ -224,11 +225,11 @@ const settings = (p) => JSON.stringify(prefixFields.map((k) => p[k]))
 async function save() {
   saving.value = true
   try {
-    // One change of the virtual firewall: its dhcp-* leaves, the changed
+    // One change of the virtual firewall: its dhcp-server, the changed
     // prefixes' DHCP settings (a new prefix entry made by the merge) and
     // the changed interfaces' delegated-* settings.
-    const { dhcp_enabled, dhcp_domain_name, dhcp_lease_time, dhcp_rate_limit } = server
-    // A VRF's prefixes are its own list.
+    const { enabled, domain_name, lease_time, rate_limit } = server
+    // A VRF's prefixes are its own list (ipam vrf <name>).
     const changed = allPrefixes().filter((p) => settings(p) !== loaded.get(p.id))
     const bodyOf = (p) => {
       const body = {
@@ -243,7 +244,7 @@ async function save() {
     const vrfNames = [...new Set(changed.map((p) => p.vrf).filter(Boolean))]
     const vrf = vrfNames.map((name) => ({
       name,
-      ipam_prefix: changed.filter((p) => p.vrf === name).map(bodyOf),
+      prefix: changed.filter((p) => p.vrf === name).map(bodyOf),
     }))
     const ifaces = server.ifaces
       .filter((i) => delegatedSettings(i) !== loadedIfaces.get(i.id))
@@ -251,12 +252,15 @@ async function save() {
     await config.patch(
       vfPath(),
       toEntry({
-        dhcp_enabled,
-        dhcp_domain_name,
-        dhcp_lease_time,
-        dhcp_rate_limit,
-        ...(prefixes.length ? { ipam_prefix: prefixes } : {}),
-        ...(vrf.length ? { vrf } : {}),
+        dhcp_server: { enabled, domain_name, lease_time, rate_limit },
+        ...(prefixes.length || vrf.length
+          ? {
+              ipam: {
+                ...(prefixes.length ? { prefix: prefixes } : {}),
+                ...(vrf.length ? { vrf } : {}),
+              },
+            }
+          : {}),
         ...(ifaces.length ? { interface: ifaces } : {}),
       }),
     )
@@ -338,7 +342,7 @@ const autoLeases = useAutoRefresh(loadLeases, { seconds: 10, active: () => tab.v
       <template #info>
         <div class="space-y-4 pt-2">
           <UAlert
-            v-if="store.current && !store.current.dhcp_enabled"
+            v-if="store.current && !store.current.dhcp_server?.enabled"
             color="warning"
             variant="subtle"
             icon="i-lucide-triangle-alert"
@@ -425,25 +429,25 @@ const autoLeases = useAutoRefresh(loadLeases, { seconds: 10, active: () => tab.v
             </p>
             <fieldset :disabled="readOnly" class="space-y-3">
               <UFormField label="DHCP server" :ui="inlineField">
-                <USwitch v-model="server.dhcp_enabled" />
+                <USwitch v-model="server.enabled" />
               </UFormField>
-              <template v-if="server.dhcp_enabled">
+              <template v-if="server.enabled">
                 <UFormField label="DHCP domain name" :ui="inlineField">
                   <UInput
-                    v-model="server.dhcp_domain_name"
+                    v-model="server.domain_name"
                     placeholder="home.arpa"
                     class="w-full sm:w-96"
                   />
                 </UFormField>
                 <UFormField label="Lease time (seconds)" :ui="inlineField">
                   <UInput
-                    v-model.number="server.dhcp_lease_time"
+                    v-model.number="server.lease_time"
                     type="number"
                     min="300"
                     class="w-full sm:w-48"
                   />
                 </UFormField>
-                <ServiceRateLimit v-model="server.dhcp_rate_limit" service="DHCP server" />
+                <ServiceRateLimit v-model="server.rate_limit" service="DHCP server" />
               </template>
               <p v-else class="text-sm text-muted">
                 With the DHCP server off, the interfaces' DHCP settings are kept but not served;

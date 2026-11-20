@@ -36,8 +36,8 @@ async function loadAutoRules() {
 watch(() => store.currentName, loadAutoRules, { immediate: true })
 // The rules and rate limits are the virtual firewall's in the configuration
 // tree; rules by id, in their order.
-const rules = vfApi('rule', ['id'])
-const rateLimits = vfApi('rate-limit')
+const rules = vfApi('firewall/rules/rule', ['id'])
+const rateLimits = vfApi('firewall/rate-limit/rate')
 // The instance's rate limits, for the rule form (Rate limits page).
 const limits = ref([])
 async function loadLimits() {
@@ -91,12 +91,12 @@ function lockedRow(chain, a) {
   }
   const b = builtins[a.builtin]
   if (b) {
-    const log = { invalid: 'log_invalid', policy: 'log_drops' }[a.builtin]
+    const log = { invalid: 'invalid', policy: 'drops' }[a.builtin]
     return {
       ...row,
       match: b.match,
       action: b.action,
-      log: !!log && (store.current?.[log] ?? []).includes(chain),
+      log: !!log && (store.current?.log?.[log] ?? []).includes(chain),
       description: `auto: ${b.description}`,
     }
   }
@@ -108,7 +108,7 @@ function lockedRow(chain, a) {
     family: family === 'any' ? 'any' : family.toLowerCase(),
     src_addrs: a.source_set ? [a.source_set] : (a.source ?? []),
     action: 'accept',
-    log: (store.current?.log_auto ?? []).includes(a.service),
+    log: (store.current?.log?.auto ?? []).includes(a.service),
     description: `auto: ${autoDescription(a)}`,
   }
 }
@@ -137,9 +137,10 @@ function chainDrops(chain) {
   return { ...own, rpf_packets: d.prerouting.rpf_packets, rpf_bytes: d.prerouting.rpf_bytes }
 }
 
-// The locked rows have a Log box too, kept in the instance: log_drops and
-// log_invalid list the chains that log what no rule matched and their
-// invalid packets, log_auto the services of the auto rules that log.
+// The locked rows have a Log box too, kept in the virtual firewall's log
+// container: drops and invalid list the chains that log what no rule
+// matched and their invalid packets, auto the services of the auto rules
+// that log.
 const toast = useToast()
 
 // Export: the nftables ruleset as the agent renders it, live or uncommitted.
@@ -182,21 +183,21 @@ async function exportNftables(from) {
     toast.add({ title: msg, color: 'error' })
   }
 }
-const logField = { policy: 'log_drops', invalid: 'log_invalid', auto: 'log_auto' }
+const logField = { policy: 'drops', invalid: 'invalid', auto: 'auto' }
 const logBuiltin = (chain) => ({
-  policy: (store.current?.log_drops ?? []).includes(chain),
-  invalid: (store.current?.log_invalid ?? []).includes(chain),
-  auto: store.current?.log_auto ?? [],
+  policy: (store.current?.log?.drops ?? []).includes(chain),
+  invalid: (store.current?.log?.invalid ?? []).includes(chain),
+  auto: store.current?.log?.auto ?? [],
 })
 async function setLogBuiltin(chain, builtin, service, on) {
   const cur = store.current
   if (!cur) return
   const field = logField[builtin]
   const item = builtin === 'auto' ? service : chain
-  const list = (cur[field] ?? []).filter((v) => v !== item)
+  const list = (cur.log?.[field] ?? []).filter((v) => v !== item)
   if (on) list.push(item)
   try {
-    await config.patch(vfPath(), toEntry({ [field]: list }))
+    await config.patch(vfPath(), toEntry({ log: { [field]: list } }))
   } catch (err) {
     toast.add({ title: errMsg(err, 'Save failed'), color: 'error' })
   }

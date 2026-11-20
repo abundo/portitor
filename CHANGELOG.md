@@ -10,6 +10,25 @@ here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
 
 ### Changed
 
+- **The configuration tree is grouped by function**, as SR OS and SR Linux group
+  theirs: `dns-resolver`, `dns-server` (with its `query-log`, zones and blocklists),
+  `dhcp-server`, `ntp`, `snmp`, `log`, `firewall { rules rate-limit nat nat64 }`,
+  `routing` (`vrf`, `static`, `bgp`, `ospf`, `ospf3`, `isis`, `bfd`, `vrrp`, policy
+  routes and lists), `ipam` (with `vrf <name>` for a VRF's), `vpn { wireguard openvpn }`
+  (an interface's VPN settings, by its name), `certificates { certificate acme
+  authority }`, and at the top `objects`, `aaa { user role directory }` and `system {
+  firewall }`. `instance` is `virtual-firewall`, the host's `host-name` `hostname`, an
+  interface's `kind` `type`, BGP's `asn` `autonomous-system` and `remote-as` `peer-as`.
+  BGP, OSPF and IS-IS are the main table's blocks with each VRF's inside (`routing bgp
+  vrf red`); OSPFv3 is `ospf3`. Static routes are keyed by their destination, with
+  their gateways (`next-hop`) and interfaces: of two routes of 1.0.0 to one
+  destination through one gateway the one of the lower metric is kept. A virtual
+  firewall no longer names a firewall: it runs on the configuration's. A stored
+  configuration of 1.0.0 is migrated when it is read, its entries keeping their ids.
+  Until 1.2.0 the CLI takes the paths of 1.0.0 (`instance blue rule 7`, `bgp red`,
+  `ntp-enabled true`) with a warning naming the new one; the API and NETCONF take the
+  new paths only. SNMP keeps the objects' numbers; their names follow
+  (`ptVirtualFirewall...`).
 - **portitor-web is portitor-manager**: the binary, its unit
   (`portitor-manager.service`), its config file (`/etc/portitor/manager.yaml`) and its
   data directory (`/var/lib/portitor-manager`). `install.py` moves an existing

@@ -20,6 +20,7 @@ import (
 
 	"github.com/abundo/portitor/internal/confcheck"
 	"github.com/abundo/portitor/internal/datastore"
+	"github.com/abundo/portitor/internal/schema"
 
 	"github.com/abundo/portitor/internal/fwconfig"
 	"github.com/abundo/portitor/models"
@@ -63,12 +64,12 @@ func restart(t *testing.T, env *testEnv, dir string) *Server {
 func TestFilesSurviveARestart(t *testing.T) {
 	dir := t.TempDir()
 	env, agents, branch := twoFirewallsIn(t, dir)
-	env.post("instance=main/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
-	env.post("instance=shop/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
+	env.post("instance=shop/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
-	env.post("instance=main/rule", map[string]any{"chain": "forward", "action": "drop", "enabled": true})
+	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "forward", "action": "drop", "enabled": true})
 	for _, f := range []string{"candidate.json", "entry-ids.json", "state.json", "deployments.jsonl", "ids.json"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Errorf("%s: %v", f, err)
@@ -202,7 +203,7 @@ func TestTwoServersShareTheGlobalLists(t *testing.T) {
 	// The other adds one of its own on top of what it has read.
 	ot, _ := other.tree()
 	if _, err := other.commitGlobalsOf(context.Background(), ot, func(base *datastore.Tree) error {
-		return base.EditJSON(datastore.Path{{Name: "ldap-server"}}, datastore.EditCreate, []byte(`{"name":"two","enabled":true,"host":"two.example.com","base-dn":"dc=x"}`))
+		return base.EditJSON(listPath("aaa/directory/server"), datastore.EditCreate, []byte(`{"name":"two","enabled":true,"host":"two.example.com","base-dn":"dc=x"}`))
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +319,7 @@ func TestAnotherProcessesPasswordResetSurvivesACommit(t *testing.T) {
 	}
 	// The daemon edits and commits.
 	if err := env.srv.editConfig(context.Background(), func(work *datastore.Tree) error {
-		return work.EditJSON(datastore.Path{{Name: "instance", Keys: []string{"main"}}, {Name: "rule"}}, datastore.EditCreate,
+		return work.EditJSON(datastore.Path{{Name: "firewall"}, {Name: "rules"}, {Name: "rule"}}, datastore.EditCreate,
 			[]byte(`{"id":900,"chain":"input","action":"drop","enabled":true}`))
 	}); err != nil {
 		t.Fatal(err)
@@ -508,10 +509,10 @@ func TestOpensA100DataDirectory(t *testing.T) {
 	}
 	// The host is the top level, in the candidate and in the file.
 	cand, _ := tr.store.Candidate(ctx)
-	if hostName(cand) != "main" || cand.Root.Entry("interface", []string{"lan"}) == nil || cand.Root.Entry("instance", []string{"main"}) != nil {
+	if hostName(cand) != "main" || cand.Root.Entry("interface", []string{"lan"}) == nil || cand.Root.Entry("virtual-firewall", []string{"main"}) != nil {
 		t.Errorf("the host: %v", cand.Root.Leaves)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "candidate.json")); !strings.Contains(string(b), `"portitor:host-name"`) || strings.Contains(string(b), `"is-default"`) {
+	if b, _ := os.ReadFile(filepath.Join(dir, "candidate.json")); !strings.Contains(string(b), `"portitor:hostname"`) || strings.Contains(string(b), `"is-default"`) {
 		t.Error("candidate.json is not written in this release's shape")
 	}
 	// Every entry keeps its id: the host's at the top level.
@@ -528,6 +529,8 @@ func TestOpensA100DataDirectory(t *testing.T) {
 		case strings.HasPrefix(p, "/instance[name=main]/"):
 			to = strings.TrimPrefix(p, "/instance[name=main]")
 		}
+		// Then into the groups of 1.1.0 (rule is firewall/rules/rule, ...).
+		datastore.MoveIDPaths(schema.MustLoad(), []string{to}, func(_, q string) { to = q })
 		if to != p {
 			moved++
 		}
@@ -545,7 +548,7 @@ func TestOpensA100DataDirectory(t *testing.T) {
 		t.Errorf("changes after the migration: %v", d)
 	} else {
 		for _, ch := range d {
-			if len(ch.Path) == 0 || ch.Path[0].Name != "rule" {
+			if !under(ch.Path, "firewall/rules/rule") {
 				t.Errorf("a change beside the pending rule: %v", ch.Path)
 			}
 		}
@@ -553,19 +556,19 @@ func TestOpensA100DataDirectory(t *testing.T) {
 	// A new rule of the host's gets an id after every rule's of 1.0.0.
 	top := 0
 	for _, in := range instNodes(cand) {
-		for _, r := range in.Lists["rule"] {
+		for _, r := range in.ListAt("firewall/rules/rule") {
 			n, _ := strconv.Atoi(r.Leaf("id"))
 			top = max(top, n)
 		}
 	}
 	env2 := &testEnv{t: t, srv: srv, e: srv.Echo()}
 	env2.login("admin", "correct horse battery")
-	id := env2.post("rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
+	id := env2.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
 	if n, _ := strconv.Atoi(id); n <= top {
 		t.Errorf("a new rule's id %s, 1.0.0's went to %d", id, top)
 	}
 	// The host keeps its name.
-	if rec := env2.cfg("PATCH", "", map[string]any{"portitor:host-name": "other"}); rec.Code != http.StatusBadRequest {
+	if rec := env2.cfg("PATCH", "", map[string]any{"portitor:hostname": "other"}); rec.Code != http.StatusBadRequest {
 		t.Errorf("the host renamed: %d %s", rec.Code, rec.Body)
 	}
 	// No database is made.
@@ -716,7 +719,7 @@ func TestA100HostAndVFTemplateOfOneName(t *testing.T) {
 	if errs := append(cand.Validate(), confcheck.Check(cand)...); len(errs) > 0 {
 		t.Errorf("problems after the migration: %v", errs)
 	}
-	if cand.Root.Entry("dns-soa-template", []string{"host-soa"}) == nil || cand.Root.Entry("instance", []string{"guest"}).Entry("dns-soa-template", []string{"host-soa"}) == nil {
+	if cand.Root.EntryAt("dns-server/soa-template", []string{"host-soa"}) == nil || cand.Root.Entry("virtual-firewall", []string{"guest"}).EntryAt("dns-server/soa-template", []string{"host-soa"}) == nil {
 		t.Error("the two templates")
 	}
 	if _, docs, err := srv.firewallDocs(context.Background(), nil); err != nil || len(docs) == 0 {

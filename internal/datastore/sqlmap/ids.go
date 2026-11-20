@@ -205,6 +205,18 @@ func (m *Mapping) walkEntries(n *datastore.Node, fn func(e *datastore.Node, t *t
 			if c := n.Containers[s.Name]; c != nil && s.Kind == schema.Container {
 				m.walkEntries(c, fn)
 			}
+			if s.Kind == schema.List && s.Ext["json"] == "" && s.Ext["json-map"] == "" {
+				for _, e := range n.Lists[s.Name] {
+					m.walkEntries(e, fn)
+				}
+			}
+			continue
+		}
+		if t.container {
+			if c := n.Containers[s.Name]; c != nil {
+				fn(c, t)
+				m.walkEntries(c, fn)
+			}
 			continue
 		}
 		if t.singleton != 0 {

@@ -26,28 +26,28 @@ func richInstance(t *testing.T, env *testEnv, name string) uint {
 	}
 	env.vf(name)
 	in := "instance=" + name
-	env.patch(in, map[string]any{"dns-upstream": "root", "dhcp-enabled": true, "dhcp-domain-name": "shop.example"})
-	env.put(in+"/vrf=blue", map[string]any{"route-table": 10})
-	env.put(in+"/interface=eth1", map[string]any{"kind": "physical", "addresses": []string{"192.168.5.1/24"}, "enabled": true, "dns-listen": true})
-	env.put(in+"/interface=eth2", map[string]any{"kind": "physical", "addresses": []string{"10.2.0.1/24"}, "enabled": true, "vrf": "blue"})
-	env.put(in+"/interface=wg0", map[string]any{"kind": "wireguard", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.9.0.1/24"}, "wg-listen-port": 51820})
-	env.put(in+"/interface=wg0/wireguard-peer=phone", map[string]any{"allowed-ips": []string{"10.9.0.2/32"}, "enabled": true})
+	env.patch(in, map[string]any{"dns-server": map[string]any{"upstream": "root"}, "dhcp-server": map[string]any{"enabled": true, "domain-name": "shop.example"}})
+	env.put(in+"/routing/vrf=blue", map[string]any{"route-table": 10})
+	env.put(in+"/interface=eth1", map[string]any{"type": "physical", "addresses": []string{"192.168.5.1/24"}, "enabled": true, "dns-listen": true})
+	env.put(in+"/interface=eth2", map[string]any{"type": "physical", "addresses": []string{"10.2.0.1/24"}, "enabled": true, "vrf": "blue"})
+	env.mustIfaceVPN(name, "wg0", map[string]any{"type": "wireguard", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.9.0.1/24"}},
+		map[string]any{"listen-port": 51820, "peer": []map[string]any{{"name": "phone", "allowed-ips": []string{"10.9.0.2/32"}}}})
 	// OpenVPN, by its certificate (a cycle with the certificates'
 	// interfaces), with no user in its role: the users differ between
 	// installations.
-	env.mustCfg("POST", in+"/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.shop.example"}, "key-type": "ec256", "days": 30})
+	env.mustCfg("POST", in+"/certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.shop.example"}, "key-type": "ec256", "days": 30})
 	env.create("/api/roles", map[string]any{"name": "vpn-" + name})
-	env.put(in+"/interface=ovpn0", map[string]any{"kind": "openvpn", "enabled": true,
-		"addresses": []string{"10.8.0.1/24"}, "ovpn-tcp-addresses": []string{"10.7.0.1/24"}, "ovpn-listen": "eth1", "ovpn-certificate": "vpn", "ovpn-role": "vpn-" + name})
-	env.put(in+"/dns-zone=shop.example", map[string]any{})
-	env.post(in+"/dns-zone=shop.example/record", map[string]any{"name": "nas", "type": "A", "value": "192.168.5.10"})
-	env.post(in+"/ipam-prefix", map[string]any{"prefix": "192.168.5.0/24", "dhcp-enabled": true, "dhcp-range-start": "192.168.5.100", "dhcp-range-end": "192.168.5.199"})
-	env.post(in+"/route", map[string]any{"destination": "10.50.0.0/16", "gateway": "10.2.0.254", "enabled": true})
-	env.put(in+"/bgp=main", map[string]any{"enabled": true, "asn": 65010})
-	env.post(in+"/bgp-neighbor", map[string]any{"address": "192.168.5.2", "vrf": "main", "enabled": true, "remote-as": "65011"})
-	env.post("host", map[string]any{"name": "nas", "addresses": []string{"192.168.5.10"}})
-	env.post("service", map[string]any{"name": "unifi", "type": "tcp/udp/sctp", "port": []any{map[string]any{"protocol": "tcp", "dst-lo": 8443, "dst-hi": 0, "src-lo": 0, "src-hi": 0}}})
-	env.post(in+"/rule", map[string]any{"chain": "forward", "action": "accept", "enabled": true, "dst-addrs": []string{"nas"}, "services": []string{"unifi"}})
+	env.mustIfaceVPN(name, "ovpn0", map[string]any{"type": "openvpn", "enabled": true, "addresses": []string{"10.8.0.1/24"}},
+		map[string]any{"tcp-addresses": []string{"10.7.0.1/24"}, "listen": "eth1", "certificate": "vpn", "role": "vpn-" + name})
+	env.put(in+"/dns-server/zone=shop.example", map[string]any{})
+	env.post(in+"/dns-server/zone=shop.example/record", map[string]any{"name": "nas", "type": "A", "value": "192.168.5.10"})
+	env.post(in+"/ipam/prefix", map[string]any{"prefix": "192.168.5.0/24", "dhcp-enabled": true, "dhcp-range-start": "192.168.5.100", "dhcp-range-end": "192.168.5.199"})
+	env.put(in+"/routing/static/route=10.50.0.0%2F16", map[string]any{"next-hop": []map[string]any{{"gateway": "10.2.0.254"}}})
+	env.put(in+"/routing/bgp", map[string]any{"enabled": true, "autonomous-system": 65010})
+	env.post(in+"/routing/bgp/neighbor", map[string]any{"address": "192.168.5.2", "enabled": true, "peer-as": "65011"})
+	env.post("objects/host", map[string]any{"name": "nas", "addresses": []string{"192.168.5.10"}})
+	env.post("objects/service", map[string]any{"name": "unifi", "type": "tcp/udp/sctp", "port": []any{map[string]any{"protocol": "tcp", "dst-lo": 8443, "dst-hi": 0, "src-lo": 0, "src-hi": 0}}})
+	env.post(in+"/firewall/rules/rule", map[string]any{"chain": "forward", "action": "accept", "enabled": true, "dst-addrs": []string{"nas"}, "services": []string{"unifi"}})
 	return env.rowID("instances", name)
 }
 
@@ -121,7 +121,7 @@ func TestBundleRoundTrip(t *testing.T) {
 		t.Errorf("%d hosts named nas", n)
 	}
 	// A host that differs here is a conflict, and nothing is imported.
-	dst.patch("host=nas", map[string]any{"addresses": []string{"192.168.5.11"}})
+	dst.patch("objects/host=nas", map[string]any{"addresses": []string{"192.168.5.11"}})
 	rec = dst.do("POST", "/api/instances/import", map[string]any{"name": "shop4", "bundle": b})
 	if rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "nas") {
 		t.Errorf("conflicting host: %d %s", rec.Code, rec.Body)
@@ -190,8 +190,8 @@ func TestBundleOfTheHost(t *testing.T) {
 	if err := src.srv.ensureDefaultInstance(); err != nil {
 		t.Fatal(err)
 	}
-	src.put("interface=eth4", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.4.0.1/24"}})
-	src.post("rule", map[string]any{"chain": "input", "action": "accept", "enabled": true, "in-interfaces": []string{"eth4"}})
+	src.put("interface=eth4", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.4.0.1/24"}})
+	src.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true, "in-interfaces": []string{"eth4"}})
 	rec := src.do("GET", "/api/config/candidate/?action=bundle", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("export: %d %s", rec.Code, rec.Body)
@@ -200,7 +200,7 @@ func TestBundleOfTheHost(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(b.Config), `"eth4"`) || strings.Contains(string(b.Config), "host-name") {
+	if !strings.Contains(string(b.Config), `"eth4"`) || strings.Contains(string(b.Config), "hostname") {
 		t.Errorf("the host's bundle: %s", b.Config)
 	}
 	want := docOf(t, src, "main")
@@ -242,7 +242,7 @@ func TestBundleOfTheHost(t *testing.T) {
 // them, and its zone is served with them.
 func TestA100HostBundleWithTemplates(t *testing.T) {
 	cfg := `{"portitor:instance": [{"name": "main", "is-default": true, "firewall": "firewall",
-		"interface": [{"name": "eth4", "kind": "physical", "enabled": true, "addresses": ["10.4.0.1/24"]}],
+		"interface": [{"name": "eth4", "type": "physical", "enabled": true, "addresses": ["10.4.0.1/24"]}],
 		"dns-soa-template": [{"name": "soa-1", "mname": "ns1.old.example", "rname": "h.old.example"}],
 		"dns-template": [{"name": "dns-1", "soa-template": "soa-1", "nameserver": [{"name": "ns1.old.example", "address": ""}]}],
 		"dns-zone": [{"name": "old.example", "dns-template": "dns-1"}]}]}`
@@ -253,8 +253,8 @@ func TestA100HostBundleWithTemplates(t *testing.T) {
 		t.Fatal(err)
 	}
 	soa := map[string]any{"mname": "ns1.home.arpa", "rname": "h.home.arpa"}
-	env.put("dns-soa-template=soa-1", soa)
-	env.put("dns-template=dns-1", map[string]any{"soa-template": "soa-1", "nameserver": []map[string]string{{"name": "ns1.home.arpa", "address": ""}}})
+	env.put("dns-server/soa-template=soa-1", soa)
+	env.put("dns-server/template=dns-1", map[string]any{"soa-template": "soa-1", "nameserver": []map[string]string{{"name": "ns1.home.arpa", "address": ""}}})
 	if rec := env.do("POST", "/api/instances/import", map[string]any{"name": "old", "bundle": b}); rec.Code != http.StatusCreated {
 		t.Fatalf("import: %d %s", rec.Code, rec.Body)
 	}

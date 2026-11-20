@@ -44,8 +44,9 @@ module portitor-extensions {
   extension column {
     argument name;
     description
-      "The leaf's column, when it holds a row id: of the entry the leafref
-       points at.";
+      "The leaf's column: when it ends in _id and the leaf is a leafref,
+       it holds the row id of the entry the leafref points at; else the
+       leaf's value, in a column of another name than the leaf's.";
   }
 
   extension null-value {
@@ -80,5 +81,59 @@ module portitor-extensions {
     description
       "The node's name before 1.1.0: paths with it are taken, with a warning,
        until 1.2.0; datastore.Migrate renames it in a stored tree.";
+  }
+  extension moved-from {
+    argument name;
+    description
+      "The node's name before 1.1.0 as a child of the list entry (or the
+       top level) it is now below in containers: datastore.Migrate moves it
+       in a stored tree, the CLI takes the old name, with a warning, until
+       1.2.0.";
+  }
+
+  extension fixed {
+    argument values;
+    description
+      "Columns of constant values in the list's or container's rows
+       (sqlmap): \"version=2;vrf_id=\" (empty: NULL).";
+  }
+  extension inherit {
+    argument columns;
+    description
+      "Columns whose values are those of the nearest row above (sqlmap): a
+       neighbour's vrf_id, its BGP block's.";
+  }
+  extension from-parent {
+    argument columns;
+    description
+      "Columns whose values are a leaf of the nearest entry above (sqlmap):
+       \"destination=prefix\", a next hop's route's prefix.";
+  }
+  extension from-parent-ref {
+    argument columns;
+    description
+      "Columns whose values are the row id of the entry a leafref leaf of
+       the nearest entry above that has it names (sqlmap): \"vrf_id=name\"
+       in a VRF's static routes; NULL without one.";
+  }
+  extension parent-table {
+    argument table;
+    description
+      "The table of the parent row (px:parent-column), the nearest above of
+       that name, past the rows of other tables in between (sqlmap).";
+  }
+  extension parent-via {
+    argument leaf;
+    description
+      "A list of no table whose entries stand for the entry their leafref
+       leaf names as the parent row of the rows below them (sqlmap): ipam
+       vrf <name>, the VRF's.";
+  }
+  extension same-row-as {
+    argument leaf;
+    description
+      "A list of no table whose entries' leaves are columns of the row of
+       the entry their leafref leaf names (sqlmap): vpn wireguard
+       <interface>, the interface's.";
   }
 }

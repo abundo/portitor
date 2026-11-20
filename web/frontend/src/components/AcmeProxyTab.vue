@@ -43,7 +43,7 @@ const dnsClients = ref([])
 const ifaceRows = ref([])
 // The policies, interfaces, certificate and DNS update clients by name,
 // in the configuration tree.
-const acmeProxyPolicies = vfApi('acme-proxy-policy')
+const acmeProxyPolicies = vfApi('certificates/acme/policy')
 const SELF = 0 // the self-signed certificate: no acme-proxy-certificate
 const certItems = computed(() => [
   { label: 'Self-signed (made by the firewall)', value: SELF },
@@ -61,13 +61,14 @@ const ifaceText = (name) => {
   return i ? withLabel(i.label, i.name) : ''
 }
 
-// The instance's acme_proxy_* fields, and its interfaces' acme_proxy_serve.
+// The virtual firewall's certificates/acme/proxy container, and its
+// interfaces' acme_proxy_serve.
 const form = reactive({
-  acme_proxy_enabled: false,
-  acme_proxy_port: 8555,
-  acme_proxy_ca: 'letsencrypt',
-  acme_proxy_email: '',
-  acme_proxy_certificate: SELF,
+  enabled: false,
+  port: 8555,
+  ca: 'letsencrypt',
+  email: '',
+  certificate: SELF,
   ifaces: [], // { name, label, description, addresses, acme_proxy_serve }
 })
 const pageForm = usePageForm(form)
@@ -85,12 +86,13 @@ async function load() {
   ifaceRows.value = ifs
   certs.value = cs
   dnsClients.value = dcs
+  const px = inst.certificates?.acme?.proxy ?? {}
   Object.assign(form, {
-    acme_proxy_enabled: inst.acme_proxy_enabled ?? false,
-    acme_proxy_port: inst.acme_proxy_port || 8555,
-    acme_proxy_ca: inst.acme_proxy_ca || 'letsencrypt',
-    acme_proxy_email: inst.acme_proxy_email ?? '',
-    acme_proxy_certificate: inst.acme_proxy_certificate ?? SELF,
+    enabled: px.enabled ?? false,
+    port: px.port || 8555,
+    ca: px.ca || 'letsencrypt',
+    email: px.email ?? '',
+    certificate: px.certificate ?? SELF,
     ifaces: ifs.map((i) => ({
       name: i.name,
       label: i.label,
@@ -112,8 +114,8 @@ async function save() {
   saving.value = true
   try {
     const { ifaces, ...proxy } = form
-    proxy.acme_proxy_port = Number(proxy.acme_proxy_port)
-    if (proxy.acme_proxy_certificate === SELF) proxy.acme_proxy_certificate = null
+    proxy.port = Number(proxy.port)
+    if (proxy.certificate === SELF) proxy.certificate = null
     const changed = ifaces.filter((i) => {
       const o = loaded.find((x) => x.name === i.name)
       return o && !!o.acme_proxy_serve !== i.acme_proxy_serve
@@ -121,7 +123,7 @@ async function save() {
     await config.patch(
       vfPath(),
       toEntry({
-        ...proxy,
+        certificates: { acme: { proxy } },
         ...(changed.length
           ? {
               interface: changed.map((i) => ({
@@ -148,7 +150,7 @@ const status = computed(() =>
 const stateColor = { running: 'success', error: 'error' }
 // The directory URLs on the serving interfaces' static addresses.
 const directories = computed(() => {
-  const port = status.value?.port ?? form.acme_proxy_port
+  const port = status.value?.port ?? form.port
   const out = []
   for (const i of form.ifaces) {
     if (!i.acme_proxy_serve) continue
@@ -267,35 +269,31 @@ const policyFields = computed(() => [
         </p>
         <fieldset :disabled="readOnly" class="space-y-3">
           <UFormField label="Enabled" :ui="inlineField">
-            <USwitch v-model="form.acme_proxy_enabled" />
+            <USwitch v-model="form.enabled" />
           </UFormField>
           <UFormField label="Port" help="HTTPS, on the interfaces below." :ui="inlineField">
-            <UInput v-model="form.acme_proxy_port" type="number" min="1" max="65535" />
+            <UInput v-model="form.port" type="number" min="1" max="65535" />
           </UFormField>
           <UFormField
             label="Server certificate"
             help="What the proxy presents to its clients. Self-signed: download it below and have the clients trust it (certbot: REQUESTS_CA_BUNDLE; lego and Traefik: LEGO_CA_CERTIFICATES)."
             :ui="inlineField"
           >
-            <USelect v-model="form.acme_proxy_certificate" :items="certItems" class="w-full" />
+            <USelect v-model="form.certificate" :items="certItems" class="w-full" />
           </UFormField>
           <UFormField
             label="CA"
             help="Where the certificates come from. Try the staging CA first."
             :ui="inlineField"
           >
-            <USelect v-model="form.acme_proxy_ca" :items="caItems" class="w-full" />
+            <USelect v-model="form.ca" :items="caItems" class="w-full" />
           </UFormField>
           <UFormField
             label="Email"
             help="The upstream ACME account's contact. Optional."
             :ui="inlineField"
           >
-            <UInput
-              v-model="form.acme_proxy_email"
-              class="w-full"
-              placeholder="admin@example.com"
-            />
+            <UInput v-model="form.email" class="w-full" placeholder="admin@example.com" />
           </UFormField>
         </fieldset>
 

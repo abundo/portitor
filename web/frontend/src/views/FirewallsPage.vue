@@ -99,7 +99,7 @@ const icon = {
   fail: 'i-lucide-circle-x',
 }
 const tone = { ok: 'text-success', warn: 'text-warning', fail: 'text-error' }
-const pairPath = (f) => path(['firewall', f.name])
+const pairPath = (f) => path('system', ['firewall', f.name])
 async function checkPair(f) {
   checking.value = true
   try {

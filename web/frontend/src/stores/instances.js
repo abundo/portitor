@@ -9,15 +9,15 @@ const KEY = 'fw:vf'
 
 // The virtual firewalls (the configuration's instances, by name), without
 // their nested lists; and the host, the default one, whose configuration is
-// the top level (its name the leaf host-name), on the firewall that is no
+// the top level (its name the leaf hostname), on the firewall that is no
 // HA secondary.
-const instanceList = treeApi(() => 'instance', ['name'], { shallow: true })
+const instanceList = treeApi(() => 'virtual-firewall', ['name'], { shallow: true })
 
 async function hostOf(fws) {
   const top = fromEntry(
     (await config.get('', 'candidate', { shallow: '' }).catch(() => null)) ?? {},
   )
-  if (!top.host_name) return null
+  if (!top.hostname) return null
   const leaves = Object.fromEntries(
     Object.entries(top).filter(
       ([, v]) =>
@@ -27,7 +27,7 @@ async function hostOf(fws) {
     ),
   )
   const fw = fws.find((f) => !f.ha_primary_id)?.name ?? ''
-  return { ...leaves, name: top.host_name, id: top.host_name, is_default: true, firewall: fw }
+  return { ...leaves, name: top.hostname, id: top.hostname, is_default: true, firewall: fw }
 }
 
 function stored() {
@@ -42,7 +42,7 @@ function stored() {
 // that one. firewalls are the hosts, for those who may read them (not a
 // user without a global role); with several, a virtual firewall's name
 // says which it is on. A virtual firewall's `firewall` is its firewall's
-// name.
+// name: the configuration's (not a leaf of its own).
 export const useInstanceStore = defineStore('instances', {
   state: () => ({ list: [], firewalls: [], currentName: stored() }),
   getters: {
@@ -89,7 +89,11 @@ export const useInstanceStore = defineStore('instances', {
       const [vfs, fws] = await Promise.all([instanceList.list(), firewalls.list().catch(() => [])])
       const host = await hostOf(fws)
       this.firewalls = fws
-      this.list = host ? [host, ...vfs] : vfs
+      // Every virtual firewall runs on the configuration's firewall, the
+      // host's (the one that is no cluster secondary).
+      const fw = fws.find((f) => !f.ha_primary_id)?.name ?? ''
+      const mine = vfs.map((v) => ({ ...v, firewall: fw }))
+      this.list = host ? [host, ...mine] : mine
       if (!this.list.some((i) => i.name === this.currentName)) {
         this.select(this.list.find((i) => i.is_default)?.name ?? this.list[0]?.name ?? null)
       }

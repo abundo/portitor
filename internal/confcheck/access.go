@@ -19,7 +19,7 @@ func bcryptHash(s string) bool {
 // there are users one of them is an admin who can log in with a local password,
 // or a bad edit would lock everyone out.
 func checkAccess(t *datastore.Tree) []error {
-	users := t.Root.Lists["user"]
+	users := t.Root.ListAt("aaa/user")
 	if len(users) == 0 {
 		return nil
 	}
@@ -35,7 +35,7 @@ func checkAccess(t *datastore.Tree) []error {
 		}
 	}
 	if !admin {
-		errs = append(errs, &datastore.Error{Path: "/user", Msg: "there must be a user with the role admin and a local password"})
+		errs = append(errs, &datastore.Error{Path: "/aaa/user", Msg: "there must be a user with the role admin and a local password"})
 	}
 	return errs
 }

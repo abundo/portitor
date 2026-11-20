@@ -12,20 +12,20 @@ import (
 func TestDelegatedAddresses(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "dhcp", "ipv6-accept-ra": true, "dhcpv6": true, "dhcpv6-pd": true})
-	if rec := env.cfg("PUT", "instance=main/interface=eth9", map[string]any{"kind": "physical", "dhcpv6": true}); rec.Code != http.StatusBadRequest {
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "dhcp", "ipv6-accept-ra": true, "dhcpv6": true, "dhcpv6-pd": true})
+	if rec := env.cfg("PUT", "instance=main/interface=eth9", map[string]any{"type": "physical", "dhcpv6": true}); rec.Code != http.StatusBadRequest {
 		t.Errorf("dhcpv6 without router advertisements accepted: %d", rec.Code)
 	}
 	for _, a := range []string{"<eth0>:1::/64", "<eth0>:12345::1/64", "<eth9>:1::1/64"} {
-		if rec := env.cfg("PUT", "instance=main/interface=eth1", map[string]any{"kind": "physical", "addresses": []string{a}}); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "instance=main/interface=eth1", map[string]any{"type": "physical", "addresses": []string{a}}); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s accepted: %d", a, rec.Code)
 		}
 	}
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "addresses": []string{"<eth0>:01::1/64"}})
+	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "addresses": []string{"<eth0>:01::1/64"}})
 	if got := env.node("instance=main/interface=eth1").LeafLists["addresses"]; !slices.Equal(got, []string{"<eth0>:1::1/64"}) {
 		t.Errorf("addresses %v", got)
 	}
-	if rec := env.cfg("PUT", "instance=main/interface=eth2", map[string]any{"kind": "physical", "addresses": []string{"<eth0>:1::1/64"}}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "instance=main/interface=eth2", map[string]any{"type": "physical", "addresses": []string{"<eth0>:1::1/64"}}); rec.Code != http.StatusBadRequest {
 		t.Errorf("address on two interfaces accepted: %d", rec.Code)
 	}
 	if rec := env.cfg("PATCH", "instance=main/interface=eth0", map[string]any{"dhcpv6-pd": false}); rec.Code != http.StatusBadRequest {
@@ -43,11 +43,11 @@ func TestDelegatedAddresses(t *testing.T) {
 func TestDelegatedDHCP(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "enabled": true, "ipv4-mode": "dhcp", "ipv6-accept-ra": true, "dhcpv6": true, "dhcpv6-pd": true})
-	if rec := env.cfg("PUT", "instance=main/interface=eth1", map[string]any{"kind": "physical", "addresses": []string{"192.168.1.1/24"}, "delegated-dhcp": true}); rec.Code != http.StatusBadRequest {
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "dhcp", "ipv6-accept-ra": true, "dhcpv6": true, "dhcpv6-pd": true})
+	if rec := env.cfg("PUT", "instance=main/interface=eth1", map[string]any{"type": "physical", "addresses": []string{"192.168.1.1/24"}, "delegated-dhcp": true}); rec.Code != http.StatusBadRequest {
 		t.Errorf("delegated DHCPv6 without a delegated address accepted: %d", rec.Code)
 	}
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "addresses": []string{"<eth0>:1::1/64"}})
+	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "addresses": []string{"<eth0>:1::1/64"}})
 	for _, r := range [][2]string{{"::1000", ""}, {"::2000", "::1000"}, {"1:0:0:0:0::1", "::2"}, {"::x", "::2"}} {
 		body := map[string]any{"delegated-dhcp": true, "delegated-range-start": r[0], "delegated-range-end": r[1]}
 		if r[1] == "" {

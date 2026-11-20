@@ -84,7 +84,7 @@ type ipamSet struct {
 }
 
 // ipamIn is the IPAM of the VRF vrf of an instance ("" outside the VRFs):
-// its prefixes and addresses (a VRF's are its own lists, vrf/ipam-*), and
+// its prefixes and addresses (a VRF's are its own lists, ipam vrf <name>), and
 // the interfaces in it.
 func ipamIn(v *confview.View, instanceID uint, vrf string) ipamSet {
 	ifaces := confview.Where(confview.Of(v.Interfaces, instanceID), func(i *models.Interface) bool { return i.Vrf == vrf })

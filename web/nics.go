@@ -172,7 +172,7 @@ func importNIC(work *datastore.Tree, instance string, n agentapi.NICStatus) ([]s
 		mode = fwconfig.ModeNone
 	}
 	body, err := json.Marshal(map[string]any{
-		"name": n.Name, "kind": fwconfig.KindPhysical, "description": "found on the firewall",
+		"name": n.Name, "type": fwconfig.KindPhysical, "description": "found on the firewall",
 		"enabled": n.Up, "ipv4-mode": mode, "addresses": addrs, "ipv6-accept-ra": n.SLAAC,
 	})
 	if err != nil {

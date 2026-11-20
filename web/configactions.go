@@ -130,7 +130,7 @@ func lookupAction(t *datastore.Tree, p datastore.Path, name string) (resolvedAct
 func handlerPath(list *schema.Node) string {
 	p := list.Path()
 	if list.Parent == nil {
-		return "/instance" // the host's own: the top level
+		return "/virtual-firewall" // the host's own: the top level
 	}
 	root := list
 	for root.Parent != nil {
@@ -138,9 +138,9 @@ func handlerPath(list *schema.Node) string {
 	}
 	// A list the host and every virtual firewall have (not a top-level one
 	// whose name an instance's leaf has too, as firewall).
-	if inst := root.Child("instance"); inst != nil && !strings.HasPrefix(p, "/instance/") {
+	if inst := root.Child(datastore.VFList); inst != nil && !strings.HasPrefix(p, "/virtual-firewall/") {
 		if n := inst.Find(p); n != nil && n.Kind == schema.List {
-			return "/instance" + p
+			return "/virtual-firewall" + p
 		}
 	}
 	return p
@@ -266,26 +266,26 @@ func delegate(h echo.HandlerFunc) func(s *Server, c *echo.Context, a *actionCtx)
 }
 
 func init() {
-	registerAction("/instance/interface", "wg-rekey", wgRekey)
-	registerAction("/instance/interface", "move-to", moveInterface)
-	registerAction("/instance/interface", "wg-next-free", delegateM((*Server).handleWgNextFree))
-	registerAction("/instance/certificate", "chain", certChain)
-	registerAction("/instance/certificate", "renew", delegateM((*Server).handleCertificateRenew))
-	registerAction("/instance/certificate", "generate", generateCert)
-	registerAction("/certificate-authority", "chain", certChain)
-	registerAction("/certificate-authority", "generate", generateCA)
-	registerAction("/instance/ipam-prefix", "next-free", delegateM((*Server).handleNextFree))
-	registerAction("/instance/vrf/ipam-prefix", "next-free", delegateM((*Server).handleNextFree))
-	registerAction("/ip-list", "update", delegateM((*Server).handleIPListRefresh))
-	registerAction("/ip-list", "schedule", ipListSchedule)
-	registerAction("/instance/dns-blocklist", "update", delegateM((*Server).handleDNSBlocklistRefresh))
+	registerAction("/virtual-firewall/vpn/wireguard", "rekey", wgRekey)
+	registerAction("/virtual-firewall/interface", "move-to", moveInterface)
+	registerAction("/virtual-firewall/vpn/wireguard", "next-free", delegateM((*Server).handleWgNextFree))
+	registerAction("/virtual-firewall/certificates/certificate", "chain", certChain)
+	registerAction("/virtual-firewall/certificates/certificate", "renew", delegateM((*Server).handleCertificateRenew))
+	registerAction("/virtual-firewall/certificates/certificate", "generate", generateCert)
+	registerAction("/certificates/authority", "chain", certChain)
+	registerAction("/certificates/authority", "generate", generateCA)
+	registerAction("/virtual-firewall/ipam/prefix", "next-free", delegateM((*Server).handleNextFree))
+	registerAction("/virtual-firewall/ipam/vrf/prefix", "next-free", delegateM((*Server).handleNextFree))
+	registerAction("/objects/ip-list", "update", delegateM((*Server).handleIPListRefresh))
+	registerAction("/objects/ip-list", "schedule", ipListSchedule)
+	registerAction("/virtual-firewall/dns-server/blocklist", "update", delegateM((*Server).handleDNSBlocklistRefresh))
 	registerAction("/task", "run", delegateM((*Server).handleTaskRun))
 
-	registerGUIAction("/instance/interface/wireguard-peer", "client-config", guiAction{write: true, run: delegateM((*Server).handleWgClientConfig)})
-	registerGUIAction("/instance/interface", "openvpn-client", guiAction{write: true, run: delegateM((*Server).handleOpenVPNClientConfig)})
-	registerGUIAction("/instance/certificate", "download", guiAction{write: true, run: delegateM((*Server).handleCertificateDownload)})
-	registerGUIAction("/certificate-authority", "download", guiAction{run: caDownload})
-	registerGUIAction("/instance", "bundle", guiAction{write: true, run: delegateM((*Server).handleExportBundle)})
+	registerGUIAction("/virtual-firewall/vpn/wireguard/peer", "client-config", guiAction{write: true, run: delegateM((*Server).handleWgClientConfig)})
+	registerGUIAction("/virtual-firewall/vpn/openvpn", "client-config", guiAction{write: true, run: delegateM((*Server).handleOpenVPNClientConfig)})
+	registerGUIAction("/virtual-firewall/certificates/certificate", "download", guiAction{write: true, run: delegateM((*Server).handleCertificateDownload)})
+	registerGUIAction("/certificates/authority", "download", guiAction{run: caDownload})
+	registerGUIAction("/virtual-firewall", "bundle", guiAction{write: true, run: delegateM((*Server).handleExportBundle)})
 }
 
 // delegateM is delegate for a method of the server.
@@ -298,16 +298,17 @@ func delegateM(m func(*Server, *echo.Context) error) func(s *Server, c *echo.Con
 // wgRekey gives a WireGuard interface new keys; its peers need the new
 // public key.
 func wgRekey(s *Server, c *echo.Context, a *actionCtx) error {
-	if a.entry.Leaf("kind") != fwconfig.KindWireGuard {
+	in := a.entry.Parent.Parent
+	if i := in.Entry("interface", []string{a.entry.Leaf("interface")}); i == nil || i.Leaf("type") != fwconfig.KindWireGuard {
 		return errJSON(c, http.StatusBadRequest, "not a WireGuard interface")
 	}
 	priv, pub, err := wgkeys.Generate()
 	if err != nil {
 		return err
 	}
-	a.entry.Leaves["wg-private-key"], a.entry.Leaves["wg-public-key"] = priv, pub
+	a.entry.Leaves["private-key"], a.entry.Leaves["public-key"] = priv, pub
 	a.changed = true
-	return c.JSON(http.StatusOK, map[string]string{"wg-public-key": pub})
+	return c.JSON(http.StatusOK, map[string]string{"public-key": pub})
 }
 
 // certChain is what an imported certificate's (or a CA's) chain says (CA
@@ -324,7 +325,7 @@ func certChain(s *Server, c *echo.Context, a *actionCtx) error {
 	}
 	of := func(n *datastore.Node) info {
 		in := info{HasKey: n.Leaf("priv-key") != ""}
-		if n.Leaf("source") != fwconfig.CertSourceImport && n.S.Name != "certificate-authority" {
+		if n.Leaf("source") != fwconfig.CertSourceImport && n.S.Name != "authority" {
 			return in
 		}
 		if leaf := fwconfig.ChainLeaf(n.Leaf("full-chain")); leaf != nil {
@@ -383,7 +384,7 @@ func moveInterface(s *Server, c *echo.Context, a *actionCtx) error {
 }
 
 // generateCert makes a certificate's key and chain here: self-signed, or
-// signed by one of the firewall's CAs (certificate-authority). The
+// signed by one of the firewall's CAs (certificates authority). The
 // certificate is an imported one from then on.
 func generateCert(s *Server, c *echo.Context, a *actionCtx) error {
 	var g struct {
@@ -481,7 +482,7 @@ func caDownload(s *Server, c *echo.Context, a *actionCtx) error {
 // firewallCA is the firewall's certificate authority name, with its key,
 // or nil.
 func firewallCA(t *datastore.Tree, name string) *datastore.Node {
-	ca := t.Root.Entry("certificate-authority", []string{name})
+	ca := t.Root.EntryAt("certificates/authority", []string{name})
 	if ca == nil || ca.Leaf("priv-key") == "" {
 		return nil
 	}

@@ -5,6 +5,7 @@ package confcheck
 
 import (
 	"net/netip"
+	"slices"
 	"strings"
 
 	"github.com/abundo/portitor/internal/datastore"
@@ -17,19 +18,113 @@ import (
 // errors. Here: what the GUI normalized, and what refers across rows.
 
 func init() {
-	register("/instance/vrf", hook{check: checkVRF})
+	register("/virtual-firewall/routing/vrf", hook{check: checkVRF})
 
-	register("/instance/bgp", hook{normalize: normalizeBGP, check: checkBGP})
-	register("/instance/bgp-neighbor", hook{normalize: normalizeNeighbor, check: checkNeighbor})
-	register("/instance/bgp-peer-group", hook{normalize: normalizePeer})
+	// The main table's blocks (routing bgp, ospf, ospf3, isis) are
+	// containers, checked with their virtual firewall (routingBlocks);
+	// their VRFs' are entries.
+	register("/virtual-firewall/routing/bgp/vrf", hook{normalize: normalizeBGP, check: checkBGP})
+	for _, at := range []string{"/virtual-firewall/routing/bgp", "/virtual-firewall/routing/bgp/vrf"} {
+		register(at+"/neighbor", hook{normalize: normalizeNeighbor, check: checkNeighbor})
+		register(at+"/peer-group", hook{normalize: normalizePeer})
+	}
 }
 
-// vrfOf is a routing row's VRF, "" for the main table.
+// protocols are the routing protocols' blocks: the main table's
+// containers, each with a vrf list of the VRFs' blocks.
+var protocols = []string{"bgp", "ospf", "ospf3", "isis"}
+
+// blockOf is the routing block e is in (or is): a protocol's container
+// below routing, or a VRF's entry of it; nil for none.
+func blockOf(e *datastore.Node) *datastore.Node {
+	for n := e; n != nil && n.Parent != nil; n = n.Parent {
+		if n.S.Parent != nil && n.S.Parent.Name == "routing" && slices.Contains(append(slices.Clone(protocols), "static"), n.S.Name) && !n.IsEntry() {
+			return n
+		}
+		if n.IsEntry() && n.S.Name == "vrf" && n.S.Parent != nil && slices.Contains(append(slices.Clone(protocols), "static"), n.S.Parent.Name) {
+			return n
+		}
+	}
+	return nil
+}
+
+// vrfOf is a routing entry's VRF by where it is (a protocol's vrf <name>
+// block), "" for the main table.
 func vrfOf(e *datastore.Node) string {
-	if v := e.Leaf("vrf"); v != "main" {
-		return v
+	if b := blockOf(e); b != nil && b.IsEntry() {
+		return b.Leaf("name")
 	}
 	return ""
+}
+
+// protocolOf is the protocol of the routing block e is in: bgp, ospf,
+// ospf3, isis or static; "" for none.
+func protocolOf(e *datastore.Node) string {
+	b := blockOf(e)
+	if b == nil {
+		return ""
+	}
+	if b.IsEntry() {
+		return b.S.Parent.Name
+	}
+	return b.S.Name
+}
+
+// ospfVersion is the OSPF version of an entry of ospf (2) or ospf3 (3).
+func ospfVersion(e *datastore.Node) int {
+	if protocolOf(e) == "ospf3" {
+		return 3
+	}
+	return 2
+}
+
+// routingBlocks normalizes and checks the main table's blocks of in
+// (containers, whose changes are in's).
+func routingBlocks(c *Ctx, in *datastore.Node, check bool) []error {
+	var errs []error
+	if b := in.NodeAt("routing/bgp"); b != nil {
+		if !check {
+			_ = normalizeBGP(c, b)
+		} else {
+			errs = append(errs, checkBGP(c, b)...)
+		}
+	}
+	for _, o := range []string{"routing/ospf", "routing/ospf3"} {
+		b := in.NodeAt(o)
+		switch {
+		case b == nil:
+		case check:
+			errs = append(errs, checkOSPF(c, b)...)
+		default:
+			if err := normalizeOSPF(c, b); err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+	if b := in.NodeAt("routing/isis"); b != nil {
+		if !check {
+			if err := normalizeISIS(c, b); err != nil {
+				errs = append(errs, err)
+			}
+		} else {
+			errs = append(errs, checkISISConfig(c, b)...)
+		}
+	}
+	return errs
+}
+
+// checkInVRF: an interface named by a VRF's block's entry (OSPF, IS-IS)
+// is in that VRF, and one of the main table's in none.
+func checkInVRF(e *datastore.Node, leaf string) []error {
+	ifname := e.Leaf(leaf)
+	ifc := instanceOf(e).Entry("interface", []string{ifname})
+	if ifc == nil {
+		return nil
+	}
+	if v := vrfOf(e); ifc.Leaf("vrf") != v {
+		return []error{fail("%s: %s is in %s; it belongs in %s's block", leaf, ifname, vrfText(ifc.Leaf("vrf")), vrfText(ifc.Leaf("vrf")))}
+	}
+	return nil
 }
 
 func vrfText(v string) string {
@@ -55,7 +150,7 @@ func checkVRF(c *Ctx, v *datastore.Node) []error {
 	if msg := fwconfig.CheckVRFTable(num(v, "route-table")); msg != "" {
 		errs = append(errs, fail("route-table: %s", msg))
 	}
-	for _, o := range in.Lists["vrf"] {
+	for _, o := range in.ListAt("routing/vrf") {
 		if o != v && o.Leaf("route-table") == v.Leaf("route-table") {
 			errs = append(errs, fail("route-table: %s is VRF %s's", v.Leaf("route-table"), o.Leaf("name")))
 		}
@@ -110,8 +205,8 @@ func checkBGP(c *Ctx, b *datastore.Node) []error {
 	if on(b, "evpn") && vrfOf(b) != "" {
 		errs = append(errs, fail("evpn: EVPN is for the main table's BGP only"))
 	}
-	if on(b, "enabled") && num(b, "asn") == 0 {
-		errs = append(errs, fail("asn: the local AS is missing (1-4294967295)"))
+	if on(b, "enabled") && num(b, "autonomous-system") == 0 {
+		errs = append(errs, fail("autonomous-system: the local AS is missing (1-4294967295)"))
 	}
 	return errs
 }
@@ -138,7 +233,7 @@ func checkNeighbor(c *Ctx, n *datastore.Node) []error {
 	in, vrf := instanceOf(n), vrfOf(n)
 	var group *datastore.Node
 	if g := n.Leaf("peer-group"); g != "" {
-		if group = in.Entry("bgp-peer-group", []string{g}); group != nil && vrfOf(group) != vrf {
+		if group = n.Parent.Entry("peer-group", []string{g}); group != nil && vrfOf(group) != vrf {
 			errs = append(errs, fail("peer-group: %s is %s's, not %s's", g, vrfText(vrfOf(group)), vrfText(vrf)))
 		}
 	}
@@ -149,14 +244,14 @@ func checkNeighbor(c *Ctx, n *datastore.Node) []error {
 			}
 		}
 	}
-	if n.Leaf("remote-as") == "" && (group == nil || group.Leaf("remote-as") == "") {
-		errs = append(errs, fail("remote-as: missing, on the neighbour or its peer group"))
+	if n.Leaf("peer-as") == "" && (group == nil || group.Leaf("peer-as") == "") {
+		errs = append(errs, fail("peer-as: missing, on the neighbour or its peer group"))
 	}
 	return errs
 }
 
 func init() {
-	register("/instance/isis", hook{normalize: normalizeISIS, check: checkISISConfig})
+	register("/virtual-firewall/routing/isis/vrf", hook{normalize: normalizeISIS, check: checkISISConfig})
 }
 
 // normalizeISIS keeps the NET in lower case, or makes it from an

@@ -48,7 +48,7 @@ func (s *Server) takeSnapshot(ctx context.Context, files map[string][]byte, fix 
 		if mine, err = s.globalsTree(t); err != nil {
 			return err
 		}
-		tree.CopyLists(mine, "firewall")
+		tree.CopyLists(mine, "system/firewall")
 		ids, err := s.rec.IDs()
 		if err != nil {
 			return err
@@ -116,7 +116,7 @@ func (s *Server) takeSnapshot(ctx context.Context, files map[string][]byte, fix 
 	}
 	// What runs of the global lists is the copy's.
 	if keepFirewalls {
-		gt.CopyLists(mine, "firewall")
+		gt.CopyLists(mine, "system/firewall")
 	}
 	unlock, err := s.lockData()
 	if err != nil {

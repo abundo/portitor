@@ -15,7 +15,7 @@ import (
 func TestDropIPOptionsSetting(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.post("instance=main/interface", map[string]any{"kind": "physical", "name": "eth0", "enabled": true})
+	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "eth0", "enabled": true})
 	build := func() []string {
 		t.Helper()
 		doc, err := builder.BuildFirewall(env.input(), 1, 1)

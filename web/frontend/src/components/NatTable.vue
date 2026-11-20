@@ -133,7 +133,7 @@ const fields = [
   { key: 'description', label: 'Description' },
 ]
 // NAT rules are the virtual firewall's nat-rule list, by id, in order.
-const nat = vfApi('nat-rule', ['id'])
+const nat = vfApi('firewall/nat/rule', ['id'])
 const api = {
   ...nat,
   list: async (p) => (await nat.list(p)).map((r) => ({ ...r, protocol: r.protocol || 'any' })),

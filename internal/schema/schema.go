@@ -56,6 +56,9 @@ type Node struct {
 	byName   map[string]*Node
 	// was are the children by the names they had before (px:was).
 	was map[string]*Node
+	// moved are the nodes below this entry or the root, through
+	// containers, by the names they had as its children (px:moved-from).
+	moved map[string]*Node
 
 	Keys          []string // a list's key leaves
 	OrderedByUser bool     // a list or leaf-list
@@ -131,6 +134,29 @@ func (n *Node) Child(name string) *Node { return n.byName[name] }
 // Renamed is the child that was named old before its px:was release
 // (accepted in paths until the release after), or nil.
 func (n *Node) Renamed(old string) *Node { return n.was[old] }
+
+// Moved is the node that was the child old of this list entry or root
+// before 1.1.0 and is now below it in containers (px:moved-from), or nil.
+func (n *Node) Moved(old string) *Node { return n.moved[old] }
+
+// MovedNames are the old names of Moved, sorted.
+func (n *Node) MovedNames() []string {
+	out := make([]string, 0, len(n.moved))
+	for k := range n.moved {
+		out = append(out, k)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// DataParent is the list or root n is a child of, through containers.
+func (n *Node) DataParent() *Node {
+	p := n.Parent
+	for p != nil && p.Parent != nil && p.Kind != List {
+		p = p.Parent
+	}
+	return p
+}
 
 // Secret reports whether the leaf is a secret: written, never read back.
 func (n *Node) Secret() bool {
@@ -503,6 +529,28 @@ func Compile(files fs.FS, module string) (*Node, error) {
 		}
 	}
 	tag(root)
+	var moved func(n *Node) error
+	moved = func(n *Node) error {
+		if old := n.Ext["moved-from"]; old != "" {
+			d := n.DataParent()
+			if d.moved == nil {
+				d.moved = map[string]*Node{}
+			}
+			if c := d.byName[old]; d.moved[old] != nil || (c != nil && !(c.Kind == Container && n.Kind == List)) {
+				return fmt.Errorf("%s: px:moved-from %q is taken at %s", n.Path(), old, d.Path())
+			}
+			d.moved[old] = n
+		}
+		for _, c := range n.Children {
+			if err := moved(c); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := moved(root); err != nil {
+		return nil, err
+	}
 	return root, nil
 }
 

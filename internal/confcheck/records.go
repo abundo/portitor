@@ -22,7 +22,7 @@ const (
 )
 
 func init() {
-	register("/instance/dns-zone/record", hook{normalize: normalizeDNSRecord, check: checkDNSRecord})
+	register("/virtual-firewall/dns-server/zone/record", hook{normalize: normalizeDNSRecord, check: checkDNSRecord})
 }
 
 func normalizeDNSRecord(c *Ctx, r *datastore.Node) error {

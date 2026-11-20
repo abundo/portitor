@@ -11,7 +11,7 @@ import { vfApi } from '@/api/config'
 import { useInstanceRefs } from '@/composables/useInstanceRefs'
 
 const { store, ifaceList, vrfList, ifaceText, reload } = useInstanceRefs()
-const vrfs = vfApi('vrf')
+const vrfs = vfApi('routing/vrf')
 
 const membersOf = (name) =>
   ifaceList.value
@@ -44,7 +44,7 @@ const ifaceItems = (f) =>
   [
     ...new Set(
       [
-        ...ifaceList.value.filter((i) => !i.vrf && i.kind !== 'vxlan').map((i) => i.name),
+        ...ifaceList.value.filter((i) => !i.vrf && i.type !== 'vxlan').map((i) => i.name),
         f.evpn_device,
       ].filter(Boolean),
     ),

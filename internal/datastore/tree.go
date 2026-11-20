@@ -50,7 +50,7 @@ type Tree struct {
 }
 
 // HostPath is p in this release's shape: until 1.2.0 a path may name the
-// host as the instance it was in 1.0.0 (instance <host-name> ...), which
+// host as the instance it was in 1.0.0 (instance <hostname> ...), which
 // is the top level now; such a path is taken, with a warning in
 // t.Deprecated.
 func (t *Tree) HostPath(p Path) Path {
@@ -62,7 +62,7 @@ func (t *Tree) HostPath(p Path) Path {
 	}
 	q, ok := t.hostPath(p)
 	if ok {
-		host := t.Root.Leaf("host-name")
+		host := t.Root.Leaf("hostname")
 		msg := fmt.Sprintf("instance %s: the host's configuration is at the top level since 1.1.0; leave out \"instance %s\" (accepted until 1.2.0)", host, host)
 		if !slices.Contains(t.Deprecated, msg) {
 			t.Deprecated = append(t.Deprecated, msg)
@@ -112,11 +112,11 @@ func RenamedPath(root *schema.Node, p Path) (Path, []string) {
 // hostPath is HostPath without the warning (a find, which changes
 // nothing, on a tree others may read), and whether it took the host's.
 func (t *Tree) hostPath(p Path) (Path, bool) {
-	if len(p) == 0 || p[0].Name != "instance" || len(p[0].Keys) != 1 || t.Root.S.Ext["table"] == "" {
+	if len(p) == 0 || p[0].Name != VFList || len(p[0].Keys) != 1 || t.Root.S.Ext["table"] == "" {
 		return p, false
 	}
-	host := t.Root.Leaf("host-name")
-	if host == "" || p[0].Keys[0] != host || t.Root.Entry("instance", p[0].Keys) != nil {
+	host := t.Root.Leaf("hostname")
+	if host == "" || p[0].Keys[0] != host || t.Root.Entry(VFList, p[0].Keys) != nil {
 		return p, false
 	}
 	return slices.Clone(p[1:]), true
@@ -209,20 +209,29 @@ func (n *Node) Clone(parent *Node) *Node {
 // Clone copies the tree.
 func (t *Tree) Clone() *Tree { return &Tree{Root: t.Root.Clone(nil), Migrated: t.Migrated} }
 
-// CopyLists makes the named top-level lists of t those of from (copied),
-// whole: entries t has that from has not go.
+// CopyLists makes the named lists of t those of from (copied), whole:
+// entries t has that from has not go. A name is a top-level list's, or
+// its path through containers ("aaa/user").
 func (t *Tree) CopyLists(from *Tree, names ...string) {
 	for _, name := range names {
-		es := from.Root.Lists[name]
+		dir, last := split(name)
+		es := from.Root.ListAt(name)
 		if len(es) == 0 {
-			delete(t.Root.Lists, name)
+			if d := t.Root.at(dir); d != nil {
+				delete(d.Lists, last)
+				t.prune(d)
+			}
 			continue
+		}
+		d := t.Root
+		if dir != "" {
+			d = t.Root.EnsureAt(dir)
 		}
 		out := make([]*Node, len(es))
 		for i, e := range es {
-			out[i] = e.Clone(t.Root)
+			out[i] = e.Clone(d)
 		}
-		t.Root.Lists[name] = out
+		d.Lists[last] = out
 	}
 }
 
@@ -390,7 +399,7 @@ func writable(ss []*schema.Node) error {
 // schema, for a leaf or leaf-list), or nil when an entry or container is
 // missing.
 func (t *Tree) Find(p Path) (node *Node, leaf *schema.Node, err error) {
-	p, _ = t.hostPath(p)
+	p = t.ResolveHost(p)
 	ss, err := Resolve(t.Root.S, p)
 	if err != nil {
 		return nil, nil, err
@@ -947,25 +956,38 @@ func (t *Tree) RefValues(holder *Node, leaf *schema.Node) []string {
 // lists and their entries, and the top-level containers.
 func (t *Tree) Visible(canRead func(Path) bool) *Tree {
 	out := t.Clone()
-	for name, es := range out.Root.Lists {
+	visible(out.Root, nil, canRead)
+	return out
+}
+
+// visible keeps of n (at p, a container the reader may not read whole)
+// what canRead says: entries by their paths, containers whole or, where
+// not, what is below them that the reader may read; n's own leaves go.
+func visible(n *Node, p Path, canRead func(Path) bool) {
+	for name, es := range n.Lists {
 		kept := es[:0]
 		for _, e := range es {
-			if canRead(Path{{Name: name, Keys: e.Keys()}}) {
+			if canRead(append(slices.Clone(p), Elem{Name: name, Keys: e.Keys()})) {
 				kept = append(kept, e)
 			}
 		}
 		if len(kept) == 0 {
-			delete(out.Root.Lists, name)
+			delete(n.Lists, name)
 		} else {
-			out.Root.Lists[name] = kept
+			n.Lists[name] = kept
 		}
 	}
-	for name := range out.Root.Containers {
-		if !canRead(Path{{Name: name}}) {
-			delete(out.Root.Containers, name)
+	for name, c := range n.Containers {
+		cp := append(slices.Clone(p), Elem{Name: name})
+		if canRead(cp) {
+			continue
+		}
+		visible(c, cp, canRead)
+		c.Leaves, c.LeafLists = map[string]string{}, map[string][]string{}
+		if c.Empty() {
+			delete(n.Containers, name)
 		}
 	}
-	return out
 }
 
 // Walk calls fn for n and every container and entry below it.
@@ -979,4 +1001,115 @@ func (n *Node) Walk(fn func(*Node)) {
 			e.Walk(fn)
 		}
 	}
+}
+
+// NodeAt is the container or entry at path below n, by names separated
+// by "/" (containers only), nil when it isn't there.
+func (n *Node) NodeAt(path string) *Node {
+	for name := range strings.SplitSeq(path, "/") {
+		if n == nil {
+			return nil
+		}
+		n = n.Containers[name]
+	}
+	return n
+}
+
+// split is path's containers and its last name.
+func split(path string) (string, string) {
+	if i := strings.LastIndexByte(path, '/'); i >= 0 {
+		return path[:i], path[i+1:]
+	}
+	return "", path
+}
+
+// at is the node of path's containers, nil when they aren't there.
+func (n *Node) at(dir string) *Node {
+	if dir == "" {
+		return n
+	}
+	return n.NodeAt(dir)
+}
+
+// ListAt are the entries of the list at path below n ("firewall/rules/rule"),
+// nil when there are none.
+func (n *Node) ListAt(path string) []*Node {
+	dir, name := split(path)
+	if d := n.at(dir); d != nil {
+		return d.Lists[name]
+	}
+	return nil
+}
+
+// LeafAt is the leaf at path below n ("ntp/enabled"), its default when absent.
+func (n *Node) LeafAt(path string) string {
+	dir, name := split(path)
+	if d := n.at(dir); d != nil {
+		return d.Leaf(name)
+	}
+	s := n.S
+	for p := range strings.SplitSeq(path, "/") {
+		if s = s.Child(p); s == nil {
+			return ""
+		}
+	}
+	return s.Default
+}
+
+// HasLeafAt is the leaf at path below n and whether it is set.
+func (n *Node) HasLeafAt(path string) (string, bool) {
+	dir, name := split(path)
+	if d := n.at(dir); d != nil {
+		v, ok := d.Leaves[name]
+		return v, ok
+	}
+	return "", false
+}
+
+// LeafListAt are the values of the leaf-list at path below n.
+func (n *Node) LeafListAt(path string) []string {
+	dir, name := split(path)
+	if d := n.at(dir); d != nil {
+		return d.LeafLists[name]
+	}
+	return nil
+}
+
+// EnsureAt is the container at path below n, made where missing.
+func (n *Node) EnsureAt(path string) *Node {
+	for name := range strings.SplitSeq(path, "/") {
+		c := n.S.Child(name)
+		if c == nil {
+			panic("datastore: " + n.S.Path() + " has no " + name)
+		}
+		n = n.AddContainer(c)
+	}
+	return n
+}
+
+// EntryAt is the entry with keys of the list at path below n, or nil.
+func (n *Node) EntryAt(path string, keys []string) *Node {
+	dir, name := split(path)
+	if d := n.at(dir); d != nil {
+		return d.Entry(name, keys)
+	}
+	return nil
+}
+
+// VFList is the list of the virtual firewalls (instance before 1.1.0).
+const VFList = "virtual-firewall"
+
+// AddEntryAt adds an entry to the list at path below n (its containers
+// made where missing), as AddEntry.
+func (n *Node) AddEntryAt(path string, leaves map[string]string) *Node {
+	dir, name := split(path)
+	d := n
+	if dir != "" {
+		d = n.EnsureAt(dir)
+	}
+	s := d.S.Child(name)
+	if s == nil {
+		panic("datastore: " + d.S.Path() + " has no " + name)
+	}
+	return d.AddEntry(s, leaves)
 }

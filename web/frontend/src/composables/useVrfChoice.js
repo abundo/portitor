@@ -5,7 +5,7 @@ import { computed, ref, watch } from 'vue'
 import { vfApi } from '@/api/config'
 import { useInstanceStore } from '@/stores/instances'
 
-const vrfs = vfApi('vrf')
+const vrfs = vfApi('routing/vrf')
 
 // The VRF the routing pages show (Routing, BGP, OSPF, IS-IS, BFD), by name:
 // '' is the main table (no VRF). One choice for all of them, so it stays

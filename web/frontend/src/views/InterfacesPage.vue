@@ -23,14 +23,14 @@ const { store, ifaceList, vrfList, ifaceText, zonesOf, reload } = useInstanceRef
 const deploy = useDeployStore()
 const auth = useAuthStore()
 const isMissing = (row) =>
-  row.kind === 'physical' &&
+  row.type === 'physical' &&
   deploy.missingNics.some((n) => n.name === row.name && n.instance === store.current?.name)
 // The MAC address the firewall reports; a physical port not yet moved into
 // the instance is looked up among all NICs.
 function macOf(row) {
   const inst = deploy.status?.instances?.find((i) => i.name === store.current?.name)
   const mac = inst?.interfaces?.find((i) => i.name === row.name)?.mac
-  if (mac || row.kind !== 'physical') return mac ?? ''
+  if (mac || row.type !== 'physical') return mac ?? ''
   return deploy.status?.nics?.find((n) => n.name === row.name)?.mac ?? ''
 }
 
@@ -44,8 +44,8 @@ const kinds = [
   { label: 'VXLAN', value: 'vxlan' },
   { label: 'OpenVPN server', value: 'openvpn' },
 ]
-const is6in4 = (f) => f.kind === '6in4'
-const isVxlan = (f) => f.kind === 'vxlan'
+const is6in4 = (f) => f.type === '6in4'
+const isVxlan = (f) => f.type === 'vxlan'
 // LLDP runs on the ethernet kinds.
 const lldpKinds = ['physical', 'vlan', 'bridge', 'vxlan']
 const modes = [
@@ -58,16 +58,16 @@ const columns = [
   { key: 'name', label: 'Interface', class: 'font-mono font-medium' },
   { key: 'label', label: 'Label', class: 'font-medium' },
   {
-    key: 'kind',
-    label: 'Kind',
+    key: 'type',
+    label: 'Type',
     format: (r) =>
-      r.kind === 'vlan'
+      r.type === 'vlan'
         ? `vlan ${r.vlan_id} on ${ifaceText(r.parent)}`
-        : r.kind === '6in4'
+        : r.type === '6in4'
           ? `6in4 to ${r.tunnel_remote}`
-          : r.kind === 'vxlan'
+          : r.type === 'vxlan'
             ? `vxlan ${r.vxlan_vni}${r.vxlan_device ? ` on ${ifaceText(r.vxlan_device)}` : ''}`
-            : r.kind,
+            : r.type,
   },
   { key: 'mac', label: 'MAC', class: 'font-mono text-xs', format: (r) => formatMac(macOf(r)) },
   { key: 'zones', label: 'Zones', format: (r) => zonesOf(r.name).join(', ') },
@@ -136,7 +136,7 @@ const fields = [
     show: () => store.list.length > 1,
     hint: 'Changing it moves the interface to that virtual firewall, with its addresses. Its rules, routes and VLANs must go first; it leaves its interface zones.',
   },
-  { key: 'kind', label: 'Kind', type: 'select', items: kinds, disabled: (f) => !!f.id },
+  { key: 'type', label: 'Type', type: 'select', items: kinds, disabled: (f) => !!f.id },
   { key: 'description', label: 'Description' },
   { key: 'enabled', label: 'Enabled', type: 'switch' },
   {
@@ -148,14 +148,14 @@ const fields = [
       { value: 'cluster_link', label: 'Cluster link' },
       { value: 'management', label: 'Management' },
     ],
-    show: (f) => f.kind === 'physical' && !!store.current?.is_default,
+    show: (f) => f.type === 'physical' && !!store.current?.is_default,
     hint: 'A firewall cluster needs both: the cluster link, a direct cable between the two firewalls, and the management interface, on a network of its own with the witness. The management interface has an address for each firewall; the cluster link needs none. Traffic interfaces are the same on both firewalls; only the active one forwards on them.',
   },
   {
     key: 'cluster_monitor',
     label: 'Cluster monitor',
     type: 'switch',
-    show: (f) => f.kind === 'physical' && !f.cluster_role,
+    show: (f) => f.type === 'physical' && !f.cluster_role,
     hint: 'In a firewall cluster, watches this link: when the standby has more watched links up for 2 s, the traffic moves to it. Turn it off for an interface a failover would not help.',
   },
   {
@@ -170,15 +170,15 @@ const fields = [
     label: 'Parent interface',
     type: 'select',
     items: (f) => otherIfaces(f, [f.parent]),
-    show: (f) => f.kind === 'vlan',
+    show: (f) => f.type === 'vlan',
   },
-  { key: 'vlan_id', label: 'VLAN id', type: 'number', show: (f) => f.kind === 'vlan' },
+  { key: 'vlan_id', label: 'VLAN id', type: 'number', show: (f) => f.type === 'vlan' },
   {
     key: 'members',
     label: 'Bridge members',
     type: 'multiselect',
     items: (f) => otherIfaces(f),
-    show: (f) => f.kind === 'bridge',
+    show: (f) => f.type === 'bridge',
   },
   {
     key: 'vrf',
@@ -198,7 +198,7 @@ const fields = [
     label: 'IPv4',
     type: 'select',
     items: (f) =>
-      f.kind === 'wireguard' || f.kind === 'loopback' || f.kind === 'openvpn'
+      f.type === 'wireguard' || f.type === 'loopback' || f.type === 'openvpn'
         ? modes.filter((m) => m.value !== 'dhcp')
         : modes,
     show: (f) => !is6in4(f) && f.cluster_role !== 'cluster_link',
@@ -246,7 +246,7 @@ const fields = [
     key: 'dhcpv6',
     label: 'DHCPv6 client',
     type: 'switch',
-    show: (f) => !['wireguard', 'loopback', '6in4', 'openvpn'].includes(f.kind),
+    show: (f) => !['wireguard', 'loopback', '6in4', 'openvpn'].includes(f.type),
     hint: 'Ask a DHCPv6 server for an IPv6 address. Needs router advertisements accepted: the default route comes from them.',
   },
   {
@@ -267,7 +267,7 @@ const fields = [
     key: 'xlat464',
     label: '464XLAT',
     type: 'switch',
-    show: (f) => f.kind !== 'loopback' && !is6in4(f),
+    show: (f) => f.type !== 'loopback' && !is6in4(f),
     hint: 'For clients with a CLAT (Android, iOS, macOS), which reach IPv4 over IPv6 only: router advertisements on this interface announce the NAT64 prefix (Network → NAT64; PREF64), and its DHCPv4 tells them IPv4 is not needed (option 108, IPv6-only preferred). Needs router advertisements on the interface (DHCP).',
   },
   {
@@ -280,42 +280,42 @@ const fields = [
     key: 'lldp',
     label: 'LLDP',
     type: 'switch',
-    show: (f) => lldpKinds.includes(f.kind),
+    show: (f) => lldpKinds.includes(f.type),
     hint: 'Announce the firewall with LLDP on this interface and list the LLDP neighbours heard on it under Neighbours.',
   },
   {
     key: 'shape_egress',
     label: 'Shape upload (Mbit/s)',
     type: 'number',
-    show: (f) => f.kind !== 'loopback',
+    show: (f) => f.type !== 'loopback',
     hint: 'Shapes what the interface sends with CAKE, a little below the line speed (95%), so the queue stays here instead of in the modem; 0 is off. When rules use a rate limit that shapes, an HTB tree at this rate replaces CAKE.',
   },
   {
     key: 'shape_ingress',
     label: 'Shape download (Mbit/s)',
     type: 'number',
-    show: (f) => f.kind !== 'loopback',
+    show: (f) => f.type !== 'loopback',
     hint: 'Shapes what the interface receives (through an IFB device, ifb-<name>); 0 is off.',
   },
   {
     key: 'mss_clamp',
     label: 'Clamp TCP MSS',
     type: 'switch',
-    show: (f) => f.kind !== 'loopback',
+    show: (f) => f.type !== 'loopback',
     hint: 'Lowers the maximum segment size in the TCP handshakes forwarded through this interface, so connections never send packets too big for it: for tunnels (WireGuard, 6in4, OpenVPN) and uplinks with a smaller MTU (PPPoE, 1492), where path MTU discovery fails when ICMP is filtered on the way. The MSS is only ever lowered.',
   },
   {
     key: 'mss_clamp_value',
     label: 'MSS',
     type: 'number',
-    show: (f) => f.kind !== 'loopback' && f.mss_clamp,
+    show: (f) => f.type !== 'loopback' && f.mss_clamp,
     hint: "0 takes it from the MTU of the route out (and, coming in, this interface's MTU, when set or a tunnel's). Otherwise the IPv4 MSS, e.g. 1452 for PPPoE (IPv6 gets 20 less); 536-65495.",
   },
   {
     key: 'rpf',
     label: 'Reverse path check',
     type: 'switch',
-    show: (f) => f.kind !== 'loopback',
+    show: (f) => f.type !== 'loopback',
     hint: "Drops packets that come in on this interface from a source the virtual firewall would not route back out of it (strict uRPF): spoofed sources. Leave it off where routing is asymmetric on purpose, such as a second uplink that isn't the default route or policy routes for incoming traffic. The Rules page shows what it dropped.",
   },
   { key: 'vxlan_heading', label: 'VXLAN', type: 'heading', show: isVxlan },
@@ -409,31 +409,16 @@ const fields = [
     hint: "The tunnel's Update Key (Advanced tab). Stored on the server, never shown again; leave empty to keep the stored key.",
   },
   {
+    key: 'wg_note',
+    label: 'The WireGuard port, client endpoint and peers are set up under VPN → WireGuard.',
+    type: 'heading',
+    show: (f) => f.type === 'wireguard',
+  },
+  {
     key: 'ovpn_note',
     label: 'The OpenVPN server (port, certificate, logins) is set up under VPN → OpenVPN.',
     type: 'heading',
-    show: (f) => f.kind === 'openvpn',
-  },
-  {
-    key: 'wg_listen_port',
-    label: 'WireGuard listen port',
-    type: 'number',
-    show: (f) => f.kind === 'wireguard',
-    hint: 'Opened automatically in the firewall. 0 for outgoing-only tunnels.',
-  },
-  {
-    key: 'wg_endpoint',
-    label: 'Public endpoint for clients',
-    placeholder: 'vpn.example.org:51820',
-    show: (f) => f.kind === 'wireguard',
-    hint: 'host:port written into generated client configs. Empty: the public endpoint host (WireGuard page) and the listen port.',
-  },
-  {
-    key: 'wg_keepalive',
-    label: 'Client keepalive (seconds)',
-    type: 'number',
-    show: (f) => f.kind === 'wireguard',
-    hint: 'PersistentKeepalive in generated client configs; 0 disables it.',
+    show: (f) => f.type === 'openvpn',
   },
 ]
 
@@ -533,7 +518,7 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
       "
       :defaults="{
         _instance: store.currentName,
-        kind: 'physical',
+        type: 'physical',
         label: '',
         enabled: true,
         cluster_monitor: true,
@@ -543,9 +528,6 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
         vrf: '',
         mtu: 0,
         vlan_id: 0,
-        wg_listen_port: 0,
-        wg_endpoint: '',
-        wg_keepalive: 25,
         dhcpv6: false,
         dhcpv6_pd: false,
         dhcpv6_pd_length: 0,
@@ -681,7 +663,7 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
               <tbody>
                 <tr v-for="i in statsFiltered" :key="i.name" class="border-b border-default">
                   <td class="px-2 py-1 font-mono font-medium">{{ i.label }}</td>
-                  <td class="px-2 py-1">{{ i.kind }}</td>
+                  <td class="px-2 py-1">{{ i.type }}</td>
                   <td class="px-2 py-1">
                     <span :class="i.state === 'up' ? 'text-success' : 'text-muted'">
                       {{ i.state }}

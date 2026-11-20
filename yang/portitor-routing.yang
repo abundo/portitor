@@ -13,1078 +13,2157 @@ submodule portitor-routing {
   revision 2026-11-08 { description "First version, from the SQLite schema."; }
 
   grouping routing {
-    list vrf {
-      key "name";
-      px:table "vrfs";
-      px:parent-column "instance_id";
-      description "Vrf is a VRF of an instance (fwconfig.VRF): interfaces are put in it by name (Interface.Vrf), routes by id (Route.VrfID).";
-      list ipam-prefix {
-        key "prefix";
-        px:table "ipam_prefixes";
-        px:parent-column "vrf_id";
-        description "The VRF's prefixes: its own prefix tree, apart from the instance's (outside the VRFs) and other VRFs'; served by DHCP and router advertisements on the VRF's interfaces.";
-        uses ipam-prefix-fields;
-      }
-      list ipam-address {
-        key "address";
-        px:table "ipam_addresses";
-        px:parent-column "vrf_id";
-        description "The VRF's addresses.";
-        uses ipam-address-fields;
-      }
-      leaf name {
-        type ifname;
-      }
-      leaf route-table {
-        type int32;
-        mandatory true;
-      }
-      leaf description {
-        type text;
-      }
-      leaf evpn-vni {
-        type uint32;
-        description "L3VPN over EVPN/VXLAN (fwconfig.VRFEVPN); EvpnVni 0 is off.";
-      }
-      leaf evpn-local {
-        type ip-address;
-      }
-      leaf evpn-device {
-        type leafref { path "../../interface/name"; }
-      }
-      leaf evpn-port {
-        type int32;
-      }
-      leaf evpn-rd {
-        type text;
-      }
-      leaf-list evpn-import-rts {
-        type text;
-        ordered-by user;
-      }
-      leaf-list evpn-export-rts {
-        type text;
-        ordered-by user;
-      }
-      leaf evpn-advertise-v4 {
-        type boolean;
-        default true;
-      }
-      leaf evpn-advertise-v6 {
-        type boolean;
-        default true;
-      }
-    }
-    list route {
-      key "id";
-      px:table "routes";
-      px:parent-column "instance_id";
-      leaf id {
-        type uint32;
-      }
-      leaf destination {
-        type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type route-destination; }
-        mandatory true;
-      }
-      leaf gateway {
-        type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type ip-address; }
-      }
-      leaf interface {
-        type leafref { path "../../interface/name"; }
-        px:column "interface_id";
-      }
-      leaf metric {
-        type int32;
-      }
-      leaf enabled {
-        type boolean;
-        default true;
-      }
-      leaf description {
-        type text;
-      }
-      leaf bfd {
-        type boolean;
-        description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
-      }
-      leaf vrf {
-        type leafref { path "../../vrf/name"; }
-        px:column "vrf_id";
-        description "VrfID puts the route in that VRF's table (fwconfig.Route.VRF).";
-      }
-    }
-    list policy-route {
-      key "id";
-      ordered-by user;
-      px:position "position";
-      px:table "policy_routes";
-      px:parent-column "instance_id";
-      description "PolicyRoute routes the forwarded traffic it matches by a gateway and/or interface of its own (fwconfig.PolicyRoute); with neither it is an exception that keeps the main table. The instance's are tried by Position. The lists hold names, as a rule's do.";
-      leaf id {
-        type uint32;
-      }
-      leaf-list in-interfaces {
-        type union { type leafref { path "../../interface/name"; } type leafref { path "../../interface-zone/name"; } type ifname; }
-        ordered-by user;
-      }
-      leaf family {
-        type enumeration { enum "ipv4"; enum "ipv6"; }
-      }
-      leaf-list src-addrs {
-        type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type rule-address; }
-        ordered-by user;
-      }
-      leaf-list dst-addrs {
-        type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type rule-address; }
-        ordered-by user;
-      }
-      leaf-list services {
-        type union { type leafref { path "/service/name"; } type string; }
-        ordered-by user;
-      }
-      leaf gateway {
-        type union { type leafref { path "/host/name"; } type leafref { path "/address-list/name"; } type ip-address; }
-        description "Gateway is an address or a host's name (one address per IP version); \"\" is none.";
-      }
-      leaf interface {
-        type leafref { path "../../interface/name"; }
-        px:column "interface_id";
-      }
-      leaf enabled {
-        type boolean;
-        default true;
-      }
-      leaf description {
-        type text;
-      }
-    }
-    list prefix-list {
-      key "name";
-      px:table "route_prefix_lists";
-      px:parent-column "instance_id";
-      leaf name {
-        type word;
-      }
-      leaf family {
-        type enumeration { enum "ipv4"; enum "ipv6"; }
-        default "ipv4";
-        description "ipv4, ipv6";
-      }
-      leaf description {
-        type text;
-      }
-      list entry {
-        key "seq";
-        px:json "entries";
-        leaf seq {
+    container routing {
+      list vrf {
+        px:moved-from "vrf";
+        key "name";
+        px:table "vrfs";
+        px:parent-column "instance_id";
+        description "Vrf is a VRF of an instance (fwconfig.VRF): interfaces are put in it by name (Interface.Vrf), static routes by their place (routing static vrf <name>). Its IPAM is ipam vrf <name>.";
+        leaf name {
+          type ifname;
+        }
+        leaf route-table {
           type int32;
-        }
-        leaf action {
-          type enumeration { enum "permit"; enum "deny"; }
-        }
-        leaf prefix {
-          type prefix-or-any;
-          description "a CIDR, or \"any\"";
-        }
-        leaf ge {
-          type int32;
-          default 0;
-        }
-        leaf le {
-          type int32;
-          default 0;
-        }
-      }
-    }
-    list as-path-list {
-      key "name";
-      px:table "route_as_path_lists";
-      px:parent-column "instance_id";
-      leaf name {
-        type word;
-      }
-      leaf description {
-        type text;
-      }
-      list entry {
-        key "action regex";
-        ordered-by user;
-        px:json "entries";
-        leaf action {
-          type enumeration { enum "permit"; enum "deny"; }
-        }
-        leaf regex {
-          type string;
-        }
-      }
-    }
-    list community-list {
-      key "name";
-      px:table "route_community_lists";
-      px:parent-column "instance_id";
-      leaf name {
-        type word;
-      }
-      leaf kind {
-        type enumeration { enum "standard"; enum "expanded"; enum "large-standard"; enum "large-expanded"; }
-        default "standard";
-        description "fwconfig.Community*";
-      }
-      leaf description {
-        type text;
-      }
-      list entry {
-        key "action value";
-        ordered-by user;
-        px:json "entries";
-        leaf action {
-          type enumeration { enum "permit"; enum "deny"; }
-        }
-        leaf value {
-          type string;
-        }
-      }
-    }
-    list route-map {
-      key "name";
-      px:table "route_maps";
-      px:parent-column "instance_id";
-      leaf name {
-        type word;
-      }
-      leaf description {
-        type text;
-      }
-      list entry {
-        key "seq";
-        px:json "entries";
-        leaf seq {
-          type int32;
-        }
-        leaf action {
-          type enumeration { enum "permit"; enum "deny"; }
+          mandatory true;
         }
         leaf description {
           type text;
         }
-        leaf match-prefix-list {
-          type leafref { path "../../../prefix-list/name"; }
-          description "MatchPrefixList is a prefix list of either IP version (match ip or ipv6 address prefix-list); MatchNextHop one for the next hop.";
+        leaf evpn-vni {
+          type uint32;
+          description "L3VPN over EVPN/VXLAN (fwconfig.VRFEVPN); EvpnVni 0 is off.";
         }
-        leaf match-next-hop {
-          type leafref { path "../../../prefix-list/name"; }
-        }
-        leaf match-as-path {
-          type leafref { path "../../../as-path-list/name"; }
-        }
-        leaf match-community {
-          type leafref { path "../../../community-list/name"; }
-          description "a community list, large or not";
-        }
-        leaf match-metric {
-          type int64;
-          px:nullable;
-        }
-        leaf match-tag {
-          type int64;
-          px:nullable;
-        }
-        leaf set-local-preference {
-          type int64;
-          px:nullable;
-        }
-        leaf set-metric {
-          type int64;
-          px:nullable;
-        }
-        leaf set-weight {
-          type int64;
-          px:nullable;
-        }
-        leaf set-as-path-prepend {
-          type string;
-          description "SetASPathPrepend is AS numbers separated by spaces.";
-        }
-        leaf set-community {
-          type string;
-          description "SetCommunity is communities separated by spaces, or \"none\"; SetCommunityAdditive adds them to the route's.";
-        }
-        leaf set-community-additive {
-          type boolean;
-        }
-        leaf set-large-community {
-          type string;
-        }
-        leaf set-next-hop {
+        leaf evpn-local {
           type ip-address;
-          description "an address of either version";
         }
-        leaf set-origin {
-          type enumeration { enum "igp"; enum "egp"; enum "incomplete"; }
+        leaf evpn-device {
+          type leafref { path "../../../interface/name"; }
         }
-        leaf on-match-next {
+        leaf evpn-port {
+          type int32;
+        }
+        leaf evpn-rd {
+          type text;
+        }
+        leaf-list evpn-import-rts {
+          type text;
+          ordered-by user;
+        }
+        leaf-list evpn-export-rts {
+          type text;
+          ordered-by user;
+        }
+        leaf evpn-advertise-v4 {
           type boolean;
-          description "OnMatchNext goes on to the next entry after a permit instead of leaving the route map.";
+          default true;
+        }
+        leaf evpn-advertise-v6 {
+          type boolean;
+          default true;
         }
       }
-    }
-    list bgp {
-      key "vrf";
-      px:table "bgp_configs";
-      px:parent-column "instance_id";
-      description "BgpConfig is an instance's BGP: one row per instance and VRF (VrfID nil is the main table), made on the first save. BGP is off (FRR stopped) until Enabled.";
-      leaf vrf {
-        type union { type enumeration { enum main; } type leafref { path "../../vrf/name"; } }
-        px:null-value "main";
-        px:column "vrf_id";
-      }
-      leaf enabled {
-        type boolean;
-      }
-      leaf asn {
-        type uint32;
-      }
-      leaf router-id {
-        type ipv4-address;
-      }
-      leaf keepalive {
-        type int32;
-      }
-      leaf hold {
-        type int32;
-      }
-      leaf ebgp-requires-policy {
-        type boolean;
-      }
-      leaf log-neighbor-changes {
-        type boolean;
-        default true;
-      }
-      leaf graceful-restart {
-        type boolean;
-      }
-      leaf multipath-relax {
-        type boolean;
-      }
-      leaf maximum-paths {
-        type int32;
-      }
-      list network {
-        key "prefix";
-        px:json "networks";
-        leaf prefix {
-          type cidr;
+      container static {
+        description "The static routes: the main table's, and each VRF's (vrf).";
+        list route {
+          key "prefix";
+          description "A static route: its destination, with its next hops and interfaces.";
+          leaf prefix {
+            type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type route-destination; }
+          }
+          list next-hop {
+            key "gateway";
+            px:table "routes";
+            px:parent-column "instance_id";
+            px:parent-table "instances";
+            px:from-parent "destination=prefix";
+            px:fixed "vrf_id=";
+            description "A next hop of the route: its gateway, and the interface it is reached on (optional).";
+            leaf gateway {
+              type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type ip-address; }
+            }
+            leaf interface {
+              type leafref { path "../../../../../interface/name"; }
+              px:column "interface_id";
+            }
+            leaf metric {
+              type int32;
+            }
+            leaf enabled {
+              type boolean;
+              default true;
+            }
+            leaf description {
+              type text;
+            }
+            leaf bfd {
+              type boolean;
+              description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
+            }
+          }
+          list interface {
+            key "interface";
+            px:table "routes";
+            px:parent-column "instance_id";
+            px:parent-table "instances";
+            px:from-parent "destination=prefix";
+            px:fixed "vrf_id=";
+            description "The route on an interface alone, without a gateway.";
+            leaf interface {
+              type leafref { path "../../../../../interface/name"; }
+              px:column "interface_id";
+            }
+            leaf metric {
+              type int32;
+            }
+            leaf enabled {
+              type boolean;
+              default true;
+            }
+            leaf description {
+              type text;
+            }
+            leaf bfd {
+              type boolean;
+              description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
+            }
+          }
         }
-        leaf route-map {
-          type leafref { path "../../../route-map/name"; }
+        list vrf {
+          key "name";
+          description "A VRF's static routes.";
+          leaf name {
+            type leafref { path "../../../vrf/name"; }
+            px:column "vrf_id";
+            description "The VRF: its own process (BGP: its instance in the one bgpd).";
+          }
+          list route {
+            key "prefix";
+            description "A static route: its destination, with its next hops and interfaces.";
+            leaf prefix {
+              type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type route-destination; }
+            }
+            list next-hop {
+              key "gateway";
+              px:table "routes";
+              px:parent-column "instance_id";
+              px:parent-table "instances";
+              px:from-parent "destination=prefix";
+              px:from-parent-ref "vrf_id=name";
+              description "A next hop of the route: its gateway, and the interface it is reached on (optional).";
+              leaf gateway {
+                type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type ip-address; }
+              }
+              leaf interface {
+                type leafref { path "../../../../../../interface/name"; }
+                px:column "interface_id";
+              }
+              leaf metric {
+                type int32;
+              }
+              leaf enabled {
+                type boolean;
+                default true;
+              }
+              leaf description {
+                type text;
+              }
+              leaf bfd {
+                type boolean;
+                description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
+              }
+            }
+            list interface {
+              key "interface";
+              px:table "routes";
+              px:parent-column "instance_id";
+              px:parent-table "instances";
+              px:from-parent "destination=prefix";
+              px:from-parent-ref "vrf_id=name";
+              description "The route on an interface alone, without a gateway.";
+              leaf interface {
+                type leafref { path "../../../../../../interface/name"; }
+                px:column "interface_id";
+              }
+              leaf metric {
+                type int32;
+              }
+              leaf enabled {
+                type boolean;
+                default true;
+              }
+              leaf description {
+                type text;
+              }
+              leaf bfd {
+                type boolean;
+                description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
+              }
+            }
+          }
         }
       }
-      list aggregate {
-        key "prefix";
-        px:json "aggregates";
-        leaf prefix {
-          type cidr;
-        }
-        leaf summary-only {
+      container bgp {
+        px:table "bgp_configs";
+        px:parent-column "instance_id";
+        px:fixed "vrf_id=";
+        description "BgpConfig is an instance's BGP: one row per instance and VRF (VrfID nil is the main table), made on the first save. BGP is off (FRR stopped) until Enabled.";
+        leaf enabled {
           type boolean;
         }
-        leaf as-set {
+        leaf autonomous-system {
+          px:was "asn";
+          px:column "asn";
+          type uint32;
+        }
+        leaf router-id {
+          type ipv4-address;
+        }
+        leaf keepalive {
+          type int32;
+        }
+        leaf hold {
+          type int32;
+        }
+        leaf ebgp-requires-policy {
           type boolean;
         }
-      }
-      leaf redist-connected-v4 {
-        type boolean;
-        description "Redistribution of connected networks and static routes per IP version, each with an optional route map.";
-      }
-      leaf redist-connected-v4-map {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf redist-static-v4 {
-        type boolean;
-      }
-      leaf redist-static-v4-map {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf redist-connected-v6 {
-        type boolean;
-      }
-      leaf redist-connected-v6-map {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf redist-static-v6 {
-        type boolean;
-      }
-      leaf redist-static-v6-map {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf redist-ospf-v4 {
-        type boolean;
-        description "OSPFv2's routes into IPv4, OSPFv3's into IPv6.";
-      }
-      leaf redist-ospf-v4-map {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf redist-ospf-v6 {
-        type boolean;
-      }
-      leaf redist-ospf-v6-map {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf evpn {
-        type boolean;
-        description "Evpn advertises the VNIs of the instance's VXLANs (advertise-all-vni).";
-      }
-      leaf redist-isis-v4 {
-        type boolean;
-        description "IS-IS's routes, per IP version.";
-      }
-      leaf redist-isis-v4-map {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf redist-isis-v6 {
-        type boolean;
-      }
-      leaf redist-isis-v6-map {
-        type leafref { path "../../route-map/name"; }
-      }
-    }
-    list bgp-peer-group {
-      key "name";
-      px:table "bgp_peer_groups";
-      px:parent-column "instance_id";
-      description "BgpPeerGroup is a peer group of the BGP of the main table (VrfID nil) or a VRF; its name is unique in the instance.";
-      leaf name {
-        type word;
-      }
-      leaf description {
-        type text;
-      }
-      leaf remote-as {
-        type string;
-        description "AS number, internal, external";
-      }
-      leaf password {
-        type string;
-        px:secret;
-      }
-      leaf ebgp-multihop {
-        type int32;
-        description "TTL; 0 off";
-      }
-      leaf update-source {
-        type union { type leafref { path "../../interface/name"; } type string; }
-      }
-      leaf passive {
-        type boolean;
-      }
-      leaf shutdown {
-        type boolean;
-      }
-      leaf keepalive {
-        type int32;
-      }
-      leaf hold {
-        type int32;
-      }
-      leaf v4-activate {
-        type boolean;
-      }
-      leaf v4-prefix-list-in {
-        type leafref { path "../../prefix-list/name"; }
-      }
-      leaf v4-prefix-list-out {
-        type leafref { path "../../prefix-list/name"; }
-      }
-      leaf v4-route-map-in {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf v4-route-map-out {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf v4-next-hop-self {
-        type boolean;
-      }
-      leaf v4-remove-private-as {
-        type boolean;
-      }
-      leaf v4-soft-reconfiguration {
-        type boolean;
-      }
-      leaf v4-default-originate {
-        type boolean;
-      }
-      leaf v4-route-reflector-client {
-        type boolean;
-      }
-      leaf v4-allowas-in {
-        type int32;
-      }
-      leaf v4-maximum-prefix {
-        type int32;
-      }
-      leaf v6-activate {
-        type boolean;
-      }
-      leaf v6-prefix-list-in {
-        type leafref { path "../../prefix-list/name"; }
-      }
-      leaf v6-prefix-list-out {
-        type leafref { path "../../prefix-list/name"; }
-      }
-      leaf v6-route-map-in {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf v6-route-map-out {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf v6-next-hop-self {
-        type boolean;
-      }
-      leaf v6-remove-private-as {
-        type boolean;
-      }
-      leaf v6-soft-reconfiguration {
-        type boolean;
-      }
-      leaf v6-default-originate {
-        type boolean;
-      }
-      leaf v6-route-reflector-client {
-        type boolean;
-      }
-      leaf v6-allowas-in {
-        type int32;
-      }
-      leaf v6-maximum-prefix {
-        type int32;
-      }
-      leaf bfd {
-        type boolean;
-        description "Bfd: a neighbour's session is watched by BFD on an interface with it (a peer group's: its neighbours').";
-      }
-      leaf evpn-activate {
-        type boolean;
-        description "The L2VPN EVPN address family.";
-      }
-      leaf evpn-route-reflector-client {
-        type boolean;
-      }
-      leaf vrf {
-        type union { type enumeration { enum main; } type leafref { path "../../vrf/name"; } }
-        px:null-value "main";
-        px:column "vrf_id";
-      }
-    }
-    list bgp-neighbor {
-      key "vrf address";
-      px:table "bgp_neighbors";
-      px:parent-column "instance_id";
-      description "BgpNeighbor is a neighbour of the BGP of the main table (VrfID nil) or a VRF, in an optional peer group (by name) of the same.";
-      leaf vrf {
-        type union { type enumeration { enum main; } type leafref { path "../../vrf/name"; } }
-        px:null-value "main";
-        px:column "vrf_id";
-      }
-      leaf address {
-        type ip-address;
-      }
-      leaf enabled {
-        type boolean;
-        default true;
-      }
-      leaf peer-group {
-        type leafref { path "../../bgp-peer-group/name"; }
-      }
-      leaf description {
-        type text;
-      }
-      leaf remote-as {
-        type string;
-        description "AS number, internal, external";
-      }
-      leaf password {
-        type string;
-        px:secret;
-      }
-      leaf ebgp-multihop {
-        type int32;
-        description "TTL; 0 off";
-      }
-      leaf update-source {
-        type union { type leafref { path "../../interface/name"; } type string; }
-      }
-      leaf passive {
-        type boolean;
-      }
-      leaf shutdown {
-        type boolean;
-      }
-      leaf keepalive {
-        type int32;
-      }
-      leaf hold {
-        type int32;
-      }
-      leaf v4-activate {
-        type boolean;
-      }
-      leaf v4-prefix-list-in {
-        type leafref { path "../../prefix-list/name"; }
-      }
-      leaf v4-prefix-list-out {
-        type leafref { path "../../prefix-list/name"; }
-      }
-      leaf v4-route-map-in {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf v4-route-map-out {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf v4-next-hop-self {
-        type boolean;
-      }
-      leaf v4-remove-private-as {
-        type boolean;
-      }
-      leaf v4-soft-reconfiguration {
-        type boolean;
-      }
-      leaf v4-default-originate {
-        type boolean;
-      }
-      leaf v4-route-reflector-client {
-        type boolean;
-      }
-      leaf v4-allowas-in {
-        type int32;
-      }
-      leaf v4-maximum-prefix {
-        type int32;
-      }
-      leaf v6-activate {
-        type boolean;
-      }
-      leaf v6-prefix-list-in {
-        type leafref { path "../../prefix-list/name"; }
-      }
-      leaf v6-prefix-list-out {
-        type leafref { path "../../prefix-list/name"; }
-      }
-      leaf v6-route-map-in {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf v6-route-map-out {
-        type leafref { path "../../route-map/name"; }
-      }
-      leaf v6-next-hop-self {
-        type boolean;
-      }
-      leaf v6-remove-private-as {
-        type boolean;
-      }
-      leaf v6-soft-reconfiguration {
-        type boolean;
-      }
-      leaf v6-default-originate {
-        type boolean;
-      }
-      leaf v6-route-reflector-client {
-        type boolean;
-      }
-      leaf v6-allowas-in {
-        type int32;
-      }
-      leaf v6-maximum-prefix {
-        type int32;
-      }
-      leaf interface {
-        type union { type leafref { path "../../interface/name"; } type string; }
-        description "Interface is set for a link-local address (fwconfig.BGPPeer.Interface).";
-      }
-      leaf bfd {
-        type boolean;
-        description "Bfd: a neighbour's session is watched by BFD on an interface with it (a peer group's: its neighbours').";
-      }
-      leaf evpn-activate {
-        type boolean;
-        description "The L2VPN EVPN address family.";
-      }
-      leaf evpn-route-reflector-client {
-        type boolean;
-      }
-    }
-    list ospf {
-      key "version vrf";
-      px:table "ospf_configs";
-      px:parent-column "instance_id";
-      description "OspfConfig is an instance's OSPFv2 (Version 2) or OSPFv3 (3): one row per instance, version and VRF (VrfID nil is the main table), made on the first save. It is off (not run) until Enabled. Its interfaces are the OspfInterfaces on the interfaces in its VRF.";
-      leaf version {
-        type int32;
-      }
-      leaf vrf {
-        type union { type enumeration { enum main; } type leafref { path "../../vrf/name"; } }
-        px:null-value "main";
-        px:column "vrf_id";
-      }
-      leaf enabled {
-        type boolean;
-      }
-      leaf router-id {
-        type ipv4-address;
-      }
-      leaf reference-bandwidth {
-        type int32;
-      }
-      leaf log-adjacency-changes {
-        type boolean;
-        default true;
-      }
-      leaf maximum-paths {
-        type int32;
-      }
-      leaf default-originate {
-        type boolean;
-      }
-      leaf default-always {
-        type boolean;
-      }
-      list area {
+        leaf log-neighbor-changes {
+          type boolean;
+          default true;
+        }
+        leaf graceful-restart {
+          type boolean;
+        }
+        leaf multipath-relax {
+          type boolean;
+        }
+        leaf maximum-paths {
+          type int32;
+        }
+        list network {
+          key "prefix";
+          px:json "networks";
+          leaf prefix {
+            type cidr;
+          }
+          leaf route-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+        }
+        list aggregate {
+          key "prefix";
+          px:json "aggregates";
+          leaf prefix {
+            type cidr;
+          }
+          leaf summary-only {
+            type boolean;
+          }
+          leaf as-set {
+            type boolean;
+          }
+        }
+        leaf redist-connected-v4 {
+          type boolean;
+          description "Redistribution of connected networks and static routes per IP version, each with an optional route map.";
+        }
+        leaf redist-connected-v4-map {
+          type leafref { path "../../../routing/route-map/name"; }
+        }
+        leaf redist-static-v4 {
+          type boolean;
+        }
+        leaf redist-static-v4-map {
+          type leafref { path "../../../routing/route-map/name"; }
+        }
+        leaf redist-connected-v6 {
+          type boolean;
+        }
+        leaf redist-connected-v6-map {
+          type leafref { path "../../../routing/route-map/name"; }
+        }
+        leaf redist-static-v6 {
+          type boolean;
+        }
+        leaf redist-static-v6-map {
+          type leafref { path "../../../routing/route-map/name"; }
+        }
+        leaf redist-ospf-v4 {
+          type boolean;
+          description "OSPFv2's routes into IPv4, OSPFv3's into IPv6.";
+        }
+        leaf redist-ospf-v4-map {
+          type leafref { path "../../../routing/route-map/name"; }
+        }
+        leaf redist-ospf-v6 {
+          type boolean;
+        }
+        leaf redist-ospf-v6-map {
+          type leafref { path "../../../routing/route-map/name"; }
+        }
+        leaf evpn {
+          type boolean;
+          description "Evpn advertises the VNIs of the instance's VXLANs (advertise-all-vni).";
+        }
+        leaf redist-isis-v4 {
+          type boolean;
+          description "IS-IS's routes, per IP version.";
+        }
+        leaf redist-isis-v4-map {
+          type leafref { path "../../../routing/route-map/name"; }
+        }
+        leaf redist-isis-v6 {
+          type boolean;
+        }
+        leaf redist-isis-v6-map {
+          type leafref { path "../../../routing/route-map/name"; }
+        }
+        list peer-group {
+          key "name";
+          px:table "bgp_peer_groups";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          px:inherit "vrf_id";
+          description "BgpPeerGroup is a peer group of the BGP of the main table (VrfID nil) or a VRF; its name is unique in the instance.";
+          leaf name {
+            type word;
+          }
+          leaf description {
+            type text;
+          }
+          leaf peer-as {
+            px:was "remote-as";
+            px:column "remote_as";
+            type string;
+            description "AS number, internal, external";
+          }
+          leaf password {
+            type string;
+            px:secret;
+          }
+          leaf ebgp-multihop {
+            type int32;
+            description "TTL; 0 off";
+          }
+          leaf update-source {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+          }
+          leaf passive {
+            type boolean;
+          }
+          leaf shutdown {
+            type boolean;
+          }
+          leaf keepalive {
+            type int32;
+          }
+          leaf hold {
+            type int32;
+          }
+          leaf v4-activate {
+            type boolean;
+          }
+          leaf v4-prefix-list-in {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf v4-prefix-list-out {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf v4-route-map-in {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf v4-route-map-out {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf v4-next-hop-self {
+            type boolean;
+          }
+          leaf v4-remove-private-as {
+            type boolean;
+          }
+          leaf v4-soft-reconfiguration {
+            type boolean;
+          }
+          leaf v4-default-originate {
+            type boolean;
+          }
+          leaf v4-route-reflector-client {
+            type boolean;
+          }
+          leaf v4-allowas-in {
+            type int32;
+          }
+          leaf v4-maximum-prefix {
+            type int32;
+          }
+          leaf v6-activate {
+            type boolean;
+          }
+          leaf v6-prefix-list-in {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf v6-prefix-list-out {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf v6-route-map-in {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf v6-route-map-out {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf v6-next-hop-self {
+            type boolean;
+          }
+          leaf v6-remove-private-as {
+            type boolean;
+          }
+          leaf v6-soft-reconfiguration {
+            type boolean;
+          }
+          leaf v6-default-originate {
+            type boolean;
+          }
+          leaf v6-route-reflector-client {
+            type boolean;
+          }
+          leaf v6-allowas-in {
+            type int32;
+          }
+          leaf v6-maximum-prefix {
+            type int32;
+          }
+          leaf bfd {
+            type boolean;
+            description "Bfd: a neighbour's session is watched by BFD on an interface with it (a peer group's: its neighbours').";
+          }
+          leaf evpn-activate {
+            type boolean;
+            description "The L2VPN EVPN address family.";
+          }
+          leaf evpn-route-reflector-client {
+            type boolean;
+          }
+        }
+        list neighbor {
+          key "address";
+          px:table "bgp_neighbors";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          px:inherit "vrf_id";
+          description "BgpNeighbor is a neighbour of the BGP of the main table (VrfID nil) or a VRF, in an optional peer group (by name) of the same.";
+          leaf address {
+            type ip-address;
+          }
+          leaf enabled {
+            type boolean;
+            default true;
+          }
+          leaf peer-group {
+            type leafref { path "../../peer-group/name"; }
+          }
+          leaf description {
+            type text;
+          }
+          leaf peer-as {
+            px:was "remote-as";
+            px:column "remote_as";
+            type string;
+            description "AS number, internal, external";
+          }
+          leaf password {
+            type string;
+            px:secret;
+          }
+          leaf ebgp-multihop {
+            type int32;
+            description "TTL; 0 off";
+          }
+          leaf update-source {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+          }
+          leaf passive {
+            type boolean;
+          }
+          leaf shutdown {
+            type boolean;
+          }
+          leaf keepalive {
+            type int32;
+          }
+          leaf hold {
+            type int32;
+          }
+          leaf v4-activate {
+            type boolean;
+          }
+          leaf v4-prefix-list-in {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf v4-prefix-list-out {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf v4-route-map-in {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf v4-route-map-out {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf v4-next-hop-self {
+            type boolean;
+          }
+          leaf v4-remove-private-as {
+            type boolean;
+          }
+          leaf v4-soft-reconfiguration {
+            type boolean;
+          }
+          leaf v4-default-originate {
+            type boolean;
+          }
+          leaf v4-route-reflector-client {
+            type boolean;
+          }
+          leaf v4-allowas-in {
+            type int32;
+          }
+          leaf v4-maximum-prefix {
+            type int32;
+          }
+          leaf v6-activate {
+            type boolean;
+          }
+          leaf v6-prefix-list-in {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf v6-prefix-list-out {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf v6-route-map-in {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf v6-route-map-out {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf v6-next-hop-self {
+            type boolean;
+          }
+          leaf v6-remove-private-as {
+            type boolean;
+          }
+          leaf v6-soft-reconfiguration {
+            type boolean;
+          }
+          leaf v6-default-originate {
+            type boolean;
+          }
+          leaf v6-route-reflector-client {
+            type boolean;
+          }
+          leaf v6-allowas-in {
+            type int32;
+          }
+          leaf v6-maximum-prefix {
+            type int32;
+          }
+          leaf interface {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+            description "Interface is set for a link-local address (fwconfig.BGPPeer.Interface).";
+          }
+          leaf bfd {
+            type boolean;
+            description "Bfd: a neighbour's session is watched by BFD on an interface with it (a peer group's: its neighbours').";
+          }
+          leaf evpn-activate {
+            type boolean;
+            description "The L2VPN EVPN address family.";
+          }
+          leaf evpn-route-reflector-client {
+            type boolean;
+          }
+        }
+        list vrf {
+          key "name";
+          px:table "bgp_configs";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          leaf name {
+            type leafref { path "../../../vrf/name"; }
+            px:column "vrf_id";
+            description "The VRF: its own process (BGP: its instance in the one bgpd).";
+          }
+          description "BgpConfig is an instance's BGP: one row per instance and VRF (VrfID nil is the main table), made on the first save. BGP is off (FRR stopped) until Enabled.";
+          leaf enabled {
+            type boolean;
+          }
+          leaf autonomous-system {
+            px:was "asn";
+            px:column "asn";
+            type uint32;
+          }
+          leaf router-id {
+            type ipv4-address;
+          }
+          leaf keepalive {
+            type int32;
+          }
+          leaf hold {
+            type int32;
+          }
+          leaf ebgp-requires-policy {
+            type boolean;
+          }
+          leaf log-neighbor-changes {
+            type boolean;
+            default true;
+          }
+          leaf graceful-restart {
+            type boolean;
+          }
+          leaf multipath-relax {
+            type boolean;
+          }
+          leaf maximum-paths {
+            type int32;
+          }
+          list network {
+            key "prefix";
+            px:json "networks";
+            leaf prefix {
+              type cidr;
+            }
+            leaf route-map {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+          }
+          list aggregate {
+            key "prefix";
+            px:json "aggregates";
+            leaf prefix {
+              type cidr;
+            }
+            leaf summary-only {
+              type boolean;
+            }
+            leaf as-set {
+              type boolean;
+            }
+          }
+          leaf redist-connected-v4 {
+            type boolean;
+            description "Redistribution of connected networks and static routes per IP version, each with an optional route map.";
+          }
+          leaf redist-connected-v4-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf redist-static-v4 {
+            type boolean;
+          }
+          leaf redist-static-v4-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf redist-connected-v6 {
+            type boolean;
+          }
+          leaf redist-connected-v6-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf redist-static-v6 {
+            type boolean;
+          }
+          leaf redist-static-v6-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf redist-ospf-v4 {
+            type boolean;
+            description "OSPFv2's routes into IPv4, OSPFv3's into IPv6.";
+          }
+          leaf redist-ospf-v4-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf redist-ospf-v6 {
+            type boolean;
+          }
+          leaf redist-ospf-v6-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf evpn {
+            type boolean;
+            description "Evpn advertises the VNIs of the instance's VXLANs (advertise-all-vni).";
+          }
+          leaf redist-isis-v4 {
+            type boolean;
+            description "IS-IS's routes, per IP version.";
+          }
+          leaf redist-isis-v4-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf redist-isis-v6 {
+            type boolean;
+          }
+          leaf redist-isis-v6-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          list peer-group {
+            key "name";
+            px:table "bgp_peer_groups";
+            px:parent-column "instance_id";
+            px:parent-table "instances";
+            px:inherit "vrf_id";
+            description "BgpPeerGroup is a peer group of the BGP of the main table (VrfID nil) or a VRF; its name is unique in the instance.";
+            leaf name {
+              type word;
+            }
+            leaf description {
+              type text;
+            }
+            leaf peer-as {
+              px:was "remote-as";
+              px:column "remote_as";
+              type string;
+              description "AS number, internal, external";
+            }
+            leaf password {
+              type string;
+              px:secret;
+            }
+            leaf ebgp-multihop {
+              type int32;
+              description "TTL; 0 off";
+            }
+            leaf update-source {
+              type union { type leafref { path "../../../../../interface/name"; } type string; }
+            }
+            leaf passive {
+              type boolean;
+            }
+            leaf shutdown {
+              type boolean;
+            }
+            leaf keepalive {
+              type int32;
+            }
+            leaf hold {
+              type int32;
+            }
+            leaf v4-activate {
+              type boolean;
+            }
+            leaf v4-prefix-list-in {
+              type leafref { path "../../../../../routing/prefix-list/name"; }
+            }
+            leaf v4-prefix-list-out {
+              type leafref { path "../../../../../routing/prefix-list/name"; }
+            }
+            leaf v4-route-map-in {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf v4-route-map-out {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf v4-next-hop-self {
+              type boolean;
+            }
+            leaf v4-remove-private-as {
+              type boolean;
+            }
+            leaf v4-soft-reconfiguration {
+              type boolean;
+            }
+            leaf v4-default-originate {
+              type boolean;
+            }
+            leaf v4-route-reflector-client {
+              type boolean;
+            }
+            leaf v4-allowas-in {
+              type int32;
+            }
+            leaf v4-maximum-prefix {
+              type int32;
+            }
+            leaf v6-activate {
+              type boolean;
+            }
+            leaf v6-prefix-list-in {
+              type leafref { path "../../../../../routing/prefix-list/name"; }
+            }
+            leaf v6-prefix-list-out {
+              type leafref { path "../../../../../routing/prefix-list/name"; }
+            }
+            leaf v6-route-map-in {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf v6-route-map-out {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf v6-next-hop-self {
+              type boolean;
+            }
+            leaf v6-remove-private-as {
+              type boolean;
+            }
+            leaf v6-soft-reconfiguration {
+              type boolean;
+            }
+            leaf v6-default-originate {
+              type boolean;
+            }
+            leaf v6-route-reflector-client {
+              type boolean;
+            }
+            leaf v6-allowas-in {
+              type int32;
+            }
+            leaf v6-maximum-prefix {
+              type int32;
+            }
+            leaf bfd {
+              type boolean;
+              description "Bfd: a neighbour's session is watched by BFD on an interface with it (a peer group's: its neighbours').";
+            }
+            leaf evpn-activate {
+              type boolean;
+              description "The L2VPN EVPN address family.";
+            }
+            leaf evpn-route-reflector-client {
+              type boolean;
+            }
+          }
+          list neighbor {
+            key "address";
+            px:table "bgp_neighbors";
+            px:parent-column "instance_id";
+            px:parent-table "instances";
+            px:inherit "vrf_id";
+            description "BgpNeighbor is a neighbour of the BGP of the main table (VrfID nil) or a VRF, in an optional peer group (by name) of the same.";
+            leaf address {
+              type ip-address;
+            }
+            leaf enabled {
+              type boolean;
+              default true;
+            }
+            leaf peer-group {
+              type leafref { path "../../peer-group/name"; }
+            }
+            leaf description {
+              type text;
+            }
+            leaf peer-as {
+              px:was "remote-as";
+              px:column "remote_as";
+              type string;
+              description "AS number, internal, external";
+            }
+            leaf password {
+              type string;
+              px:secret;
+            }
+            leaf ebgp-multihop {
+              type int32;
+              description "TTL; 0 off";
+            }
+            leaf update-source {
+              type union { type leafref { path "../../../../../interface/name"; } type string; }
+            }
+            leaf passive {
+              type boolean;
+            }
+            leaf shutdown {
+              type boolean;
+            }
+            leaf keepalive {
+              type int32;
+            }
+            leaf hold {
+              type int32;
+            }
+            leaf v4-activate {
+              type boolean;
+            }
+            leaf v4-prefix-list-in {
+              type leafref { path "../../../../../routing/prefix-list/name"; }
+            }
+            leaf v4-prefix-list-out {
+              type leafref { path "../../../../../routing/prefix-list/name"; }
+            }
+            leaf v4-route-map-in {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf v4-route-map-out {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf v4-next-hop-self {
+              type boolean;
+            }
+            leaf v4-remove-private-as {
+              type boolean;
+            }
+            leaf v4-soft-reconfiguration {
+              type boolean;
+            }
+            leaf v4-default-originate {
+              type boolean;
+            }
+            leaf v4-route-reflector-client {
+              type boolean;
+            }
+            leaf v4-allowas-in {
+              type int32;
+            }
+            leaf v4-maximum-prefix {
+              type int32;
+            }
+            leaf v6-activate {
+              type boolean;
+            }
+            leaf v6-prefix-list-in {
+              type leafref { path "../../../../../routing/prefix-list/name"; }
+            }
+            leaf v6-prefix-list-out {
+              type leafref { path "../../../../../routing/prefix-list/name"; }
+            }
+            leaf v6-route-map-in {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf v6-route-map-out {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf v6-next-hop-self {
+              type boolean;
+            }
+            leaf v6-remove-private-as {
+              type boolean;
+            }
+            leaf v6-soft-reconfiguration {
+              type boolean;
+            }
+            leaf v6-default-originate {
+              type boolean;
+            }
+            leaf v6-route-reflector-client {
+              type boolean;
+            }
+            leaf v6-allowas-in {
+              type int32;
+            }
+            leaf v6-maximum-prefix {
+              type int32;
+            }
+            leaf interface {
+              type union { type leafref { path "../../../../../interface/name"; } type string; }
+              description "Interface is set for a link-local address (fwconfig.BGPPeer.Interface).";
+            }
+            leaf bfd {
+              type boolean;
+              description "Bfd: a neighbour's session is watched by BFD on an interface with it (a peer group's: its neighbours').";
+            }
+            leaf evpn-activate {
+              type boolean;
+              description "The L2VPN EVPN address family.";
+            }
+            leaf evpn-route-reflector-client {
+              type boolean;
+            }
+          }
+        }
+      }
+      container ospf {
+        px:table "ospf_configs";
+        px:parent-column "instance_id";
+        px:fixed "version=2;vrf_id=";
+        description "OspfConfig is an instance's OSPFv2 (Version 2) or OSPFv3 (3): one row per instance, version and VRF (VrfID nil is the main table), made on the first save. It is off (not run) until Enabled. Its interfaces are the OspfInterfaces on the interfaces in its VRF.";
+        leaf enabled {
+          type boolean;
+        }
+        leaf router-id {
+          type ipv4-address;
+        }
+        leaf reference-bandwidth {
+          type int32;
+        }
+        leaf log-adjacency-changes {
+          type boolean;
+          default true;
+        }
+        leaf maximum-paths {
+          type int32;
+        }
+        leaf default-originate {
+          type boolean;
+        }
+        leaf default-always {
+          type boolean;
+        }
+        list area {
+          key "id";
+          px:json "areas";
+          leaf id {
+            type ospf-area;
+            description "dotted, ParseOSPFArea";
+          }
+          leaf type {
+            type string;
+          }
+          leaf no-summary {
+            type boolean;
+          }
+        }
+        list range {
+          key "area prefix";
+          px:json "ranges";
+          leaf area {
+            type ospf-area;
+          }
+          leaf prefix {
+            type cidr;
+          }
+          leaf not-advertise {
+            type boolean;
+          }
+          leaf cost {
+            type int32;
+            default 0;
+          }
+        }
+        list summary {
+          key "prefix";
+          px:json "summaries";
+          leaf prefix {
+            type cidr;
+          }
+          leaf not-advertise {
+            type boolean;
+          }
+        }
+        list network {
+          key "prefix";
+          px:json "networks";
+          description "OSPFv2 only";
+          leaf prefix {
+            type cidr;
+          }
+          leaf area {
+            type ospf-area;
+          }
+        }
+        list redistribute {
+          key "source";
+          px:json "redistribute";
+          leaf source {
+            type string;
+          }
+          leaf route-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf metric {
+            type int32;
+            default 0;
+          }
+          leaf metric-type {
+            type int32;
+            default 0;
+          }
+        }
+        list interface {
+          key "name";
+          px:table "ospf_interfaces";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          px:fixed "version=2";
+          description "OspfInterface is OSPF on an interface of the instance, by name.";
+          leaf name {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+          }
+          leaf area {
+            type ospf-area;
+          }
+          leaf passive {
+            type boolean;
+          }
+          leaf cost {
+            type int32;
+          }
+          leaf hello-interval {
+            type int32;
+          }
+          leaf dead-interval {
+            type int32;
+          }
+          leaf priority {
+            type int32;
+            px:nullable;
+          }
+          leaf network-type {
+            type string;
+          }
+          leaf auth-key-id {
+            type int32;
+          }
+          leaf auth-key {
+            type string;
+            px:secret;
+          }
+          leaf bfd {
+            type boolean;
+            description "BFD for the neighbours, if the interface has it";
+          }
+        }
+        list vrf {
+          key "name";
+          px:table "ospf_configs";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          px:fixed "version=2";
+          leaf name {
+            type leafref { path "../../../vrf/name"; }
+            px:column "vrf_id";
+            description "The VRF: its own process (BGP: its instance in the one bgpd).";
+          }
+          description "OspfConfig is an instance's OSPFv2 (Version 2) or OSPFv3 (3): one row per instance, version and VRF (VrfID nil is the main table), made on the first save. It is off (not run) until Enabled. Its interfaces are the OspfInterfaces on the interfaces in its VRF.";
+          leaf enabled {
+            type boolean;
+          }
+          leaf router-id {
+            type ipv4-address;
+          }
+          leaf reference-bandwidth {
+            type int32;
+          }
+          leaf log-adjacency-changes {
+            type boolean;
+            default true;
+          }
+          leaf maximum-paths {
+            type int32;
+          }
+          leaf default-originate {
+            type boolean;
+          }
+          leaf default-always {
+            type boolean;
+          }
+          list area {
+            key "id";
+            px:json "areas";
+            leaf id {
+              type ospf-area;
+              description "dotted, ParseOSPFArea";
+            }
+            leaf type {
+              type string;
+            }
+            leaf no-summary {
+              type boolean;
+            }
+          }
+          list range {
+            key "area prefix";
+            px:json "ranges";
+            leaf area {
+              type ospf-area;
+            }
+            leaf prefix {
+              type cidr;
+            }
+            leaf not-advertise {
+              type boolean;
+            }
+            leaf cost {
+              type int32;
+              default 0;
+            }
+          }
+          list summary {
+            key "prefix";
+            px:json "summaries";
+            leaf prefix {
+              type cidr;
+            }
+            leaf not-advertise {
+              type boolean;
+            }
+          }
+          list network {
+            key "prefix";
+            px:json "networks";
+            description "OSPFv2 only";
+            leaf prefix {
+              type cidr;
+            }
+            leaf area {
+              type ospf-area;
+            }
+          }
+          list redistribute {
+            key "source";
+            px:json "redistribute";
+            leaf source {
+              type string;
+            }
+            leaf route-map {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf metric {
+              type int32;
+              default 0;
+            }
+            leaf metric-type {
+              type int32;
+              default 0;
+            }
+          }
+          list interface {
+            key "name";
+            px:table "ospf_interfaces";
+            px:parent-column "instance_id";
+            px:parent-table "instances";
+            px:fixed "version=2";
+            description "OspfInterface is OSPF on an interface of the instance, by name.";
+            leaf name {
+              type union { type leafref { path "../../../../../interface/name"; } type string; }
+            }
+            leaf area {
+              type ospf-area;
+            }
+            leaf passive {
+              type boolean;
+            }
+            leaf cost {
+              type int32;
+            }
+            leaf hello-interval {
+              type int32;
+            }
+            leaf dead-interval {
+              type int32;
+            }
+            leaf priority {
+              type int32;
+              px:nullable;
+            }
+            leaf network-type {
+              type string;
+            }
+            leaf auth-key-id {
+              type int32;
+            }
+            leaf auth-key {
+              type string;
+              px:secret;
+            }
+            leaf bfd {
+              type boolean;
+              description "BFD for the neighbours, if the interface has it";
+            }
+          }
+        }
+      }
+      container ospf3 {
+        px:table "ospf_configs";
+        px:parent-column "instance_id";
+        px:fixed "version=3;vrf_id=";
+        description "OspfConfig is an instance's OSPFv2 (Version 2) or OSPFv3 (3): one row per instance, version and VRF (VrfID nil is the main table), made on the first save. It is off (not run) until Enabled. Its interfaces are the OspfInterfaces on the interfaces in its VRF.";
+        leaf enabled {
+          type boolean;
+        }
+        leaf router-id {
+          type ipv4-address;
+        }
+        leaf reference-bandwidth {
+          type int32;
+        }
+        leaf log-adjacency-changes {
+          type boolean;
+          default true;
+        }
+        leaf maximum-paths {
+          type int32;
+        }
+        leaf default-originate {
+          type boolean;
+        }
+        leaf default-always {
+          type boolean;
+        }
+        list area {
+          key "id";
+          px:json "areas";
+          leaf id {
+            type ospf-area;
+            description "dotted, ParseOSPFArea";
+          }
+          leaf type {
+            type string;
+          }
+          leaf no-summary {
+            type boolean;
+          }
+        }
+        list range {
+          key "area prefix";
+          px:json "ranges";
+          leaf area {
+            type ospf-area;
+          }
+          leaf prefix {
+            type cidr;
+          }
+          leaf not-advertise {
+            type boolean;
+          }
+          leaf cost {
+            type int32;
+            default 0;
+          }
+        }
+        list summary {
+          key "prefix";
+          px:json "summaries";
+          leaf prefix {
+            type cidr;
+          }
+          leaf not-advertise {
+            type boolean;
+          }
+        }
+        list network {
+          key "prefix";
+          px:json "networks";
+          description "OSPFv2 only";
+          leaf prefix {
+            type cidr;
+          }
+          leaf area {
+            type ospf-area;
+          }
+        }
+        list redistribute {
+          key "source";
+          px:json "redistribute";
+          leaf source {
+            type string;
+          }
+          leaf route-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf metric {
+            type int32;
+            default 0;
+          }
+          leaf metric-type {
+            type int32;
+            default 0;
+          }
+        }
+        list interface {
+          key "name";
+          px:table "ospf_interfaces";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          px:fixed "version=3";
+          description "OspfInterface is OSPF on an interface of the instance, by name.";
+          leaf name {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+          }
+          leaf area {
+            type ospf-area;
+          }
+          leaf passive {
+            type boolean;
+          }
+          leaf cost {
+            type int32;
+          }
+          leaf hello-interval {
+            type int32;
+          }
+          leaf dead-interval {
+            type int32;
+          }
+          leaf priority {
+            type int32;
+            px:nullable;
+          }
+          leaf network-type {
+            type string;
+          }
+          leaf auth-key-id {
+            type int32;
+          }
+          leaf auth-key {
+            type string;
+            px:secret;
+          }
+          leaf bfd {
+            type boolean;
+            description "BFD for the neighbours, if the interface has it";
+          }
+        }
+        list vrf {
+          key "name";
+          px:table "ospf_configs";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          px:fixed "version=3";
+          leaf name {
+            type leafref { path "../../../vrf/name"; }
+            px:column "vrf_id";
+            description "The VRF: its own process (BGP: its instance in the one bgpd).";
+          }
+          description "OspfConfig is an instance's OSPFv2 (Version 2) or OSPFv3 (3): one row per instance, version and VRF (VrfID nil is the main table), made on the first save. It is off (not run) until Enabled. Its interfaces are the OspfInterfaces on the interfaces in its VRF.";
+          leaf enabled {
+            type boolean;
+          }
+          leaf router-id {
+            type ipv4-address;
+          }
+          leaf reference-bandwidth {
+            type int32;
+          }
+          leaf log-adjacency-changes {
+            type boolean;
+            default true;
+          }
+          leaf maximum-paths {
+            type int32;
+          }
+          leaf default-originate {
+            type boolean;
+          }
+          leaf default-always {
+            type boolean;
+          }
+          list area {
+            key "id";
+            px:json "areas";
+            leaf id {
+              type ospf-area;
+              description "dotted, ParseOSPFArea";
+            }
+            leaf type {
+              type string;
+            }
+            leaf no-summary {
+              type boolean;
+            }
+          }
+          list range {
+            key "area prefix";
+            px:json "ranges";
+            leaf area {
+              type ospf-area;
+            }
+            leaf prefix {
+              type cidr;
+            }
+            leaf not-advertise {
+              type boolean;
+            }
+            leaf cost {
+              type int32;
+              default 0;
+            }
+          }
+          list summary {
+            key "prefix";
+            px:json "summaries";
+            leaf prefix {
+              type cidr;
+            }
+            leaf not-advertise {
+              type boolean;
+            }
+          }
+          list network {
+            key "prefix";
+            px:json "networks";
+            description "OSPFv2 only";
+            leaf prefix {
+              type cidr;
+            }
+            leaf area {
+              type ospf-area;
+            }
+          }
+          list redistribute {
+            key "source";
+            px:json "redistribute";
+            leaf source {
+              type string;
+            }
+            leaf route-map {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf metric {
+              type int32;
+              default 0;
+            }
+            leaf metric-type {
+              type int32;
+              default 0;
+            }
+          }
+          list interface {
+            key "name";
+            px:table "ospf_interfaces";
+            px:parent-column "instance_id";
+            px:parent-table "instances";
+            px:fixed "version=3";
+            description "OspfInterface is OSPF on an interface of the instance, by name.";
+            leaf name {
+              type union { type leafref { path "../../../../../interface/name"; } type string; }
+            }
+            leaf area {
+              type ospf-area;
+            }
+            leaf passive {
+              type boolean;
+            }
+            leaf cost {
+              type int32;
+            }
+            leaf hello-interval {
+              type int32;
+            }
+            leaf dead-interval {
+              type int32;
+            }
+            leaf priority {
+              type int32;
+              px:nullable;
+            }
+            leaf network-type {
+              type string;
+            }
+            leaf auth-key-id {
+              type int32;
+            }
+            leaf auth-key {
+              type string;
+              px:secret;
+            }
+            leaf bfd {
+              type boolean;
+              description "BFD for the neighbours, if the interface has it";
+            }
+          }
+        }
+      }
+      container isis {
+        px:table "isis_configs";
+        px:parent-column "instance_id";
+        px:fixed "vrf_id=";
+        description "IsisConfig is an instance's IS-IS: one row per instance and VRF (VrfID nil is the main table), made on the first save. It is off (not run) until Enabled. Its interfaces are the IsisInterfaces on the interfaces in its VRF.";
+        leaf enabled {
+          type boolean;
+        }
+        leaf net {
+          type string;
+        }
+        leaf level {
+          type string;
+        }
+        leaf metric-style {
+          type string;
+        }
+        leaf log-adjacency-changes {
+          type boolean;
+          default true;
+        }
+        leaf ipv6-topology {
+          type boolean;
+        }
+        leaf overload {
+          type boolean;
+        }
+        list default-originate {
+          key "family level";
+          px:json "default_originate";
+          leaf family {
+            type enumeration { enum "ipv4"; enum "ipv6"; }
+          }
+          leaf level {
+            type string;
+          }
+          leaf always {
+            type boolean;
+          }
+          leaf route-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf metric {
+            type int32;
+            default 0;
+          }
+        }
+        list redistribute {
+          key "family source level";
+          px:json "redistribute";
+          leaf family {
+            type enumeration { enum "ipv4"; enum "ipv6"; }
+          }
+          leaf source {
+            type string;
+            description "RedistConnected, RedistStatic, RedistBGP, RedistOSPF";
+          }
+          leaf level {
+            type string;
+          }
+          leaf route-map {
+            type leafref { path "../../../../routing/route-map/name"; }
+          }
+          leaf metric {
+            type int32;
+            default 0;
+          }
+        }
+        leaf area-password {
+          type string;
+          px:secret;
+        }
+        leaf area-password-type {
+          type string;
+          default "md5";
+        }
+        leaf domain-password {
+          type string;
+          px:secret;
+        }
+        leaf domain-password-type {
+          type string;
+          default "md5";
+        }
+        leaf net-interface {
+          type union { type leafref { path "../../../interface/name"; } type string; }
+          description "NetInterface makes the NET from that interface's first IPv4 address, in the area NetArea (fwconfig.ISISNetFromIPv4); empty: Net is entered.";
+        }
+        leaf net-area {
+          type string;
+        }
+        list interface {
+          key "name";
+          px:table "isis_interfaces";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          description "IsisInterface is IS-IS on an interface of the instance, by name.";
+          leaf name {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+          }
+          leaf ipv4 {
+            type boolean;
+            default true;
+          }
+          leaf ipv6 {
+            type boolean;
+          }
+          leaf circuit-type {
+            type string;
+          }
+          leaf point-to-point {
+            type boolean;
+          }
+          leaf passive {
+            type boolean;
+          }
+          leaf metric {
+            type int32;
+          }
+          leaf hello-interval {
+            type int32;
+          }
+          leaf hello-multiplier {
+            type int32;
+          }
+          leaf priority {
+            type int32;
+            px:nullable;
+          }
+          leaf bfd {
+            type boolean;
+            description "BFD for the neighbours, if the interface has it";
+          }
+          leaf password {
+            type string;
+            px:secret;
+          }
+          leaf password-type {
+            type string;
+            default "md5";
+          }
+        }
+        list vrf {
+          key "name";
+          px:table "isis_configs";
+          px:parent-column "instance_id";
+          px:parent-table "instances";
+          leaf name {
+            type leafref { path "../../../vrf/name"; }
+            px:column "vrf_id";
+            description "The VRF: its own process (BGP: its instance in the one bgpd).";
+          }
+          description "IsisConfig is an instance's IS-IS: one row per instance and VRF (VrfID nil is the main table), made on the first save. It is off (not run) until Enabled. Its interfaces are the IsisInterfaces on the interfaces in its VRF.";
+          leaf enabled {
+            type boolean;
+          }
+          leaf net {
+            type string;
+          }
+          leaf level {
+            type string;
+          }
+          leaf metric-style {
+            type string;
+          }
+          leaf log-adjacency-changes {
+            type boolean;
+            default true;
+          }
+          leaf ipv6-topology {
+            type boolean;
+          }
+          leaf overload {
+            type boolean;
+          }
+          list default-originate {
+            key "family level";
+            px:json "default_originate";
+            leaf family {
+              type enumeration { enum "ipv4"; enum "ipv6"; }
+            }
+            leaf level {
+              type string;
+            }
+            leaf always {
+              type boolean;
+            }
+            leaf route-map {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf metric {
+              type int32;
+              default 0;
+            }
+          }
+          list redistribute {
+            key "family source level";
+            px:json "redistribute";
+            leaf family {
+              type enumeration { enum "ipv4"; enum "ipv6"; }
+            }
+            leaf source {
+              type string;
+              description "RedistConnected, RedistStatic, RedistBGP, RedistOSPF";
+            }
+            leaf level {
+              type string;
+            }
+            leaf route-map {
+              type leafref { path "../../../../../routing/route-map/name"; }
+            }
+            leaf metric {
+              type int32;
+              default 0;
+            }
+          }
+          leaf area-password {
+            type string;
+            px:secret;
+          }
+          leaf area-password-type {
+            type string;
+            default "md5";
+          }
+          leaf domain-password {
+            type string;
+            px:secret;
+          }
+          leaf domain-password-type {
+            type string;
+            default "md5";
+          }
+          leaf net-interface {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+            description "NetInterface makes the NET from that interface's first IPv4 address, in the area NetArea (fwconfig.ISISNetFromIPv4); empty: Net is entered.";
+          }
+          leaf net-area {
+            type string;
+          }
+          list interface {
+            key "name";
+            px:table "isis_interfaces";
+            px:parent-column "instance_id";
+            px:parent-table "instances";
+            description "IsisInterface is IS-IS on an interface of the instance, by name.";
+            leaf name {
+              type union { type leafref { path "../../../../../interface/name"; } type string; }
+            }
+            leaf ipv4 {
+              type boolean;
+              default true;
+            }
+            leaf ipv6 {
+              type boolean;
+            }
+            leaf circuit-type {
+              type string;
+            }
+            leaf point-to-point {
+              type boolean;
+            }
+            leaf passive {
+              type boolean;
+            }
+            leaf metric {
+              type int32;
+            }
+            leaf hello-interval {
+              type int32;
+            }
+            leaf hello-multiplier {
+              type int32;
+            }
+            leaf priority {
+              type int32;
+              px:nullable;
+            }
+            leaf bfd {
+              type boolean;
+              description "BFD for the neighbours, if the interface has it";
+            }
+            leaf password {
+              type string;
+              px:secret;
+            }
+            leaf password-type {
+              type string;
+              default "md5";
+            }
+          }
+        }
+      }
+      list policy-route {
+        px:moved-from "policy-route";
         key "id";
-        px:json "areas";
+        ordered-by user;
+        px:position "position";
+        px:table "policy_routes";
+        px:parent-column "instance_id";
+        description "PolicyRoute routes the forwarded traffic it matches by a gateway and/or interface of its own (fwconfig.PolicyRoute); with neither it is an exception that keeps the main table. The instance's are tried by Position. The lists hold names, as a rule's do.";
         leaf id {
-          type ospf-area;
-          description "dotted, ParseOSPFArea";
+          type uint32;
         }
-        leaf type {
-          type string;
+        leaf-list in-interfaces {
+          type union { type leafref { path "../../../interface/name"; } type leafref { path "../../../interface-zone/name"; } type ifname; }
+          ordered-by user;
         }
-        leaf no-summary {
-          type boolean;
-        }
-      }
-      list range {
-        key "area prefix";
-        px:json "ranges";
-        leaf area {
-          type ospf-area;
-        }
-        leaf prefix {
-          type cidr;
-        }
-        leaf not-advertise {
-          type boolean;
-        }
-        leaf cost {
-          type int32;
-          default 0;
-        }
-      }
-      list summary {
-        key "prefix";
-        px:json "summaries";
-        leaf prefix {
-          type cidr;
-        }
-        leaf not-advertise {
-          type boolean;
-        }
-      }
-      list network {
-        key "prefix";
-        px:json "networks";
-        description "OSPFv2 only";
-        leaf prefix {
-          type cidr;
-        }
-        leaf area {
-          type ospf-area;
-        }
-      }
-      list redistribute {
-        key "source";
-        px:json "redistribute";
-        leaf source {
-          type string;
-        }
-        leaf route-map {
-          type leafref { path "../../../route-map/name"; }
-        }
-        leaf metric {
-          type int32;
-          default 0;
-        }
-        leaf metric-type {
-          type int32;
-          default 0;
-        }
-      }
-    }
-    list ospf-interface {
-      key "version name";
-      px:table "ospf_interfaces";
-      px:parent-column "instance_id";
-      description "OspfInterface is OSPF on an interface of the instance, by name.";
-      leaf version {
-        type int32;
-      }
-      leaf name {
-        type union { type leafref { path "../../interface/name"; } type string; }
-      }
-      leaf area {
-        type ospf-area;
-      }
-      leaf passive {
-        type boolean;
-      }
-      leaf cost {
-        type int32;
-      }
-      leaf hello-interval {
-        type int32;
-      }
-      leaf dead-interval {
-        type int32;
-      }
-      leaf priority {
-        type int32;
-        px:nullable;
-      }
-      leaf network-type {
-        type string;
-      }
-      leaf auth-key-id {
-        type int32;
-      }
-      leaf auth-key {
-        type string;
-        px:secret;
-      }
-      leaf bfd {
-        type boolean;
-        description "BFD for the neighbours, if the interface has it";
-      }
-    }
-    list isis {
-      key "vrf";
-      px:table "isis_configs";
-      px:parent-column "instance_id";
-      description "IsisConfig is an instance's IS-IS: one row per instance and VRF (VrfID nil is the main table), made on the first save. It is off (not run) until Enabled. Its interfaces are the IsisInterfaces on the interfaces in its VRF.";
-      leaf vrf {
-        type union { type enumeration { enum main; } type leafref { path "../../vrf/name"; } }
-        px:null-value "main";
-        px:column "vrf_id";
-      }
-      leaf enabled {
-        type boolean;
-      }
-      leaf net {
-        type string;
-      }
-      leaf level {
-        type string;
-      }
-      leaf metric-style {
-        type string;
-      }
-      leaf log-adjacency-changes {
-        type boolean;
-        default true;
-      }
-      leaf ipv6-topology {
-        type boolean;
-      }
-      leaf overload {
-        type boolean;
-      }
-      list default-originate {
-        key "family level";
-        px:json "default_originate";
         leaf family {
           type enumeration { enum "ipv4"; enum "ipv6"; }
         }
-        leaf level {
-          type string;
+        leaf-list src-addrs {
+          type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type rule-address; }
+          ordered-by user;
         }
-        leaf always {
+        leaf-list dst-addrs {
+          type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type rule-address; }
+          ordered-by user;
+        }
+        leaf-list services {
+          type union { type leafref { path "/objects/service/name"; } type string; }
+          ordered-by user;
+        }
+        leaf gateway {
+          type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type ip-address; }
+          description "Gateway is an address or a host's name (one address per IP version); \"\" is none.";
+        }
+        leaf interface {
+          type leafref { path "../../../interface/name"; }
+          px:column "interface_id";
+        }
+        leaf enabled {
           type boolean;
+          default true;
         }
-        leaf route-map {
-          type leafref { path "../../../route-map/name"; }
-        }
-        leaf metric {
-          type int32;
-          default 0;
+        leaf description {
+          type text;
         }
       }
-      list redistribute {
-        key "family source level";
-        px:json "redistribute";
+      list prefix-list {
+        px:moved-from "prefix-list";
+        key "name";
+        px:table "route_prefix_lists";
+        px:parent-column "instance_id";
+        leaf name {
+          type word;
+        }
         leaf family {
           type enumeration { enum "ipv4"; enum "ipv6"; }
+          default "ipv4";
+          description "ipv4, ipv6";
         }
-        leaf source {
-          type string;
-          description "RedistConnected, RedistStatic, RedistBGP, RedistOSPF";
+        leaf description {
+          type text;
         }
-        leaf level {
-          type string;
+        list entry {
+          key "seq";
+          px:json "entries";
+          leaf seq {
+            type int32;
+          }
+          leaf action {
+            type enumeration { enum "permit"; enum "deny"; }
+          }
+          leaf prefix {
+            type prefix-or-any;
+            description "a CIDR, or \"any\"";
+          }
+          leaf ge {
+            type int32;
+            default 0;
+          }
+          leaf le {
+            type int32;
+            default 0;
+          }
         }
-        leaf route-map {
-          type leafref { path "../../../route-map/name"; }
+      }
+      list as-path-list {
+        px:moved-from "as-path-list";
+        key "name";
+        px:table "route_as_path_lists";
+        px:parent-column "instance_id";
+        leaf name {
+          type word;
         }
-        leaf metric {
-          type int32;
-          default 0;
+        leaf description {
+          type text;
+        }
+        list entry {
+          key "action regex";
+          ordered-by user;
+          px:json "entries";
+          leaf action {
+            type enumeration { enum "permit"; enum "deny"; }
+          }
+          leaf regex {
+            type string;
+          }
         }
       }
-      leaf area-password {
-        type string;
-        px:secret;
+      list community-list {
+        px:moved-from "community-list";
+        key "name";
+        px:table "route_community_lists";
+        px:parent-column "instance_id";
+        leaf name {
+          type word;
+        }
+        leaf kind {
+          type enumeration { enum "standard"; enum "expanded"; enum "large-standard"; enum "large-expanded"; }
+          default "standard";
+          description "fwconfig.Community*";
+        }
+        leaf description {
+          type text;
+        }
+        list entry {
+          key "action value";
+          ordered-by user;
+          px:json "entries";
+          leaf action {
+            type enumeration { enum "permit"; enum "deny"; }
+          }
+          leaf value {
+            type string;
+          }
+        }
       }
-      leaf area-password-type {
-        type string;
-        default "md5";
+      list route-map {
+        px:moved-from "route-map";
+        key "name";
+        px:table "route_maps";
+        px:parent-column "instance_id";
+        leaf name {
+          type word;
+        }
+        leaf description {
+          type text;
+        }
+        list entry {
+          key "seq";
+          px:json "entries";
+          leaf seq {
+            type int32;
+          }
+          leaf action {
+            type enumeration { enum "permit"; enum "deny"; }
+          }
+          leaf description {
+            type text;
+          }
+          leaf match-prefix-list {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+            description "MatchPrefixList is a prefix list of either IP version (match ip or ipv6 address prefix-list); MatchNextHop one for the next hop.";
+          }
+          leaf match-next-hop {
+            type leafref { path "../../../../routing/prefix-list/name"; }
+          }
+          leaf match-as-path {
+            type leafref { path "../../../../routing/as-path-list/name"; }
+          }
+          leaf match-community {
+            type leafref { path "../../../../routing/community-list/name"; }
+            description "a community list, large or not";
+          }
+          leaf match-metric {
+            type int64;
+            px:nullable;
+          }
+          leaf match-tag {
+            type int64;
+            px:nullable;
+          }
+          leaf set-local-preference {
+            type int64;
+            px:nullable;
+          }
+          leaf set-metric {
+            type int64;
+            px:nullable;
+          }
+          leaf set-weight {
+            type int64;
+            px:nullable;
+          }
+          leaf set-as-path-prepend {
+            type string;
+            description "SetASPathPrepend is AS numbers separated by spaces.";
+          }
+          leaf set-community {
+            type string;
+            description "SetCommunity is communities separated by spaces, or \"none\"; SetCommunityAdditive adds them to the route's.";
+          }
+          leaf set-community-additive {
+            type boolean;
+          }
+          leaf set-large-community {
+            type string;
+          }
+          leaf set-next-hop {
+            type ip-address;
+            description "an address of either version";
+          }
+          leaf set-origin {
+            type enumeration { enum "igp"; enum "egp"; enum "incomplete"; }
+          }
+          leaf on-match-next {
+            type boolean;
+            description "OnMatchNext goes on to the next entry after a permit instead of leaving the route map.";
+          }
+        }
       }
-      leaf domain-password {
-        type string;
-        px:secret;
+      container vrrp {
+        list router {
+          px:moved-from "vrrp-router";
+          key "interface vrid";
+          px:table "vrrp_routers";
+          px:parent-column "instance_id";
+          description "VrrpRouter is a VRRP virtual router on an interface of the instance (by name; link ends included). Disabled, it is shut down: configured, but always backup.";
+          leaf interface {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+          }
+          leaf vrid {
+            type int32;
+          }
+          leaf version {
+            type int32;
+            default 3;
+          }
+          leaf priority {
+            type int32;
+            default 100;
+          }
+          leaf advertisement-interval {
+            type int32;
+            default 1000;
+            description "ms";
+          }
+          leaf preempt {
+            type boolean;
+            default true;
+          }
+          leaf enabled {
+            type boolean;
+            default true;
+          }
+          leaf-list ipv4 {
+            type ipv4-address;
+            ordered-by user;
+          }
+          leaf-list ipv6 {
+            type ipv6-address;
+            ordered-by user;
+          }
+          leaf description {
+            type text;
+          }
+        }
       }
-      leaf domain-password-type {
-        type string;
-        default "md5";
-      }
-      leaf net-interface {
-        type union { type leafref { path "../../interface/name"; } type string; }
-        description "NetInterface makes the NET from that interface's first IPv4 address, in the area NetArea (fwconfig.ISISNetFromIPv4); empty: Net is entered.";
-      }
-      leaf net-area {
-        type string;
+      container bfd {
+        uses bfd-settings;
+        list interface {
+          px:moved-from "bfd-interface";
+          key "interface";
+          px:table "bfd_interfaces";
+          px:parent-column "instance_id";
+          description "BfdInterface is BFD on an interface of the instance (by name; link ends included), with its timers (0: the instance's Bfd* defaults). Disabled, the interface has no BFD: what asks for BFD there runs without.";
+          leaf interface {
+            type union { type leafref { path "../../../../interface/name"; } type string; }
+          }
+          leaf enabled {
+            type boolean;
+            default true;
+          }
+          leaf detect-multiplier {
+            type int32;
+            description "0 (none): the virtual firewall's default.";
+          }
+          leaf receive-interval {
+            type int32;
+            description "ms";
+          }
+          leaf transmit-interval {
+            type int32;
+            description "ms";
+          }
+          leaf passive {
+            type boolean;
+          }
+          leaf description {
+            type text;
+          }
+        }
       }
     }
-    list isis-interface {
-      key "name";
-      px:table "isis_interfaces";
-      px:parent-column "instance_id";
-      description "IsisInterface is IS-IS on an interface of the instance, by name.";
-      leaf name {
-        type union { type leafref { path "../../interface/name"; } type string; }
-      }
-      leaf ipv4 {
-        type boolean;
-        default true;
-      }
-      leaf ipv6 {
-        type boolean;
-      }
-      leaf circuit-type {
-        type string;
-      }
-      leaf point-to-point {
-        type boolean;
-      }
-      leaf passive {
-        type boolean;
-      }
-      leaf metric {
-        type int32;
-      }
-      leaf hello-interval {
-        type int32;
-      }
-      leaf hello-multiplier {
-        type int32;
-      }
-      leaf priority {
-        type int32;
-        px:nullable;
-      }
-      leaf bfd {
-        type boolean;
-        description "BFD for the neighbours, if the interface has it";
-      }
-      leaf password {
-        type string;
-        px:secret;
-      }
-      leaf password-type {
-        type string;
-        default "md5";
-      }
+  }
+
+  grouping bfd-settings {
+    leaf detect-multiplier {
+      px:moved-from "bfd-detect-multiplier";
+      px:column "bfd_detect_multiplier";
+      type int32;
+      description "BfdDetectMultiplier, BfdReceiveInterval and BfdTransmitInterval (ms) are the timers of the BFD interfaces that set none; 0: FRR's (3, 300, 300).";
     }
-    list vrrp-router {
-      key "interface vrid";
-      px:table "vrrp_routers";
-      px:parent-column "instance_id";
-      description "VrrpRouter is a VRRP virtual router on an interface of the instance (by name; link ends included). Disabled, it is shut down: configured, but always backup.";
-      leaf interface {
-        type union { type leafref { path "../../interface/name"; } type string; }
-      }
-      leaf vrid {
-        type int32;
-      }
-      leaf version {
-        type int32;
-        default 3;
-      }
-      leaf priority {
-        type int32;
-        default 100;
-      }
-      leaf advertisement-interval {
-        type int32;
-        default 1000;
-        description "ms";
-      }
-      leaf preempt {
-        type boolean;
-        default true;
-      }
-      leaf enabled {
-        type boolean;
-        default true;
-      }
-      leaf-list ipv4 {
-        type ipv4-address;
-        ordered-by user;
-      }
-      leaf-list ipv6 {
-        type ipv6-address;
-        ordered-by user;
-      }
-      leaf description {
-        type text;
-      }
+    leaf receive-interval {
+      px:moved-from "bfd-receive-interval";
+      px:column "bfd_receive_interval";
+      type int32;
     }
-    list bfd-interface {
-      key "interface";
-      px:table "bfd_interfaces";
-      px:parent-column "instance_id";
-      description "BfdInterface is BFD on an interface of the instance (by name; link ends included), with its timers (0: the instance's Bfd* defaults). Disabled, the interface has no BFD: what asks for BFD there runs without.";
-      leaf interface {
-        type union { type leafref { path "../../interface/name"; } type string; }
-      }
-      leaf enabled {
-        type boolean;
-        default true;
-      }
-      leaf detect-multiplier {
-        type int32;
-        description "0 (none): the virtual firewall's default.";
-      }
-      leaf receive-interval {
-        type int32;
-        description "ms";
-      }
-      leaf transmit-interval {
-        type int32;
-        description "ms";
-      }
-      leaf passive {
-        type boolean;
-      }
-      leaf description {
-        type text;
-      }
+    leaf transmit-interval {
+      px:moved-from "bfd-transmit-interval";
+      px:column "bfd_transmit_interval";
+      type int32;
     }
   }
 }

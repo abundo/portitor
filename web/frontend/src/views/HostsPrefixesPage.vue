@@ -404,7 +404,7 @@ function ifaceClient(name) {
 
 async function refreshList(row) {
   try {
-    await config.action(path(['ip-list', row.name]), 'update')
+    await config.action(path('objects', ['ip-list', row.name]), 'update')
     toast.add({ title: `Downloading @${row.name}`, color: 'info' })
     setTimeout(() => deploy.refresh(), 2000)
   } catch (err) {
@@ -848,7 +848,7 @@ async function onAddAddress(node) {
     try {
       next = (
         await config.view(
-          `${vfPath()}/${node.vrf ? path(['vrf', node.vrf], ['ipam-prefix', node.cidr]) : path(['ipam-prefix', node.cidr])}`,
+          `${vfPath()}/${node.vrf ? path('ipam', ['vrf', node.vrf], ['prefix', node.cidr]) : path('ipam', ['prefix', node.cidr])}`,
           'next-free',
         )
       ).address

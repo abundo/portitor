@@ -24,8 +24,8 @@ type JSONOptions struct {
 	// Defaults writes an unset leaf that has a default with it (RFC 6243
 	// report-all; RESTCONF's with-defaults=report-all).
 	Defaults bool
-	// Shallow writes a node's own leaves and leaf-lists, without its
-	// containers and lists (each entry's, for a list).
+	// Shallow writes a node's own leaves and leaf-lists, and those of its
+	// containers, without lists (each entry's, for a list).
 	Shallow bool
 	// Indent pretty-prints.
 	Indent bool
@@ -124,11 +124,12 @@ func nodeValue(n *Node, o JSONOptions, top bool) ordered {
 			}
 			out = append(out, member{name(s.Name), arr})
 		case schema.Container:
-			if o.Shallow {
-				continue
-			}
+			// Shallow: a container's leaves are its node's (settings
+			// grouped by function), its lists are not.
 			if c := n.Containers[s.Name]; c != nil {
-				out = append(out, member{name(s.Name), nodeValue(c, o, false)})
+				if v := nodeValue(c, o, false); len(v) > 0 || !o.Shallow {
+					out = append(out, member{name(s.Name), v})
+				}
 			}
 		case schema.List:
 			es := n.Lists[s.Name]
@@ -206,7 +207,7 @@ func (t *Tree) UnmarshalJSON(data []byte) error {
 	if t.Root == nil {
 		return fmt.Errorf("datastore: UnmarshalJSON into a tree without a schema")
 	}
-	data, migrated, err := Migrate(t.Root.S.Name, data)
+	data, migrated, err := Migrate(t.Root.S, data)
 	if err != nil {
 		return err
 	}

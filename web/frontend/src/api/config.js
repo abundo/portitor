@@ -119,10 +119,17 @@ function secretsOf(b) {
 // secrets as above, and the page's own members (_*, has_*) left out. The
 // API takes '' (an empty field, a select's "—") as unset, but for a
 // secret, which it keeps.
+// A container's members (dns_server: {...}) are treated so too.
 export function toEntry(row) {
-  const b = { ...row }
-  for (const k of Object.keys(b)) if (k.startsWith('_') || k.startsWith('has_')) delete b[k]
-  return kebab(secretsOf(b))
+  const walk = (r) => {
+    const b = { ...r }
+    for (const k of Object.keys(b)) {
+      if (k.startsWith('_') || k.startsWith('has_')) delete b[k]
+      else if (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k])) b[k] = walk(b[k])
+    }
+    return secretsOf(b)
+  }
+  return kebab(walk(row))
 }
 
 // vfPath is the selected virtual firewall's entry: instance=<name>, or
@@ -135,7 +142,7 @@ export function vfPath() {
 // host (the top level), else instance=<name>.
 export function instPath(name) {
   const store = useInstanceStore()
-  return name && name === store.hostName ? '' : path(['instance', name])
+  return name && name === store.hostName ? '' : path(['virtual-firewall', name])
 }
 
 // instAt is a path in the virtual firewall named name: instAt('blue',
@@ -227,7 +234,7 @@ export function vfApi(list, keys = ['name'], opts = {}) {
 
 // services: a page's service has `ports`, the entries of its `port` list,
 // whose leaves are all keys (0: any).
-const serviceList = treeApi(() => 'service')
+const serviceList = treeApi(() => 'objects/service')
 const withPorts = (r) => ({ ...r, ports: r.port ?? [] })
 const withPort = ({ ports, ...r }) => ({
   ...r,
@@ -249,7 +256,7 @@ export const services = {
   create: async (r) => withPorts(await serviceList.create(withPort(r))),
   update: async (id, r) => withPorts(await serviceList.update(id, withPort(r))),
 }
-export const portNames = treeApi(() => 'port-name')
+export const portNames = treeApi(() => 'objects/port-name')
 
 // vfWithGlobals is vfApi of a list of DNS templates, whose rows are the
 // selected virtual firewall's and the firewall's (the top-level list of
@@ -329,10 +336,10 @@ const numbered = (api) => {
   }
 }
 const entries = { entry: 'entries' }
-export const prefixLists = numbered(withLists(vfApi('prefix-list'), entries))
-export const asPathLists = withLists(vfApi('as-path-list'), entries)
-export const communityLists = withLists(vfApi('community-list'), entries)
-export const routeMaps = numbered(withLists(vfApi('route-map'), entries))
+export const prefixLists = numbered(withLists(vfApi('routing/prefix-list'), entries))
+export const asPathLists = withLists(vfApi('routing/as-path-list'), entries)
+export const communityLists = withLists(vfApi('routing/community-list'), entries)
+export const routeMaps = numbered(withLists(vfApi('routing/route-map'), entries))
 
 // withNames renames an api's leaves between the pages' names and the
 // tree's: { folder: 'folder_id' }. A page's 0 (a select's "none") is unset.
@@ -365,19 +372,19 @@ export function withNames(api, names) {
 // Hosts, address lists, IP lists and the folders they are in (folder_id,
 // parent_id: a folder's id, 0 none).
 export const hosts = withNames(
-  treeApi(() => 'host'),
+  treeApi(() => 'objects/host'),
   { folder: 'folder_id' },
 )
 export const addressLists = withNames(
-  treeApi(() => 'address-list'),
+  treeApi(() => 'objects/address-list'),
   { folder: 'folder_id' },
 )
 export const ipLists = withNames(
-  treeApi(() => 'ip-list'),
+  treeApi(() => 'objects/ip-list'),
   { folder: 'folder_id' },
 )
 export const objectFolders = withNames(
-  treeApi(() => 'object-folder', ['id']),
+  treeApi(() => 'objects/folder', ['id']),
   {
     parent: 'parent_id',
   },
@@ -385,13 +392,13 @@ export const objectFolders = withNames(
 // The IPAM prefixes and addresses of the selected virtual firewall, merged
 // on update: the DHCP page sets a prefix's DHCP settings. Those outside the
 // VRFs; a VRF's are its own lists (ipamPrefixesIn).
-export const ipamPrefixes = vfApi('ipam-prefix', ['prefix'], { merge: true })
-export const ipamAddresses = vfApi('ipam-address', ['address'], { merge: true })
+export const ipamPrefixes = vfApi('ipam/prefix', ['prefix'], { merge: true })
+export const ipamAddresses = vfApi('ipam/address', ['address'], { merge: true })
 // The prefixes and addresses of the VRF vrf ('' outside the VRFs).
 export const ipamPrefixesIn = (vrf) =>
-  vrf ? vfApi(path(['vrf', vrf], 'ipam-prefix'), ['prefix'], { merge: true }) : ipamPrefixes
+  vrf ? vfApi(path('ipam', ['vrf', vrf], 'prefix'), ['prefix'], { merge: true }) : ipamPrefixes
 export const ipamAddressesIn = (vrf) =>
-  vrf ? vfApi(path(['vrf', vrf], 'ipam-address'), ['address'], { merge: true }) : ipamAddresses
+  vrf ? vfApi(path('ipam', ['vrf', vrf], 'address'), ['address'], { merge: true }) : ipamAddresses
 
 // DNS update clients of the selected virtual firewall (the dynamic zones):
 // a page's provider_settings ({ key: value }) are the provider-setting
@@ -420,7 +427,7 @@ export const dnsUpdatesShallow = vfApi('dns-update', ['name'], { shallow: true }
 export const dnsUpdatePath = (name) => `${vfPath()}/${path(['dns-update', name])}`
 // The DNS zones of the selected virtual firewall, without their records
 // (the zone's page edits them).
-export const dnsZones = vfApi('dns-zone', ['name'], { shallow: true })
+export const dnsZones = vfApi('dns-server/zone', ['name'], { shallow: true })
 
 // certificateAuthorities is the firewall's CAs (the top-level list
 // certificate-authority), as the certificates page has them: each row with
@@ -428,7 +435,7 @@ export const dnsZones = vfApi('dns-zone', ['name'], { shallow: true })
 // has_privkey; fullchain and privkey for the chain and the (write-only)
 // key. A create with generate makes the CA here (the generate action).
 export function certificateAuthorities() {
-  const listPath = () => 'certificate-authority'
+  const listPath = () => 'certificates/authority'
   const entryPath = (name) => `${listPath()}=${encodeURIComponent(name)}`
   const base = treeApi(listPath, ['name'], { merge: true })
   const toTree = ({ fullchain, privkey, description, name }) => ({
@@ -486,7 +493,7 @@ export function certificateAuthorities() {
 // key. A create with generate makes the certificate here (the generate
 // action).
 export function certificatesOf(instance) {
-  const listPath = () => instAt(instance(), 'certificate')
+  const listPath = () => instAt(instance(), 'certificates/certificate')
   const entryPath = (name) => `${listPath()}=${encodeURIComponent(name)}`
   const base = treeApi(listPath, ['name'], { merge: true })
   const derived = ['is_ca', 'issuer', 'chain', 'not_before', 'not_after', 'has_key']
@@ -536,3 +543,258 @@ export function certificatesOf(instance) {
     renew: (name) => config.action(entryPath(name), 'renew'),
   }
 }
+
+// ----- Routing: the protocols' blocks and their entries as rows -----
+//
+// A routing protocol is a block of the main table (routing bgp, ospf,
+// ospf3, isis: a container) with a block per VRF inside it (vrf <name>),
+// each holding its own entries (neighbor, peer-group, interface). The
+// pages show them as rows with the block's vrf ('main' for the main
+// table) and, for OSPF, its version (2: ospf, 3: ospf3).
+
+const routingPath = () => `${vfPath()}/routing`
+const enc = encodeURIComponent
+const blockPath = (proto, vrf) =>
+  vrf === 'main' || !vrf ? `${routingPath()}/${proto}` : `${routingPath()}/${proto}/vrf=${enc(vrf)}`
+// The page's protocol of an OSPF version.
+const ospfProto = (v) => (Number(v) === 3 ? 'ospf3' : 'ospf')
+const getOr = async (p, dflt) => {
+  try {
+    return (await config.get(p)) ?? dflt
+  } catch (err) {
+    if (err?.response?.status === 404) return dflt
+    throw err
+  }
+}
+// blocksOf is a protocol's blocks: [vrf, its entry (snake case)].
+async function blocksOf(proto) {
+  const c = fromEntry(await getOr(`${routingPath()}/${proto}`, {}))
+  const out = [['main', c]]
+  for (const v of c.vrf ?? []) out.push([v.name, v])
+  return out
+}
+// withoutKeys is r without the members named.
+const withoutKeys = (r, names) =>
+  Object.fromEntries(Object.entries(r).filter(([k]) => !names.includes(k)))
+
+// routingBlocks is the CRUD of a protocol's blocks as rows { vrf, ...its
+// leaves and lists } (OSPF's: of ospf and ospf3, with version). The
+// entries' lists (children) are not the block's.
+export function routingBlocks(protos, children) {
+  const versioned = protos.includes('ospf')
+  const idOf = (r) => (versioned ? `${r.version},${r.vrf}` : r.vrf)
+  const parse = (id) => {
+    if (!versioned) return { proto: protos[0], vrf: id }
+    const [v, vrf] = String(id).split(',')
+    return { proto: ospfProto(v), vrf }
+  }
+  const list = async () => {
+    const out = []
+    for (const proto of protos) {
+      for (const [vrf, b] of await blocksOf(proto)) {
+        const r = { ...withoutKeys(b, [...children, 'vrf', 'name']), vrf }
+        if (versioned) r.version = proto === 'ospf3' ? 3 : 2
+        out.push({ ...r, id: idOf(r) })
+      }
+    }
+    return out
+  }
+  // write sets the block's leaves (a merge) and replaces its lists.
+  const write = async (row, create) => {
+    const { proto, vrf } = parse(idOf(row))
+    const body = withoutKeys(row, ['id', 'vrf', 'version', ...children])
+    const lists = {}
+    for (const [k, v] of Object.entries(body)) {
+      if (Array.isArray(v) && v.some((x) => x && typeof x === 'object')) {
+        lists[k] = v
+        delete body[k]
+      }
+    }
+    const at = blockPath(proto, vrf)
+    if (create && vrf !== 'main')
+      await config.post(`${routingPath()}/${proto}/vrf`, toEntry({ ...body, name: vrf }))
+    else await config.patch(at, toEntry(body))
+    for (const [k, v] of Object.entries(lists)) {
+      await config.put(`${at}/${k.replaceAll('_', '-')}`, v.map(toEntry))
+    }
+    return { ...row, id: idOf(row) }
+  }
+  return {
+    list,
+    get: async (id) => (await list()).find((r) => r.id === id),
+    create: (row) => write(row, true),
+    update: (_id, row) => write(row, false),
+    remove: (id) => {
+      const { proto, vrf } = parse(id)
+      return config.remove(blockPath(proto, vrf))
+    },
+  }
+}
+
+// routingEntries is the CRUD of the entries of the list `list` of a
+// protocol's blocks (neighbor, peer-group, interface) as rows with their
+// block's vrf (and OSPF's version), keyed by key. With vrfOf a row's block
+// is its VRF (an OSPF or IS-IS interface: its interface's).
+export function routingEntries(protos, list, key, { vrfOf } = {}) {
+  const versioned = protos.includes('ospf')
+  const blockVrf = (r) => (vrfOf ? vrfOf(r) : r.vrf) || 'main'
+  const idOf = (r) => [...(versioned ? [r.version] : []), blockVrf(r), r[key]].join(',')
+  const parse = (id) => {
+    const parts = String(id).split(',')
+    const v = versioned ? parts.shift() : null
+    const vrf = parts.shift()
+    return { proto: versioned ? ospfProto(v) : protos[0], vrf, k: parts.join(',') }
+  }
+  const snake = list.replaceAll('-', '_')
+  const listAll = async () => {
+    const out = []
+    for (const proto of protos) {
+      for (const [vrf, b] of await blocksOf(proto)) {
+        for (const e of b[snake] ?? []) {
+          const r = { ...e, vrf }
+          if (versioned) r.version = proto === 'ospf3' ? 3 : 2
+          out.push({ ...r, id: idOf(r) })
+        }
+      }
+    }
+    return out
+  }
+  const at = (proto, vrf) => `${blockPath(proto, vrf)}/${list}`
+  const bodyOf = (row) => toEntry(withoutKeys(row, ['id', 'vrf', 'version']))
+  return {
+    list: listAll,
+    get: async (id) => (await listAll()).find((r) => r.id === id),
+    create: async (row) => {
+      const { proto, vrf } = parse(idOf(row))
+      await config.post(at(proto, vrf), bodyOf(row))
+      return { ...row, id: idOf(row) }
+    },
+    update: async (id, row) => {
+      const was = parse(id)
+      const now = parse(idOf(row))
+      if (was.proto !== now.proto || was.vrf !== now.vrf) {
+        // Another block: made there, taken out here.
+        await config.post(at(now.proto, now.vrf), bodyOf(row))
+        await config.remove(`${at(was.proto, was.vrf)}=${enc(was.k)}`)
+        return { ...row, id: idOf(row) }
+      }
+      if (was.k !== now.k) await config.rename(`${at(was.proto, was.vrf)}=${enc(was.k)}`, [now.k])
+      await config.put(`${at(now.proto, now.vrf)}=${enc(now.k)}`, bodyOf(row))
+      return { ...row, id: idOf(row) }
+    },
+    remove: (id) => {
+      const { proto, vrf, k } = parse(id)
+      return config.remove(`${at(proto, vrf)}=${enc(k)}`)
+    },
+  }
+}
+
+// staticRoutes is the CRUD of the static routes as rows { destination,
+// gateway, interface, vrf ('' the main table), metric, bfd, enabled,
+// description }: each a next hop (a gateway, with an interface or not) or
+// an interface alone of the route to its destination in its table
+// (routing static [vrf <name>] route <prefix>).
+export const staticRoutes = (() => {
+  const tablePath = (vrf) =>
+    vrf ? `${routingPath()}/static/vrf=${enc(vrf)}` : `${routingPath()}/static`
+  const routePath = (vrf, dest) => `${tablePath(vrf)}/route=${enc(dest)}`
+  const kindOf = (r) => (r.gateway ? 'next-hop' : 'interface')
+  const keyOf = (r) => r.gateway || r.interface
+  const idOf = (r) => JSON.stringify([r.vrf || '', r.destination, kindOf(r), keyOf(r)])
+  const entryPath = (r) => `${routePath(r.vrf, r.destination)}/${kindOf(r)}=${enc(keyOf(r))}`
+  const list = async () => {
+    const st = fromEntry(await getOr(`${routingPath()}/static`, {}))
+    const out = []
+    const add = (vrf, routes) => {
+      for (const rt of routes ?? []) {
+        for (const h of rt.next_hop ?? []) out.push({ ...h, vrf, destination: rt.prefix })
+        for (const i of rt.interface ?? [])
+          out.push({ ...i, gateway: '', vrf, destination: rt.prefix })
+      }
+    }
+    add('', st.route)
+    for (const v of st.vrf ?? []) add(v.name, v.route)
+    return out.map((r) => ({ ...r, id: idOf(r) }))
+  }
+  const bodyOf = (r) => {
+    const b = withoutKeys(r, ['id', 'vrf', 'destination', 'gateway'])
+    if (!r.gateway) delete b.interface // the key of an interface alone
+    return toEntry(b)
+  }
+  const removeEntry = async (r) => {
+    await config.remove(entryPath(r))
+    // A route without a next hop or an interface is none: it goes too.
+    const rt = fromEntry(await getOr(routePath(r.vrf, r.destination), null))
+    if (rt && !(rt.next_hop ?? []).length && !(rt.interface ?? []).length) {
+      await config.remove(routePath(r.vrf, r.destination))
+    }
+  }
+  return {
+    list,
+    get: async (id) => (await list()).find((r) => r.id === id),
+    create: async (row) => {
+      if (!row.gateway && !row.interface) throw new Error('A route needs a gateway or an interface')
+      await config.put(entryPath(row), bodyOf(row))
+      return { ...row, id: idOf(row) }
+    },
+    update: async (id, row) => {
+      const was = (await list()).find((r) => r.id === id)
+      if (was && idOf(was) !== idOf(row)) {
+        await config.put(entryPath(row), bodyOf(row))
+        await removeEntry(was)
+      } else {
+        await config.put(entryPath(row), bodyOf(row))
+      }
+      return { ...row, id: idOf(row) }
+    },
+    remove: async (id) => {
+      const r = (await list()).find((x) => x.id === id)
+      if (r) await removeEntry(r)
+    },
+  }
+})()
+
+// ----- VPN interfaces: an interface with its vpn wireguard or openvpn
+// entry's settings, as the WireGuard and OpenVPN pages show them -----
+
+// vpnPrefix is the pages' prefix of a VPN's settings: wg_listen_port is
+// vpn wireguard <interface> listen-port.
+const vpnPrefix = { wireguard: 'wg_', openvpn: 'ovpn_' }
+
+// vpnInterfaces lists the interfaces of the type (wireguard, openvpn) of
+// the selected virtual firewall, each with its vpn entry's settings
+// prefixed (wg_*, ovpn_*).
+export async function vpnInterfaces(type) {
+  const inst = fromEntry(await config.get(vfPath()))
+  const pre = vpnPrefix[type]
+  const vpn = Object.fromEntries((inst.vpn?.[type] ?? []).map((e) => [e.interface, e]))
+  return (inst.interface ?? [])
+    .filter((i) => i.type === type)
+    .map((i) => {
+      const out = { ...i, id: i.name }
+      for (const [k, v] of Object.entries(vpn[i.name] ?? {})) {
+        if (k === 'interface' || k === 'peer') continue
+        out[k.startsWith('has_') ? `has_${pre}${k.slice(4)}` : pre + k] = v
+      }
+      return out
+    })
+}
+
+// saveVPNInterface writes row (an interface of the type, its settings
+// prefixed as vpnInterfaces has them) in one edit: the interface's leaves
+// and its vpn entry's (merged).
+export async function saveVPNInterface(type, name, row) {
+  const pre = vpnPrefix[type]
+  const iface = { name }
+  const vpn = { interface: name }
+  for (const [k, v] of Object.entries(row)) {
+    if (k === 'id') continue
+    const m = /^(new_|clear_|has_)?(.*)$/.exec(k)
+    if (m[2].startsWith(pre)) vpn[(m[1] ?? '') + m[2].slice(pre.length)] = v
+    else iface[k] = v
+  }
+  await config.patch(vfPath(), toEntry({ interface: [iface], vpn: { [type]: [vpn] } }))
+}
+
+// vpnPath is the path of the vpn entry of the interface name.
+export const vpnPath = (type, name) => `${vfPath()}/${path('vpn', [type, name])}`

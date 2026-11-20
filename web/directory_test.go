@@ -158,9 +158,9 @@ func TestDirectoryLogin(t *testing.T) {
 
 	// OpenVPN: the role's group goes to the agent with the directory.
 	env.host("main")
-	env.mustCfg("POST", "instance=main/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
-	env.put("instance=main/interface=ovpn0", map[string]any{"kind": "openvpn", "enabled": true,
-		"addresses": []string{"10.8.0.1/24"}, "ovpn-tcp-addresses": []string{"10.9.0.1/24"}, "ovpn-certificate": "vpn", "ovpn-role": "vpn"})
+	env.mustCfg("POST", "instance=main/certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
+	env.mustIfaceVPN("main", "ovpn0", map[string]any{"type": "openvpn", "enabled": true, "addresses": []string{"10.8.0.1/24"}},
+		map[string]any{"tcp-addresses": []string{"10.9.0.1/24"}, "certificate": "vpn", "role": "vpn"})
 	_ = role
 	doc, err := builder.Build(env.input(), 1)
 	if err != nil {
@@ -265,7 +265,7 @@ func TestDirectoryServersInTheTree(t *testing.T) {
 	if rec := env.do("GET", "/api/directory/servers", nil); rec.Code != http.StatusForbidden {
 		t.Errorf("viewer, server list: %d", rec.Code)
 	}
-	if rec := env.do("GET", "/api/config/candidate/ldap-server", nil); rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), "one.example.com") {
+	if rec := env.do("GET", "/api/config/candidate/aaa/directory/server", nil); rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), "one.example.com") {
 		t.Errorf("viewer read a server over /api/config: %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("GET", "/api/config/candidate", nil); strings.Contains(rec.Body.String(), "one.example.com") {

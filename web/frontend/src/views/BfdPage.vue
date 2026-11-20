@@ -16,7 +16,15 @@ import FormHeader from '@/components/FormHeader.vue'
 import NeedInstance from '@/components/NeedInstance.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import { api } from '@/api'
-import { config, fromEntry, toEntry, vfApi, vfPath } from '@/api/config'
+import {
+  config,
+  fromEntry,
+  routingEntries,
+  staticRoutes,
+  toEntry,
+  vfApi,
+  vfPath,
+} from '@/api/config'
 import { errMsg } from '@/api/http'
 import { usePageForm } from '@/composables/useFormGuard'
 import { useInstanceRefs } from '@/composables/useInstanceRefs'
@@ -27,7 +35,7 @@ import { useSearch, valuesText } from '@/utils/search'
 const route = useRoute()
 const router = useRouter()
 const { store, ifaceNames, ifaceText, vrfList } = useInstanceRefs()
-const bfdInterfaces = vfApi('bfd-interface', ['interface'])
+const bfdInterfaces = vfApi('routing/bfd/interface', ['interface'])
 
 const tabs = [
   { label: 'BFD info', value: 'info', slot: 'info', icon: 'i-lucide-info' },
@@ -45,11 +53,11 @@ const loading = ref(false)
 // What asks for BFD: static routes, BGP neighbours (or their peer group) and
 // OSPF and IS-IS interfaces with it on, loaded with the sessions.
 const users = ref({ routes: [], neighbors: [], groups: [], ospf: [], isis: [] })
-const routes = vfApi('route', ['id'])
-const bgpNeighbors = vfApi('bgp-neighbor', ['vrf', 'address'])
-const bgpPeerGroups = vfApi('bgp-peer-group')
-const ospfInterfaces = vfApi('ospf-interface', ['version', 'name'])
-const isisInterfaces = vfApi('isis-interface')
+const routes = staticRoutes
+const bgpNeighbors = routingEntries(['bgp'], 'neighbor', 'address')
+const bgpPeerGroups = routingEntries(['bgp'], 'peer-group', 'name')
+const ospfInterfaces = routingEntries(['ospf', 'ospf3'], 'interface', 'name')
+const isisInterfaces = routingEntries(['isis'], 'interface', 'name')
 async function loadUsers() {
   const [r, n, g, o, s] = await Promise.all([
     routes.list(),
@@ -144,10 +152,11 @@ const infoColumns = computed(() => [
 const toast = useToast()
 const auth = useAuthStore()
 const readOnly = computed(() => !auth.canEdit)
+// The virtual firewall's routing/bfd container's timers.
 const timers = reactive({
-  bfd_receive_interval: '',
-  bfd_transmit_interval: '',
-  bfd_detect_multiplier: '',
+  receive_interval: '',
+  transmit_interval: '',
+  detect_multiplier: '',
 })
 const timersForm = usePageForm(timers)
 const savingTimers = ref(false)
@@ -156,11 +165,12 @@ const effective = reactive({ rx: 300, tx: 300, mult: 3 })
 async function loadTimers() {
   if (!store.currentName) return
   const inst = fromEntry(await config.get(vfPath(), 'candidate', { shallow: '' }))
-  for (const k of Object.keys(timers)) timers[k] = inst[k] || ''
+  const bfd = inst.routing?.bfd ?? {}
+  for (const k of Object.keys(timers)) timers[k] = bfd[k] || ''
   Object.assign(effective, {
-    rx: inst.bfd_receive_interval || 300,
-    tx: inst.bfd_transmit_interval || 300,
-    mult: inst.bfd_detect_multiplier || 3,
+    rx: bfd.receive_interval || 300,
+    tx: bfd.transmit_interval || 300,
+    mult: bfd.detect_multiplier || 3,
   })
   timersForm.mark()
 }
@@ -170,7 +180,7 @@ async function saveTimers() {
   try {
     const body = {}
     for (const [k, v] of Object.entries(timers)) body[k] = v === '' || v == null ? 0 : Number(v)
-    await config.patch(vfPath(), toEntry(body))
+    await config.patch(vfPath(), toEntry({ routing: { bfd: body } }))
     toast.add({ title: 'BFD defaults saved', color: 'success' })
     await loadTimers()
   } catch (err) {
@@ -265,13 +275,13 @@ const defaults = {
             </p>
             <fieldset :disabled="readOnly" class="max-w-3xl space-y-3">
               <UFormField label="Receive interval (ms)" help="10-60000." :ui="inlineField">
-                <UInput v-model="timers.bfd_receive_interval" type="number" placeholder="300" />
+                <UInput v-model="timers.receive_interval" type="number" placeholder="300" />
               </UFormField>
               <UFormField label="Transmit interval (ms)" help="10-60000." :ui="inlineField">
-                <UInput v-model="timers.bfd_transmit_interval" type="number" placeholder="300" />
+                <UInput v-model="timers.transmit_interval" type="number" placeholder="300" />
               </UFormField>
               <UFormField label="Detect multiplier" help="2-255." :ui="inlineField">
-                <UInput v-model="timers.bfd_detect_multiplier" type="number" placeholder="3" />
+                <UInput v-model="timers.detect_multiplier" type="number" placeholder="3" />
               </UFormField>
             </fieldset>
           </form>

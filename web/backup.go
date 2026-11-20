@@ -187,7 +187,7 @@ func (s *Server) firewallsHere(tree *datastore.Tree) {
 	for _, fw := range fws {
 		known[fw.Name] = true
 	}
-	for _, list := range []string{"instance", "task"} {
+	for _, list := range []string{"task"} {
 		for _, e := range tree.Root.Lists[list] {
 			if fw := e.Leaf("firewall"); fw == "" || known[fw] {
 				continue

@@ -12,7 +12,7 @@ import { useInstanceRefs } from '@/composables/useInstanceRefs'
 import { useObjectStore } from '@/stores/objects'
 
 const { store, ifaceNameItems, ifaceText, ifaceListText, ifaceRefItems } = useInstanceRefs()
-const policyRoutes = vfApi('policy-route', ['id'])
+const policyRoutes = vfApi('routing/policy-route', ['id'])
 const objects = useObjectStore()
 onMounted(() => objects.load().catch(() => {}))
 

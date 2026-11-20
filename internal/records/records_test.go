@@ -112,7 +112,7 @@ func TestStateFiles(t *testing.T) {
 	}
 	again := openIn(t, dir)
 	ids, _ := again.IDs()
-	main, shop := idOf(t, ids, "/instance[name=main]"), idOf(t, ids, "/instance[name=shop]")
+	main, shop := idOf(t, ids, "/virtual-firewall[name=main]"), idOf(t, ids, "/virtual-firewall[name=shop]")
 	if main == shop || shop == 0 {
 		t.Errorf("ids %d %d", main, shop)
 	}
@@ -134,14 +134,14 @@ func TestStateFiles(t *testing.T) {
 
 	// A rename keeps the entry's id.
 	renamed := treeOf(t, "main", "shop")
-	if err := renamed.Rename(datastore.Path{{Name: "instance", Keys: []string{"shop"}}}, []string{"store"}); err != nil {
+	if err := renamed.Rename(datastore.Path{{Name: "virtual-firewall", Keys: []string{"shop"}}}, []string{"store"}); err != nil {
 		t.Fatal(err)
 	}
 	if err := again.FollowChange(m, renamed); err != nil {
 		t.Fatal(err)
 	}
 	ids, _ = again.IDs()
-	if idOf(t, ids, "/instance[name=store]") != shop {
+	if idOf(t, ids, "/virtual-firewall[name=store]") != shop {
 		t.Errorf("the renamed instance got another id")
 	}
 
@@ -152,7 +152,7 @@ func TestStateFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	oids, _ := other.IDs()
-	if idOf(t, oids, "/instance[name=store]") != shop {
+	if idOf(t, oids, "/virtual-firewall[name=store]") != shop {
 		t.Error("the copy's ids were not taken")
 	}
 	if err := other.ImportState(map[string][]byte{}); err == nil {
@@ -361,7 +361,7 @@ func treeOf(t *testing.T, names ...string) *datastore.Tree {
 	t.Helper()
 	tree := datastore.New(schema.MustLoad())
 	for _, n := range names {
-		if err := tree.EditJSON(datastore.Path{{Name: "instance"}}, datastore.EditCreate, []byte(`{"name":"`+n+`"}`)); err != nil {
+		if err := tree.EditJSON(datastore.Path{{Name: "virtual-firewall"}}, datastore.EditCreate, []byte(`{"name":"`+n+`"}`)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -515,7 +515,7 @@ func TestTwoStoresOnOneDirectory(t *testing.T) {
 	ids, _ := a.IDs()
 	seen := map[int64]string{}
 	for _, name := range []string{"one", "two", "three"} {
-		id := idOf(t, ids, "/instance[name="+name+"]")
+		id := idOf(t, ids, "/virtual-firewall[name="+name+"]")
 		if other, dup := seen[id]; dup {
 			t.Errorf("%s and %s have the id %d", name, other, id)
 		}

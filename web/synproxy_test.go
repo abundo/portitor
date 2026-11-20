@@ -13,9 +13,9 @@ import (
 func TestRuleSynProxy(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"kind": "physical", "enabled": true})
-	env.put("instance=main/interface=eth1", map[string]any{"kind": "physical", "enabled": true})
-	env.put("instance=main/rate-limit=ssh", map[string]any{"rate": 4})
+	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "enabled": true})
+	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "enabled": true})
+	env.put("instance=main/firewall/rate-limit/rate=ssh", map[string]any{"rate": 4})
 	rule := func(extra map[string]any) map[string]any {
 		body := map[string]any{"chain": "forward", "action": "accept", "in-interfaces": []string{"eth0"},
 			"dst-addrs": []string{"192.168.1.10"}, "services": []string{"https"}, "syn-proxy": true, "syn-proxy-wscale": 7}
@@ -34,13 +34,13 @@ func TestRuleSynProxy(t *testing.T) {
 		"mss":           {"syn-proxy-mss": 100},
 		"wscale":        {"syn-proxy-wscale": 15},
 	} {
-		if rec := env.cfg("POST", "instance=main/rule", rule(extra)); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("POST", "instance=main/firewall/rules/rule", rule(extra)); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s accepted: %d %s", name, rec.Code, rec.Body)
 		}
 	}
-	env.mustCfg("POST", "instance=main/rule", rule(map[string]any{"syn-proxy-mss": 1400}))
+	env.mustCfg("POST", "instance=main/firewall/rules/rule", rule(map[string]any{"syn-proxy-mss": 1400}))
 	// Without the switch, the other fields are free.
-	env.mustCfg("POST", "instance=main/rule", rule(map[string]any{"syn-proxy": false, "services": []string{"dns"}}))
+	env.mustCfg("POST", "instance=main/firewall/rules/rule", rule(map[string]any{"syn-proxy": false, "services": []string{"dns"}}))
 
 	fw := firstFirewall(t, env)
 	doc, err := builder.BuildFirewall(env.input(), 1, fw.ID)

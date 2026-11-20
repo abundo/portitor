@@ -30,7 +30,7 @@ func instanceRoleName(instance string) string { return instanceRolePrefix + inst
 func instanceKeep(trees ...*datastore.Tree) []string {
 	keep := []string{}
 	for _, t := range trees {
-		for _, in := range t.Root.Lists["instance"] {
+		for _, in := range t.Root.Lists["virtual-firewall"] {
 			keep = append(keep, in.Leaf("name"))
 		}
 	}
@@ -191,7 +191,7 @@ func (s *Server) instanceNamesKnown(ctx context.Context) (map[string]bool, error
 	}
 	// The virtual firewalls: the host is global admins' alone, no role's.
 	for _, tr := range []*datastore.Tree{cand, run} {
-		for _, in := range tr.Root.Lists["instance"] {
+		for _, in := range tr.Root.Lists["virtual-firewall"] {
 			out[in.Leaf("name")] = true
 		}
 	}

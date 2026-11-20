@@ -29,7 +29,7 @@ func TestCorruptCandidate(t *testing.T) {
 	root := schema.MustLoad()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "candidate.json")
-	bad := []byte(`{"portitor:host-name": `)
+	bad := []byte(`{"portitor:hostname": `)
 	must(t, os.WriteFile(path, bad, 0o600))
 
 	s := NewStore(root, &memBackend{running: New(root)}, dir)

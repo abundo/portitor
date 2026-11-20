@@ -29,7 +29,7 @@ import (
 
 // globalLists names them: the directory's servers, the users, the roles and
 // the directory's group mappings (dev/design-no-database.md).
-var globalLists = []string{"firewall", "ldap-server", "user", "role", "ldap-role-mapping"}
+var globalLists = []string{"system/firewall", "aaa/directory/server", "aaa/user", "aaa/role", "aaa/directory/role-map"}
 
 func (t *treeState) isGlobal(name string) bool { return slices.Contains(t.globals, name) }
 
@@ -116,7 +116,7 @@ func (s *Server) writeGlobals(t *treeState, tree *datastore.Tree) error {
 // revokeChanged ends the sessions of the users that tree changes or removes
 // against what runs now.
 func (s *Server) revokeChanged(t *treeState, tree *datastore.Tree) error {
-	if !t.isGlobal("user") {
+	if !t.isGlobal("aaa/user") {
 		return nil
 	}
 	path, err := s.globalsPath()

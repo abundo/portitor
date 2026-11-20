@@ -21,7 +21,7 @@ import NeedInstance from '@/components/NeedInstance.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import VrfSelect from '@/components/VrfSelect.vue'
 import { api } from '@/api'
-import { vfApi, withLists } from '@/api/config'
+import { routingBlocks, routingEntries, withLists } from '@/api/config'
 import { errMsg } from '@/api/http'
 import { usePageForm } from '@/composables/useFormGuard'
 import { useRoutingObjects } from '@/composables/useRoutingObjects'
@@ -40,15 +40,16 @@ const store = useInstanceStore()
 const objects = useRoutingObjects()
 const { ifaceList, ifaceText } = useInstanceRefs()
 const { vrf, vrfItems, vrfName, vrfKey, inVrfKey } = useVrfChoice()
-// BGP is in the configuration tree: bgp=<vrf or main> (its networks and
-// aggregates lists), bgp-peer-group=<name> and bgp-neighbor=<vrf>,<address>,
-// each naming its VRF (main for the main table).
-const bgpConfig = withLists(vfApi('bgp', ['vrf']), {
+// BGP is in the configuration tree: routing bgp (the main table's, its
+// networks and aggregates lists) with a block per VRF (vrf <name>), each
+// with its peer groups and neighbours; the rows name their block's VRF
+// (main for the main table).
+const bgpConfig = withLists(routingBlocks(['bgp'], ['neighbor', 'peer_group']), {
   network: 'networks',
   aggregate: 'aggregates',
 })
-const bgpPeerGroups = vfApi('bgp-peer-group')
-const bgpNeighbors = vfApi('bgp-neighbor', ['vrf', 'address'])
+const bgpPeerGroups = routingEntries(['bgp'], 'peer-group', 'name')
+const bgpNeighbors = routingEntries(['bgp'], 'neighbor', 'address')
 const ofVrf = inVrfKey
 const readOnly = computed(() => !auth.canEdit)
 
@@ -160,7 +161,7 @@ const savingCfg = ref(false)
 const defaults = () => ({
   id: 0,
   enabled: false,
-  asn: 0,
+  autonomous_system: 0,
   router_id: '',
   keepalive: 0,
   hold: 0,
@@ -206,7 +207,8 @@ watch([() => store.currentName, vrf], loadCfg, { immediate: true })
 async function saveCfg() {
   savingCfg.value = true
   const body = { ...cfg, vrf: vrfKey.value }
-  for (const k of ['asn', 'keepalive', 'hold', 'maximum_paths']) body[k] = Number(body[k]) || 0
+  for (const k of ['autonomous_system', 'keepalive', 'hold', 'maximum_paths'])
+    body[k] = Number(body[k]) || 0
   try {
     if (cfg.id) await bgpConfig.update(cfg.id, body)
     else await bgpConfig.create(body)
@@ -308,8 +310,8 @@ function peerFields() {
   return [
     { key: 'session_heading', label: 'Session', type: 'heading' },
     {
-      key: 'remote_as',
-      label: 'Remote AS',
+      key: 'peer_as',
+      label: 'Peer AS',
       placeholder: '65001, internal or external',
       hint: 'internal: the local AS (iBGP); external: any other AS.',
     },
@@ -357,7 +359,7 @@ function peerFields() {
   ]
 }
 const peerDefaults = {
-  remote_as: '',
+  peer_as: '',
   description: '',
   ebgp_multihop: 0,
   update_source: '',
@@ -374,7 +376,7 @@ const peerDefaults = {
 
 const groupColumns = [
   { key: 'name', label: 'Name', class: 'font-mono' },
-  { key: 'remote_as', label: 'Remote AS' },
+  { key: 'peer_as', label: 'Peer AS' },
   { key: 'families', label: 'Address families', format: families },
   {
     key: 'members',
@@ -401,9 +403,9 @@ const neighborColumns = [
   },
   { key: 'description', label: 'Description' },
   {
-    key: 'remote_as',
-    label: 'Remote AS',
-    format: (n) => n.remote_as || (groupOf(n)?.remote_as ? `${groupOf(n).remote_as} (group)` : ''),
+    key: 'peer_as',
+    label: 'Peer AS',
+    format: (n) => n.peer_as || (groupOf(n)?.peer_as ? `${groupOf(n).peer_as} (group)` : ''),
   },
   { key: 'peer_group', label: 'Peer group' },
   {
@@ -605,7 +607,12 @@ const neighborFields = computed(() => [
                 <USwitch v-model="cfg.enabled" />
               </UFormField>
               <UFormField label="Local AS" required :ui="inlineField">
-                <UInput v-model="cfg.asn" type="number" class="w-48" placeholder="65000" />
+                <UInput
+                  v-model="cfg.autonomous_system"
+                  type="number"
+                  class="w-48"
+                  placeholder="65000"
+                />
               </UFormField>
               <UFormField
                 label="Router id"

@@ -8,7 +8,7 @@ import { useInstanceStore } from '@/stores/instances'
 const interfaceZones = vfApi('interface-zone')
 const interfaces = vfApi('interface', ['name'], { shallow: true })
 const links = treeApi(() => 'link')
-const vrfs = vfApi('vrf')
+const vrfs = vfApi('routing/vrf')
 
 // Interfaces, interface zones and VRFs of the selected virtual firewall, as
 // select items, labels and the names rules may list.

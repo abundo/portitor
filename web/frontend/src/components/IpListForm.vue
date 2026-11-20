@@ -87,7 +87,8 @@ async function save() {
     if (form.id) await ipLists.update(form.id, body)
     else {
       await ipLists.create(body)
-      if (schedule) await config.action(path(['ip-list', body.name]), 'schedule', { schedule })
+      if (schedule)
+        await config.action(path('objects', ['ip-list', body.name]), 'schedule', { schedule })
     }
     open.value = false
     emit('changed')

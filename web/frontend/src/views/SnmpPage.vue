@@ -25,15 +25,15 @@ const auth = useAuthStore()
 const store = useInstanceStore()
 const readOnly = computed(() => !auth.canEdit)
 
-// The instance's snmp_* fields, and its interfaces' snmp_serve.
+// The virtual firewall's snmp container, and its interfaces' snmp_serve.
 const form = reactive({
-  snmp_enabled: false,
-  snmp_location: '',
-  snmp_contact: '',
-  snmp_allow: [],
-  new_snmp_community: '',
-  clear_snmp_community: false,
-  has_snmp_community: false,
+  enabled: false,
+  location: '',
+  contact: '',
+  allow: [],
+  new_community: '',
+  clear_community: false,
+  has_community: false,
   ifaces: [], // { name, label, description, snmp_serve }
 })
 const pageForm = usePageForm(form)
@@ -46,14 +46,15 @@ async function load() {
   const inst = fromEntry(await config.get(vfPath()))
   const ifs = inst.interface ?? []
   loaded = ifs
+  const sn = inst.snmp ?? {}
   Object.assign(form, {
-    snmp_enabled: inst.snmp_enabled ?? false,
-    snmp_location: inst.snmp_location ?? '',
-    snmp_contact: inst.snmp_contact ?? '',
-    snmp_allow: inst.snmp_allow ?? [],
-    new_snmp_community: '',
-    clear_snmp_community: false,
-    has_snmp_community: !!inst.has_snmp_community,
+    enabled: sn.enabled ?? false,
+    location: sn.location ?? '',
+    contact: sn.contact ?? '',
+    allow: sn.allow ?? [],
+    new_community: '',
+    clear_community: false,
+    has_community: !!sn.has_community,
     ifaces: ifs.map((i) => ({
       name: i.name,
       label: i.label,
@@ -73,7 +74,7 @@ const { search: ifaceSearch, filtered: shownIfaces } = useSearch(
 async function save() {
   saving.value = true
   try {
-    // One change of the virtual firewall: its snmp-* leaves and its
+    // One change of the virtual firewall: its snmp container and its
     // interfaces' snmp-serve, merged into their entries.
     const { ifaces, ...snmp } = form
     const changed = ifaces.filter((i) => {
@@ -83,7 +84,7 @@ async function save() {
     await config.patch(
       vfPath(),
       toEntry({
-        ...snmp,
+        snmp,
         ...(changed.length
           ? { interface: changed.map((i) => ({ name: i.name, snmp_serve: i.snmp_serve })) }
           : {}),
@@ -99,7 +100,7 @@ async function save() {
 }
 
 // ----- SNMPv3 users.
-const snmpUsers = vfApi('snmp-user')
+const snmpUsers = vfApi('snmp/user')
 const authItems = [
   { label: 'SHA-256', value: 'SHA-256' },
   { label: 'SHA-512', value: 'SHA-512' },
@@ -169,13 +170,13 @@ const userDefaults = {
           </p>
           <fieldset :disabled="readOnly" class="space-y-3">
             <UFormField label="Enabled" :ui="inlineField">
-              <USwitch v-model="form.snmp_enabled" />
+              <USwitch v-model="form.enabled" />
             </UFormField>
             <UFormField label="Location" help="sysLocation." :ui="inlineField">
-              <UInput v-model="form.snmp_location" class="w-full" placeholder="Server room 1" />
+              <UInput v-model="form.location" class="w-full" placeholder="Server room 1" />
             </UFormField>
             <UFormField label="Contact" help="sysContact." :ui="inlineField">
-              <UInput v-model="form.snmp_contact" class="w-full" placeholder="noc@example.com" />
+              <UInput v-model="form.contact" class="w-full" placeholder="noc@example.com" />
             </UFormField>
             <UFormField
               label="SNMPv2c community"
@@ -184,18 +185,14 @@ const userDefaults = {
             >
               <div class="flex w-full flex-wrap items-center gap-2">
                 <UInput
-                  v-model="form.new_snmp_community"
+                  v-model="form.new_community"
                   type="password"
                   autocomplete="new-password"
                   class="min-w-48 flex-1"
-                  :disabled="form.clear_snmp_community"
-                  :placeholder="form.has_snmp_community ? 'set; leave empty to keep it' : 'none'"
+                  :disabled="form.clear_community"
+                  :placeholder="form.has_community ? 'set; leave empty to keep it' : 'none'"
                 />
-                <USwitch
-                  v-if="form.has_snmp_community"
-                  v-model="form.clear_snmp_community"
-                  label="Remove"
-                />
+                <USwitch v-if="form.has_community" v-model="form.clear_community" label="Remove" />
               </div>
             </UFormField>
           </fieldset>
@@ -250,7 +247,7 @@ const userDefaults = {
               help="The management platforms: prefixes, or hosts and prefixes by name. Empty: any client on those interfaces."
               :ui="inlineField"
             >
-              <AddrInput v-model="form.snmp_allow" multiple placeholder="192.168.1.10/32" />
+              <AddrInput v-model="form.allow" multiple placeholder="192.168.1.10/32" />
             </UFormField>
           </fieldset>
         </form>

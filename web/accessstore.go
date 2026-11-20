@@ -9,6 +9,7 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -289,7 +290,7 @@ func (e *accessEnv) firewall(id uint) *models.Firewall {
 }
 
 func (e *accessEnv) firewallNode(name string) *datastore.Node {
-	return e.tree.Root.Entry("firewall", []string{name})
+	return e.tree.Root.EntryAt("system/firewall", []string{name})
 }
 
 func (s *Server) accessEnvOf(tree *datastore.Tree, names *accessNames) (*accessEnv, error) {
@@ -335,10 +336,10 @@ func (e *accessEnv) role(id uint) *models.Role {
 }
 
 func (e *accessEnv) userNode(name string) *datastore.Node {
-	return e.tree.Root.Entry("user", []string{name})
+	return e.tree.Root.EntryAt("aaa/user", []string{name})
 }
 func (e *accessEnv) roleNode(name string) *datastore.Node {
-	return e.tree.Root.Entry("role", []string{name})
+	return e.tree.Root.EntryAt("aaa/role", []string{name})
 }
 
 // accessOp is a change of the users, roles or mappings of a tree. strict is
@@ -414,18 +415,18 @@ func (t *treeRecords) CreateUser(u *models.User) error {
 			n.Leaves = userLeaves(u)
 			return nil
 		}
-		e.tree.Root.AddEntry(e.tree.Root.S.Child("user"), userLeaves(u))
+		e.tree.Root.AddEntryAt("aaa/user", userLeaves(u))
 		return nil
 	})
 	if err != nil {
 		return err
 	}
-	return t.setID(base, "user", []string{u.Username}, &u.Base)
+	return t.setID(base, "aaa/user", []string{u.Username}, &u.Base)
 }
 
 // setID reads the id the new entry was given.
 func (t *treeRecords) setID(tree *datastore.Tree, list string, keys []string, b *models.Base) error {
-	n := tree.Root.Entry(list, keys)
+	n := tree.Root.EntryAt(list, keys)
 	if n == nil {
 		return errors.New("the new entry is not there")
 	}
@@ -483,7 +484,7 @@ func (t *treeRecords) DeleteUser(id uint) error {
 			return nil
 		}
 		// The memberships go with the user.
-		for _, r := range e.tree.Root.Lists["role"] {
+		for _, r := range e.tree.Root.ListAt("aaa/role") {
 			if m := r.Entry("member", []string{old.Username}); m != nil {
 				if err := e.tree.Delete(datastore.PathOf(m)); err != nil {
 					return err
@@ -599,7 +600,7 @@ func (t *treeRecords) SaveRole(r *models.Role, members []models.RoleMember, inst
 				n = e.roleNode(r.Name)
 				n.Leaves = roleLeaves(r)
 			} else {
-				n = e.tree.Root.AddEntry(e.tree.Root.S.Child("role"), roleLeaves(r))
+				n = e.tree.Root.AddEntryAt("aaa/role", roleLeaves(r))
 			}
 		} else {
 			old := e.role(r.ID)
@@ -639,7 +640,7 @@ func (t *treeRecords) SaveRole(r *models.Role, members []models.RoleMember, inst
 		return err
 	}
 	if r.ID == 0 {
-		if err := t.setID(base, "role", []string{r.Name}, &r.Base); err != nil {
+		if err := t.setID(base, "aaa/role", []string{r.Name}, &r.Base); err != nil {
 			return err
 		}
 	}
@@ -656,7 +657,7 @@ func (t *treeRecords) SaveRole(r *models.Role, members []models.RoleMember, inst
 // dropRole removes a role and the mappings that name it.
 func (e *accessEnv) dropRole(n *datastore.Node) error {
 	name := n.Leaf("name")
-	for _, m := range slices.Clone(e.tree.Root.Lists["ldap-role-mapping"]) {
+	for _, m := range slices.Clone(e.tree.Root.ListAt("aaa/directory/role-map")) {
 		if m.Leaf("role") == name {
 			if err := e.tree.Delete(datastore.PathOf(m)); err != nil {
 				return err
@@ -702,7 +703,7 @@ func (t *treeRecords) DropInstanceRoles(keep []string) error {
 		return nil
 	}
 	_, err = t.s.editAccess(context.Background(), func(e *accessEnv, strict bool) error {
-		for _, n := range slices.Clone(e.tree.Root.Lists["role"]) {
+		for _, n := range slices.Clone(e.tree.Root.ListAt("aaa/role")) {
 			if in := n.Leaf("instance"); in != "" {
 				if !slices.Contains(keep, in) {
 					if err := e.dropRole(n); err != nil {
@@ -862,7 +863,16 @@ func memberNode(e *accessEnv, id uint) *datastore.Node {
 
 // renamedBothWays are the lists whose entries are renamed in what runs and the
 // candidate together (editAccess), never in the candidate alone.
-var renamedBothWays = []string{"user", "role", "firewall"}
+var renamedBothWays = []string{"aaa/user", "aaa/role", "system/firewall"}
+
+// namesOf is p's names alone, joined by "/" ("aaa/user"): a list's path.
+func namesOf(p datastore.Path) string {
+	names := make([]string, len(p))
+	for i, e := range p {
+		names[i] = e.Name
+	}
+	return strings.Join(names, "/")
+}
 
 // FollowChange makes the roles follow a change of the candidate c: an
 // instance's own role is made when the candidate gets the instance, and
@@ -873,8 +883,8 @@ func (t *treeRecords) FollowChange(m *sqlmap.Mapping, c *datastore.Tree) error {
 	// path: a rename made to the candidate alone would leave them with two.
 	if t.s.bothTrees.Load() == 0 {
 		for _, r := range c.Renamed {
-			if len(r.Path) == 1 && slices.Contains(renamedBothWays, r.Path[0].Name) {
-				return bad("a " + r.Path[0].Name + " is renamed where it is made (the Directory page): it is renamed in what runs and in the candidate together")
+			if slices.Contains(renamedBothWays, namesOf(r.Path)) {
+				return bad("a " + r.Path[len(r.Path)-1].Name + " is renamed where it is made (the Directory page): it is renamed in what runs and in the candidate together")
 			}
 		}
 	}
@@ -888,24 +898,24 @@ func (s *Server) followInstanceRoles(c *datastore.Tree) error {
 	type rename struct{ old, new string }
 	var renames []rename
 	for _, r := range c.Renamed {
-		if len(r.Path) == 1 && r.Path[0].Name == "instance" {
+		if len(r.Path) == 1 && r.Path[0].Name == datastore.VFList {
 			renames = append(renames, rename{r.Path[0].Keys[0], r.Keys[0]})
 		}
 	}
 	var instances []string
-	for _, in := range c.Root.Lists["instance"] {
+	for _, in := range c.Root.Lists["virtual-firewall"] {
 		instances = append(instances, in.Leaf("name"))
 	}
 	apply := func(tree *datastore.Tree) (changed bool, err error) {
 		for _, r := range renames {
-			if rn := tree.Root.Entry("role", []string{instanceRoleName(r.old)}); rn != nil && rn.Leaf("instance") == r.old {
+			if rn := tree.Root.EntryAt("aaa/role", []string{instanceRoleName(r.old)}); rn != nil && rn.Leaf("instance") == r.old {
 				if err := tree.Rename(datastore.PathOf(rn), []string{instanceRoleName(r.new)}); err != nil {
 					return false, err
 				}
-				tree.Root.Entry("role", []string{instanceRoleName(r.new)}).Leaves["instance"] = r.new
+				tree.Root.EntryAt("aaa/role", []string{instanceRoleName(r.new)}).Leaves["instance"] = r.new
 				changed = true
 			}
-			for _, rn := range tree.Root.Lists["role"] {
+			for _, rn := range tree.Root.ListAt("aaa/role") {
 				if g := rn.Entry("grant", []string{r.old}); g != nil {
 					if err := tree.Rename(datastore.PathOf(g), []string{r.new}); err != nil {
 						return false, err
@@ -915,8 +925,8 @@ func (s *Server) followInstanceRoles(c *datastore.Tree) error {
 			}
 		}
 		for _, name := range instances {
-			if tree.Root.Entry("role", []string{instanceRoleName(name)}) == nil {
-				tree.Root.AddEntry(tree.Root.S.Child("role"), roleLeaves(&models.Role{
+			if tree.Root.EntryAt("aaa/role", []string{instanceRoleName(name)}) == nil {
+				tree.Root.AddEntryAt("aaa/role", roleLeaves(&models.Role{
 					Name: instanceRoleName(name), Description: "Users of virtual firewall " + name, Instance: &name}))
 				changed = true
 			}
@@ -1038,10 +1048,10 @@ func (t *treeRecords) EnsureFirewall(name string) error {
 		return nil
 	}
 	_, err := t.s.editAccess(context.Background(), func(e *accessEnv, strict bool) error {
-		if len(e.tree.Root.Lists["firewall"]) > 0 {
+		if len(e.tree.Root.ListAt("system/firewall")) > 0 {
 			return nil
 		}
-		e.tree.Root.AddEntry(e.tree.Root.S.Child("firewall"), map[string]string{"name": name})
+		e.tree.Root.AddEntryAt("system/firewall", map[string]string{"name": name})
 		return nil
 	})
 	return err

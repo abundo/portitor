@@ -617,7 +617,7 @@ CONFIG = "/api/config/candidate"
 
 def cfg_path(*steps: str) -> str:
     """A configuration path under /api/config/candidate: "interface=eth1" (the
-    host's, the top level), "instance=guest" (a virtual firewall's)."""
+    host's, the top level), "virtual-firewall=guest" (a virtual firewall's)."""
     return "/".join([CONFIG, *steps])
 
 
@@ -650,7 +650,7 @@ def ha_interface(nic: str, role: str, address: str = "", gateway: str = "", desc
         # Empty: the other host of the pair is the gateway.
         body["cluster-gateway"] = gateway or "peer"
     if not any(i.get("name") == nic for i in interfaces()):
-        body["kind"] = "physical"
+        body["type"] = "physical"
     api("PATCH", cfg_path(entry("interface", nic)), body)
 
 
@@ -667,7 +667,7 @@ def step_ha_primary(a: dict) -> None:
     ha_interface(a["ha_link"], "cluster_link", description="Cluster link")
     ha_interface(a["mgmt"], "management", str(a["mgmt_address"]), str(a["mgmt_gateway"] or ""), "Management")
     # The GUI and SSH from the management network, as from the LAN.
-    rules_path = cfg_path("rule")
+    rules_path = cfg_path("firewall/rules/rule")
     rules = api("GET", rules_path) or []
     if not any(r.get("description") == "management from the management network" for r in rules):
         api("POST", rules_path, {"chain": "input", "action": "accept", "in-interfaces": [a["mgmt"]],

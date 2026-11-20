@@ -6,11 +6,11 @@
 <script setup>
 import CrudPage from '@/components/CrudPage.vue'
 import NeedInstance from '@/components/NeedInstance.vue'
-import { vfApi } from '@/api/config'
+import { staticRoutes } from '@/api/config'
 import { useInstanceRefs } from '@/composables/useInstanceRefs'
 
 const { store, vrfItems, ifaceNameItems, ifaceText } = useInstanceRefs()
-const routes = vfApi('route', ['id'])
+const routes = staticRoutes
 
 const columns = [
   { key: 'destination', label: 'Destination', class: 'font-mono' },

@@ -569,15 +569,15 @@ func (s *Server) assignID(work *datastore.Tree, p datastore.Path, body []byte) (
 // host was an instance.
 func markKey(list *schema.Node) string {
 	p := list.Path()
-	if strings.HasPrefix(p, "/instance/") {
+	if strings.HasPrefix(p, "/virtual-firewall/") {
 		return p
 	}
 	root := list
 	for root.Parent != nil {
 		root = root.Parent
 	}
-	if inst := root.Child("instance"); inst != nil && inst.Find(strings.TrimPrefix(p, "/")) != nil {
-		return "/instance" + p
+	if inst := root.Child(datastore.VFList); inst != nil && inst.Find(strings.TrimPrefix(p, "/")) != nil {
+		return "/virtual-firewall" + p
 	}
 	return p
 }
@@ -644,7 +644,7 @@ func (s *Server) firewallProblems(tree *datastore.Tree) []error {
 	// The firewalls are the tree's own (a reference to one that isn't there
 	// is the schema's problem).
 	secondary := map[string]bool{}
-	for _, fw := range tree.Root.Lists["firewall"] {
+	for _, fw := range tree.Root.ListAt("system/firewall") {
 		secondary[fw.Leaf("name")] = fw.Leaf("cluster-primary") != ""
 	}
 	vfs := true
@@ -652,7 +652,7 @@ func (s *Server) firewallProblems(tree *datastore.Tree) []error {
 		vfs = st.Leaf("virtual-firewalls") == "true"
 	}
 	var errs []error
-	for _, in := range tree.Root.Lists["instance"] {
+	for _, in := range tree.Root.Lists["virtual-firewall"] {
 		at := datastore.PathOf(in).String(tree.Root.S)
 		name := in.Leaf("firewall")
 		if secondary[name] {
@@ -705,7 +705,7 @@ func (s *Server) checkEdit(acc treeAccess, scope map[string]bool, before, work *
 	// configured after the pair is made): the commit refuses them.
 	onlyFirewalls := true
 	for _, ch := range datastore.Diff(before, work) {
-		onlyFirewalls = onlyFirewalls && len(ch.Path) > 0 && ch.Path[0].Name == "firewall"
+		onlyFirewalls = onlyFirewalls && under(ch.Path, "system/firewall")
 	}
 	if errs := newProblems(was, warnings); len(errs) > 0 && !onlyFirewalls {
 		return nil, "", &datastore.ValidationError{Problems: errs}

@@ -14,8 +14,8 @@ func TestVirtualFirewallsSetting(t *testing.T) {
 	env := newEnv(t)
 	env.host("one")
 	env.patch("settings", map[string]any{"virtual-firewalls": false})
-	fw := firstFirewall(t, env).Name
-	if rec := env.cfg("POST", "instance", map[string]any{"name": "two", "firewall": fw}); rec.Code != http.StatusBadRequest {
+	firstFirewall(t, env)
+	if rec := env.cfg("POST", "virtual-firewall", map[string]any{"name": "two"}); rec.Code != http.StatusBadRequest {
 		t.Fatalf("second instance while off: %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("PUT", "/api/settings", map[string]any{"virtual_firewalls": true}); rec.Code != http.StatusOK {

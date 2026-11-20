@@ -23,19 +23,19 @@ func TestUsersRunAndAreTheCandidates(t *testing.T) {
 	if u := env.userID(id); u.Username != "ann" || u.Role != models.RoleViewer {
 		t.Fatalf("running: %+v", u)
 	}
-	if env.node("user=ann") == nil {
+	if env.node("aaa/user=ann") == nil {
 		t.Error("the candidate lacks the user")
 	}
 	if rec := env.do("GET", "/api/config/changes", nil); strings.Contains(rec.Body.String(), "ann") {
 		t.Errorf("a made user shows as a change: %s", rec.Body)
 	}
 	// The password hash is a secret: never read back over /api/config.
-	if rec := env.do("GET", "/api/config/candidate/user=ann", nil); strings.Contains(rec.Body.String(), "$2") {
+	if rec := env.do("GET", "/api/config/candidate/aaa/user=ann", nil); strings.Contains(rec.Body.String(), "$2") {
 		t.Errorf("the hash was read back: %s", rec.Body)
 	}
 	// A viewer reads no user over the tree.
 	env.login("ann", "a long password")
-	if rec := env.do("GET", "/api/config/candidate/user", nil); rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), "ann") {
+	if rec := env.do("GET", "/api/config/candidate/aaa/user", nil); rec.Code == http.StatusOK && strings.Contains(rec.Body.String(), "ann") {
 		t.Errorf("a viewer read the users: %d %s", rec.Code, rec.Body)
 	}
 	env.login("admin", "correct horse battery")
@@ -47,14 +47,14 @@ func TestUsersWrittenOverTheTree(t *testing.T) {
 	env := newEnv(t)
 	id := env.create("/api/users", map[string]string{"username": "ann", "password": "a long password", "role": "viewer"})
 	before := env.userID(id).TokenVersion
-	env.put("user=ann", map[string]any{"role": "admin", "password-hash": env.userID(id).PasswordHash})
-	env.commitScope("user")
+	env.put("aaa/user=ann", map[string]any{"role": "admin", "password-hash": env.userID(id).PasswordHash})
+	env.commitScope("aaa/user")
 	if got := env.userID(id); got.Role != models.RoleAdmin || got.TokenVersion <= before {
 		t.Errorf("after a role change over the tree: %+v (was version %d)", got, before)
 	}
 	// Not the last admin: ann is one too now; taking her away too is refused.
-	env.put("user=admin", map[string]any{"role": "viewer"})
-	if rec := env.cfg("PUT", "user=ann", map[string]any{"role": "viewer"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "role admin") {
+	env.put("aaa/user=admin", map[string]any{"role": "viewer"})
+	if rec := env.cfg("PUT", "aaa/user=ann", map[string]any{"role": "viewer"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "role admin") {
 		t.Errorf("the last admin was taken away: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -131,12 +131,12 @@ func TestRenamingAGlobalEntryInTheCandidateAlone(t *testing.T) {
 	env.create("/api/users", map[string]string{"username": "ann", "password": "a long password", "role": "viewer"})
 	tr, _ := env.srv.tree()
 	err := tr.store.Edit(context.Background(), "", func(work *datastore.Tree) error {
-		return work.Rename(datastore.Path{{Name: "user", Keys: []string{"ann"}}}, []string{"anna"})
+		return work.Rename(datastore.Path{{Name: "aaa"}, {Name: "user", Keys: []string{"ann"}}}, []string{"anna"})
 	})
 	if err == nil || !strings.Contains(err.Error(), "renamed where it is made") {
 		t.Errorf("a rename in the candidate alone: %v", err)
 	}
-	if env.node("user=ann") == nil || env.node("user=anna") != nil {
+	if env.node("aaa/user=ann") == nil || env.node("aaa/user=anna") != nil {
 		t.Error("the refused rename changed the candidate")
 	}
 	// A role is renamed through the roles' own write, in both.
@@ -144,7 +144,7 @@ func TestRenamingAGlobalEntryInTheCandidateAlone(t *testing.T) {
 	if rec := env.do("PUT", "/api/roles/"+itoa(role), map[string]any{"name": "ops2"}); rec.Code != http.StatusOK {
 		t.Fatalf("rename: %d %s", rec.Code, rec.Body)
 	}
-	if env.node("role=ops2") == nil {
+	if env.node("aaa/role=ops2") == nil {
 		t.Error("the candidate did not follow the rename")
 	}
 }
@@ -160,7 +160,7 @@ func TestAdminRuleRefusesOnlyWhatIsAdded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, u := range g.Root.Lists["user"] {
+	for _, u := range g.Root.ListAt("aaa/user") {
 		u.Leaves["password-hash"] = models.LDAPPassword
 	}
 	if err := env.srv.writeGlobalsFile(tr, g); err != nil {
@@ -191,7 +191,7 @@ func TestRenamingAFirewallInTheCandidateAlone(t *testing.T) {
 	env.create("/api/firewalls", map[string]any{"name": "fw1x", "ha_primary_id": 1, "agent_url": "https://192.0.2.3:8443", "agent_fingerprint": fp})
 	tr, _ := env.srv.tree()
 	err := tr.store.Edit(context.Background(), "", func(work *datastore.Tree) error {
-		return work.Rename(datastore.Path{{Name: "firewall", Keys: []string{"fw1x"}}}, []string{"fw1b"})
+		return work.Rename(datastore.Path{{Name: "system"}, {Name: "firewall", Keys: []string{"fw1x"}}}, []string{"fw1b"})
 	})
 	if err == nil || !strings.Contains(err.Error(), "renamed where it is made") {
 		t.Errorf("a rename in the candidate alone: %v", err)

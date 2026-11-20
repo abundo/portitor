@@ -129,14 +129,16 @@ func New(root *schema.Node, base agentx.OID, reg Registry, assign bool) *MIB {
 	}
 	m.Conformance = num("", "#conformance")
 	// The groups first: their numbers come before the tables'.
+	// A group is a top-level container of state, or one that holds state
+	// beside configuration (system: the firewalls and the host's state).
 	for _, c := range root.Children {
-		if c.Kind == schema.Container && c.State {
+		if c.Kind == schema.Container && hasState(c) {
 			num("", c.Path())
 		}
 	}
 	for _, c := range root.Children {
 		switch {
-		case c.Kind == schema.Container && c.State:
+		case c.Kind == schema.Container && hasState(c):
 			g := &Group{Num: num("", c.Path()), Name: descriptor(c.Path()), Node: c}
 			if g.Num == 0 {
 				continue
@@ -242,7 +244,7 @@ func pathOf(key *schema.Node) []string {
 }
 
 // descriptor is an SMI name for a schema path: "pt" and its parts in camel
-// case, without the "state" containers ("/instance/state/interfaces" is
+// case, without the "state" containers ("/virtual-firewall/state/interfaces" is
 // ptInstanceInterfaces).
 func descriptor(path string) string {
 	var parts []string

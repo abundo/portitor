@@ -31,10 +31,10 @@ const saving = ref(false)
 const form = reactive({ name: '', dns_template: 0, description: '' })
 // The zone is the selected virtual firewall's dns-zone=<name> (the route's
 // :id), with its records; templates by name, the global ones too.
-const zonePath = (name) => `${vfPath()}/${path(['dns-zone', name])}`
-const dnsTemplates = vfWithGlobals('dns-template')
-const dnsSoaTemplates = vfWithGlobals('dns-soa-template')
-const dnsDnssecPolicies = vfWithGlobals('dnssec-policy')
+const zonePath = (name) => `${vfPath()}/${path('dns-server', ['zone', name])}`
+const dnsTemplates = vfWithGlobals('dns-server/template')
+const dnsSoaTemplates = vfWithGlobals('dns-server/soa-template')
+const dnsDnssecPolicies = vfWithGlobals('dns-server/dnssec-policy')
 const activeTab = ref('records')
 
 const NONE = 0

@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/abundo/portitor/internal/datastore"
 	"github.com/abundo/portitor/internal/schema"
 	"github.com/abundo/portitor/models"
 )
@@ -78,17 +79,38 @@ func (s *Server) ConsoleSetPath(ctx context.Context, vf, resource, name string) 
 	matches := func(l *schema.Node) bool {
 		table := strings.ReplaceAll(t.mapping.TableOf(l), "_", "-")
 		return l.Kind == schema.List && (l.Name == want || l.Name+"s" == want || table == want ||
-			(want == "objects" && l.Name == "host"))
+			(want == "objects" && l.Name == "host") || (want == "nat-rules" && l.Name == "rule" && l.Parent.Name == "nat"))
 	}
 	var list *schema.Node
-	var prefix string
-	inst := t.schema.Child("instance")
-	for _, l := range inst.Children {
-		if matches(l) {
-			list = l
+	var prefix, dir string
+	// find is the first list below s, through containers, that matches,
+	// or that was named want before 1.1.0 (px:moved-from), with the path
+	// of its containers.
+	find := func(s *schema.Node) (*schema.Node, string) {
+		if m := s.Moved(want); m != nil && m.Kind == schema.List {
+			return m, strings.TrimSuffix(schemaListPath(m), m.Name)
 		}
+		var walk func(n *schema.Node, at string) (*schema.Node, string)
+		walk = func(n *schema.Node, at string) (*schema.Node, string) {
+			for _, l := range n.Children {
+				if l.State {
+					continue
+				}
+				if matches(l) {
+					return l, at
+				}
+				if l.Kind == schema.Container {
+					if f, d := walk(l, at+l.Name+"/"); f != nil {
+						return f, d
+					}
+				}
+			}
+			return nil, ""
+		}
+		return walk(s, "")
 	}
-	if list != nil {
+	inst := t.schema.Child(datastore.VFList)
+	if list, dir = find(inst); list != nil {
 		if vf == "" {
 			vf = hostName(cand)
 		}
@@ -97,11 +119,7 @@ func (s *Server) ConsoleSetPath(ctx context.Context, vf, resource, name string) 
 		}
 		prefix = instPathString(cand, vf)
 	} else {
-		for _, l := range t.schema.Children {
-			if matches(l) {
-				list = l
-			}
-		}
+		list, dir = find(t.schema)
 	}
 	if list == nil {
 		return "", nil, fmt.Errorf("no list %q in the configuration", resource)
@@ -119,5 +137,5 @@ func (s *Server) ConsoleSetPath(ctx context.Context, vf, resource, name string) 
 			leafLists[c.Name] = true
 		}
 	}
-	return prefix + list.Name + "=" + strings.Join(keys, ","), leafLists, nil
+	return prefix + dir + list.Name + "=" + strings.Join(keys, ","), leafLists, nil
 }
