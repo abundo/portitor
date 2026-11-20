@@ -62,30 +62,52 @@ func (tm *Terminal) SetSize(width, height int) {
 // page writes text a screen at a time: Space for the next screen, Enter for
 // the next line, q to stop. Text that fits is written as it is.
 func (tm *Terminal) page(text string) {
+	tm.pageTo(text, func(b string) { tm.t.Write([]byte(b)) })
+}
+
+// fits reports whether text fits on the screen without paging.
+func (tm *Terminal) fits(text string) bool {
+	tm.mu.Lock()
+	width, height := tm.width, tm.height
+	tm.mu.Unlock()
+	if height <= 0 {
+		return true
+	}
+	total := 0
+	for _, l := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+		total += screenRows(l, width)
+	}
+	return total <= height-1
+}
+
+func screenRows(l string, width int) int {
+	if width <= 0 {
+		return 1
+	}
+	return max(1, (utf8.RuneCountInString(l)+width-1)/width)
+}
+
+// pageTo pages text through write.
+func (tm *Terminal) pageTo(text string, write func(string)) {
 	tm.mu.Lock()
 	width, height := tm.width, tm.height
 	tm.mu.Unlock()
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-	rows := func(l string) int {
-		if width <= 0 {
-			return 1
-		}
-		return max(1, (utf8.RuneCountInString(l)+width-1)/width)
-	}
+	rows := func(l string) int { return screenRows(l, width) }
 	total := 0
 	for _, l := range lines {
 		total += rows(l)
 	}
 	room := height - 1
 	if height <= 0 || total <= room {
-		tm.t.Write([]byte(text))
+		write(text)
 		return
 	}
 	budget := room
 	var chunk strings.Builder
 	flush := func() {
 		if chunk.Len() > 0 {
-			tm.t.Write([]byte(chunk.String()))
+			write(chunk.String())
 			chunk.Reset()
 		}
 	}
@@ -151,7 +173,20 @@ func (tm *Terminal) Run(ctx context.Context) error {
 				return "", 0, false
 			}
 			_, items := s.Suggest(ctx, line[:pos])
-			go tm.above(items)
+			var b bytes.Buffer
+			WriteHelp(&b, items)
+			help := strings.ReplaceAll(b.String(), "\r\n", "\n")
+			if tm.fits(help) {
+				go tm.above(items)
+				return line, pos, true
+			}
+			// Too long for the screen: paged here, as the pager reads keys
+			// that ReadLine (waiting for this callback) won't, written to the
+			// raw terminal since t's lock is held; then t redraws the line.
+			raw := func(text string) { io.WriteString(tm.rw, strings.ReplaceAll(text, "\n", "\r\n")) }
+			raw("\n")
+			tm.pageTo(help, raw)
+			go tm.t.Write(nil)
 			return line, pos, true
 		}
 		return "", 0, false
