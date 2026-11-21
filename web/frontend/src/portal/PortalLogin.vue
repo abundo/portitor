@@ -11,6 +11,7 @@ import { portal } from './api'
 const router = useRouter()
 const username = ref('')
 const password = ref('')
+const remember = ref(false)
 const error = ref('')
 const busy = ref(false)
 const version = ref('')
@@ -28,7 +29,7 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await portal.login(username.value, password.value)
+    await portal.login(username.value, password.value, remember.value)
     password.value = ''
     router.replace({ name: 'firewalls' })
   } catch (err) {
@@ -66,6 +67,7 @@ async function submit() {
             required
           />
         </UFormField>
+        <UCheckbox v-model="remember" label="Remember me for 30 days" />
         <UAlert v-if="error" color="error" variant="subtle" :title="error" />
         <UButton type="submit" block :loading="busy">Log in</UButton>
       </form>

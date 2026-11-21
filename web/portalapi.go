@@ -34,6 +34,10 @@ const portalLoginHeader = "X-Portitor-Portal"
 
 const portalSessionTTL = 12 * time.Hour
 
+// portalRememberTTL is a session's with "remember me": a cookie that outlives
+// the browser, as the firewall's login (rememberTTL).
+const portalRememberTTL = rememberTTL
+
 // loadSessionKey reads the key that signs sessions from the data directory,
 // making it the first time. It is not configuration: a new key only logs
 // everyone out.
@@ -158,7 +162,10 @@ func (p *Portal) handleLogin(w http.ResponseWriter, r *http.Request) {
 		portalError(w, r, http.StatusTooManyRequests, "too many failed logins; wait a minute")
 		return
 	}
-	var req struct{ User, Password string }
+	var req struct {
+		User, Password string
+		Remember       bool
+	}
 	if err := readBody(r, &req); err != nil {
 		portalError(w, r, http.StatusBadRequest, "bad request")
 		return
@@ -173,15 +180,22 @@ func (p *Portal) handleLogin(w http.ResponseWriter, r *http.Request) {
 		portalError(w, r, http.StatusUnauthorized, "wrong user or password")
 		return
 	}
+	// Without remember, a browser session cookie whose token lasts
+	// portalSessionTTL; with it, a cookie of portalRememberTTL.
+	ttl, maxAge := portalSessionTTL, 0
+	if req.Remember {
+		ttl = portalRememberTTL
+		maxAge = int(ttl.Seconds())
+	}
 	now := time.Now()
 	tok, err := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.RegisteredClaims{
-		Subject: req.User, IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(portalSessionTTL)),
+		Subject: req.User, IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(ttl)),
 	}).SignedString(p.key)
 	if err != nil {
 		portalError(w, r, http.StatusInternalServerError, "no session")
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: portalCookie, Value: tok, Path: "/", MaxAge: int(portalSessionTTL.Seconds()),
+	http.SetCookie(w, &http.Cookie{Name: portalCookie, Value: tok, Path: "/", MaxAge: maxAge,
 		HttpOnly: true, Secure: r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https", SameSite: http.SameSiteStrictMode})
 	portalJSON(w, map[string]string{"user": req.User})
 }

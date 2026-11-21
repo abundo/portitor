@@ -104,6 +104,22 @@ func TestPortalConfigInTree(t *testing.T) {
 	if _, b := post("GET", "/portal/v1/config", ""); strings.Contains(b, "$2a$") || !strings.Contains(b, "portitor-portal:firewall") {
 		t.Errorf("config: %s", b)
 	}
+	// Remember me: a cookie that outlives the browser; without, a session cookie.
+	for _, c := range []struct {
+		body   string
+		maxAge int
+	}{
+		{`{"user":"admin","password":"correct horse battery"}`, 0},
+		{`{"user":"admin","password":"correct horse battery","remember":true}`, int(portalRememberTTL.Seconds())},
+	} {
+		res, err := http.Post(srv.URL+"/portal/v1/login", "application/json", strings.NewReader(c.body))
+		if err != nil || res.StatusCode != http.StatusOK {
+			t.Fatalf("login %s: %v %v", c.body, res, err)
+		}
+		if ck := res.Cookies(); len(ck) != 1 || ck[0].MaxAge != c.maxAge {
+			t.Errorf("login %s: cookies %+v, want MaxAge %d", c.body, ck, c.maxAge)
+		}
+	}
 	// A wrong password and a missing cookie.
 	if res, _ := http.Post(srv.URL+"/portal/v1/login", "application/json", strings.NewReader(`{"user":"admin","password":"x"}`)); res.StatusCode != http.StatusUnauthorized {
 		t.Errorf("wrong password: %d", res.StatusCode)

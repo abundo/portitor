@@ -53,8 +53,8 @@ export const portal = {
       session.user = ''
     }
   },
-  async login(user, password) {
-    session.user = (await call('POST', 'login', { user, password })).user
+  async login(user, password, remember) {
+    session.user = (await call('POST', 'login', { user, password, remember })).user
   },
   async logout() {
     await call('POST', 'logout', {}).catch(() => {})
