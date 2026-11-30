@@ -56,7 +56,15 @@ layer: in that window only the netdev gate would hold them. `dev/lab/gate-test.p
 `test_churn` measures it (`GATE_RULES`: the ruleset `render.Gate` emits,
 `PORTITOR_GATE_OUT=<file> go test ./internal/render -run TestGate`). The host's own traffic uses table
 `fwconfig.HAMgmtTable`: `from <management address>` always, and everything from
-`iif lo` while closed (proto 99, `hamgmt.go`). At takeover (`onTakeover`): GARP and
+`iif lo` while closed (proto 99, `hamgmt.go`); the table holds the management and HA
+link's own prefixes and the default route by the management gateway, and main is not
+asked while closed (until 1.1.0 rule 1001 asked it but for its default route, so a
+traffic interface's connected subnet, a resolver on the WAN's, went to a closed
+device). With the peer as the gateway the active host forwards and masquerades the
+standby's traffic (`writeHAPeerGateway`); conntrackd leaves out both hosts'
+management addresses (`mgmtIgnore`), as the standby's own entry and the active
+host's NATed one have the same tuple and would replace each other (until 1.1.0 the
+replies were dropped as invalid, and the NAT applied to the standby's own packets). At takeover (`onTakeover`): GARP and
 NA twice, the DHCP server sends its initial RAs again (control op `advertise`), BGP is cleared. The witness
 (`witness.vote`): every 1 s it asks both hosts in parallel and keeps its vote on the
 host reporting active, else its holder; it moves only once the old holder's has run
@@ -72,7 +80,8 @@ document there when it answers again (`catchUp`). The DHCP servers run on both h
 the active host's agent sends each instance's leases to the standby's
 (`internal/agent/dhcprepl.go`, see DHCP server). conntrackd
 (`fwconfig.ConntrackSync`, `render/conntrackd.go`: FTFW over UDP 3780 into the
-kernel table, between link-local addresses) runs per instance: the default instance's over the HA link, a VF's over
+kernel table, between link-local addresses, leaving out the management addresses)
+runs per instance: the default instance's over the HA link, a VF's over
 a macvlan on it in its namespace (`fwconfig.HASync`, `ha-<instance id>`). DHCP clients
 run on the active host alone and pause on a closing one, keeping the address:
 removing it would flush the masqueraded connections, here and through conntrackd on

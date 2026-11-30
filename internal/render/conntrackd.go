@@ -127,10 +127,46 @@ General {
 			IPv6_address ::1
 			IPv6_address %s
 			IPv6_address %s
-		}
+%s		}
 	}
 }
-`, c.This, c.Peer, fwconfig.ConntrackSyncPort, c.Interface, lock, ctl, c.This, c.Peer)
+`, c.This, c.Peer, fwconfig.ConntrackSyncPort, c.Interface, lock, ctl, c.This, c.Peer, mgmtIgnore(in))
+	return b.String()
+}
+
+// mgmtIgnore lists the management addresses conntrackd leaves out: the
+// host's own, and the peer's when the peer is the management gateway.
+// Their connections are one host's: the standby's own traffic, and on the
+// active host its NAT for the standby (HAPeerGateway). Synced, the
+// standby's entry would replace the active's NATed one of the same tuple,
+// or the other way around, and the replies would be dropped as invalid.
+func mgmtIgnore(in *fwconfig.Instance) string {
+	if !in.Default {
+		return ""
+	}
+	ifc := in.HAInterface(fwconfig.HARoleManagement)
+	if ifc == nil {
+		return ""
+	}
+	var addrs []netip.Addr
+	for _, s := range ifc.Addresses {
+		if p, err := fwconfig.ParseInterfaceAddress(s); err == nil {
+			addrs = append(addrs, p.Addr())
+		}
+	}
+	if _, peer := in.HAPeerGateway(); peer != "" {
+		if a, err := netip.ParseAddr(peer); err == nil {
+			addrs = append(addrs, a)
+		}
+	}
+	var b strings.Builder
+	for _, a := range addrs {
+		fam := "IPv4_address"
+		if a.Is6() {
+			fam = "IPv6_address"
+		}
+		fmt.Fprintf(&b, "\t\t\t%s %s\n", fam, a)
+	}
 	return b.String()
 }
 

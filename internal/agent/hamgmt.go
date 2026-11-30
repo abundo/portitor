@@ -17,15 +17,20 @@ import (
 // The host's own traffic on an HA pair. The main table points at traffic
 // interfaces, which a closed gate cuts off, so what comes from the
 // management address always uses table fwconfig.HAMgmtTable, and on a
-// closed host everything the host itself sends does too, but for the
-// routes in main more specific than a default route (the HA link's).
-// NTP, apt, ACME and syslog then work on the standby. With the peer as the
+// closed host everything the host itself sends does too. The table has the
+// management and HA link's own prefixes and the default route by the
+// management gateway; main isn't asked on a closed host, as its connected
+// routes of traffic interfaces (a resolver on the WAN's subnet) would take
+// packets to a closed device. NTP, apt, ACME and syslog then work on the
+// standby. With the peer as the
 // gateway (Interface.HAGatewayPeer) the table is the closed host's alone:
 // the open one forwards for it. Forwarded traffic is
 // not touched: the gate drops it. The rules are proto 99, the agent's.
 const (
-	haSourcePref   = 1000 // from <management address> lookup the table
-	haMainPref     = 1001 // iif lo lookup main suppress_prefixlength 0
+	haSourcePref = 1000 // from <management address> lookup the table
+	// haMainPref was a closed host's "iif lo lookup main
+	// suppress_prefixlength 0" (until 1.1.0); one left is removed.
+	haMainPref     = 1001
 	haCatchAllPref = 1002 // iif lo lookup the table
 )
 
@@ -38,6 +43,11 @@ type haMgmt struct {
 	// closed: the open host's own traffic leaves by its traffic interfaces,
 	// and what it sends from its management address too.
 	peer bool
+	// link is the HA link and its addresses of the gateway's IP version
+	// (IPv6 link-local ones left out: they need no route), reached
+	// directly from the table too.
+	link      string
+	linkAddrs []netip.Prefix
 }
 
 // haMgmtOf is the document's management routing, nil outside a pair.
@@ -62,6 +72,19 @@ func haMgmtOf(doc *fwconfig.Document) *haMgmt {
 	for _, s := range ifc.Addresses {
 		if p, err := fwconfig.ParseInterfaceAddress(s); err == nil && p.Addr().Is4() == gw.Is4() {
 			m.addrs = append(m.addrs, p)
+		}
+	}
+	for i := range doc.Instances {
+		if !doc.Instances[i].Default {
+			continue
+		}
+		if l := doc.Instances[i].HAInterface(fwconfig.HARoleLink); l != nil {
+			m.link = l.Name
+			for _, s := range l.Addresses {
+				if p, err := fwconfig.ParseInterfaceAddress(s); err == nil && p.Addr().Is4() == gw.Is4() && !(p.Addr().Is6() && p.Addr().IsLinkLocalUnicast()) {
+					m.linkAddrs = append(m.linkAddrs, p)
+				}
+			}
 		}
 	}
 	return m
@@ -107,8 +130,7 @@ func planHARules(fam string, m *haMgmt, closed bool, have []ipRule) []command {
 			want = append(want, rule{haSourcePref, a.Addr().String(), []string{"from", a.Addr().String(), "lookup", table}})
 		}
 		if closed {
-			want = append(want, rule{haMainPref, "", []string{"iif", "lo", "lookup", "main", "suppress_prefixlength", "0"}},
-				rule{haCatchAllPref, "", []string{"iif", "lo", "lookup", table}})
+			want = append(want, rule{haCatchAllPref, "", []string{"iif", "lo", "lookup", table}})
 		}
 	}
 	key := func(pref int, src string) string { return strconv.Itoa(pref) + "|" + src }
@@ -148,13 +170,16 @@ func planHARules(fam string, m *haMgmt, closed bool, have []ipRule) []command {
 // agent's routes of all tables, of one IP version.
 func planHARoutes(fam string, m *haMgmt, have []tableRoute) []command {
 	table := strconv.Itoa(fwconfig.HAMgmtTable)
-	type route struct{ dst, gateway, src string }
+	type route struct{ dst, gateway, src, dev string }
 	var want []route
 	if m != nil && m.family() == fam && len(m.addrs) > 0 {
 		for _, a := range m.addrs {
-			want = append(want, route{a.Masked().String(), "", a.Addr().String()})
+			want = append(want, route{a.Masked().String(), "", a.Addr().String(), m.dev})
 		}
-		want = append(want, route{"default", m.gateway, m.addrs[0].Addr().String()})
+		for _, a := range m.linkAddrs {
+			want = append(want, route{a.Masked().String(), "", a.Addr().String(), m.link})
+		}
+		want = append(want, route{"default", m.gateway, m.addrs[0].Addr().String(), m.dev})
 	}
 	var cmds []command
 	present := map[string]bool{}
@@ -162,7 +187,7 @@ func planHARoutes(fam string, m *haMgmt, have []tableRoute) []command {
 		if r.Table != table {
 			continue
 		}
-		if slices.ContainsFunc(want, func(w route) bool { return w.dst == r.Dst && w.gateway == r.Gateway }) && m != nil && r.Dev == m.dev {
+		if slices.ContainsFunc(want, func(w route) bool { return w.dst == r.Dst && w.gateway == r.Gateway && w.dev == r.Dev }) {
 			present[r.Dst] = true
 			continue
 		}
@@ -176,7 +201,7 @@ func planHARoutes(fam string, m *haMgmt, have []tableRoute) []command {
 		if w.gateway != "" {
 			args = append(args, "via", w.gateway)
 		}
-		cmds = append(cmds, ipCmd("", append(args, "dev", m.dev, "src", w.src, "table", table, "proto", RouteProto)...))
+		cmds = append(cmds, ipCmd("", append(args, "dev", w.dev, "src", w.src, "table", table, "proto", RouteProto)...))
 	}
 	return cmds
 }

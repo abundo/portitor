@@ -210,9 +210,10 @@ func TestPlanHARules(t *testing.T) {
 		return out
 	}
 	got := lines(planHARules("-4", m, true, nil))
+	// Main isn't asked on a closed host: its connected routes of traffic
+	// interfaces would take packets to closed devices.
 	want := []string{
 		"-4 rule add pref 1000 from 172.25.38.1 lookup 6800 proto 99",
-		"-4 rule add pref 1001 iif lo lookup main suppress_prefixlength 0 proto 99",
 		"-4 rule add pref 1002 iif lo lookup 6800 proto 99",
 	}
 	if !slices.Equal(got, want) {
@@ -230,8 +231,9 @@ func TestPlanHARules(t *testing.T) {
 	if !slices.Equal(got, []string{"-4 rule del pref 1001", "-4 rule del pref 1002"}) {
 		t.Errorf("open: %q", got)
 	}
-	if got = lines(planHARules("-4", m, true, have)); len(got) != 0 {
-		t.Errorf("in step: %q", got)
+	// A closed host of before 1.1.0 loses its rule 1001.
+	if got = lines(planHARules("-4", m, true, have)); !slices.Equal(got, []string{"-4 rule del pref 1001"}) {
+		t.Errorf("closed, old rules: %q", got)
 	}
 	// A host that left its pair loses them all.
 	if got = lines(planHARules("-4", nil, false, have)); len(got) != 3 {
@@ -277,6 +279,12 @@ func TestPlanHARoutes(t *testing.T) {
 	}
 	if got = lines(planHARoutes("-4", m, have)); len(got) != 0 {
 		t.Errorf("in step: %q", got)
+	}
+	// The HA link's own prefix is reached directly.
+	lm := *m
+	lm.link, lm.linkAddrs = "ens20", []netip.Prefix{netip.MustParsePrefix("169.254.1.1/30")}
+	if got = lines(planHARoutes("-4", &lm, have)); !slices.Equal(got, []string{"-4 route add 169.254.1.0/30 dev ens20 src 169.254.1.1 table 6800 proto 99"}) {
+		t.Errorf("ha link: %q", got)
 	}
 	m.gateway = "172.25.38.11"
 	if got = lines(planHARoutes("-4", m, have)); len(got) != 2 || !strings.Contains(got[0], "route del default") {
@@ -916,5 +924,20 @@ func TestReapplyAgainWhileRunning(t *testing.T) {
 	}
 	if n := runs.Load(); n != 2 {
 		t.Errorf("onLoose ran %d times, want 2", n)
+	}
+}
+
+// The HA link's IPv4 prefixes (169.254 included) are in the table; its
+// IPv6 link-local ones need no route.
+func TestHAMgmtOfLink(t *testing.T) {
+	doc := fwconfig.SampleHA(fwconfig.SampleDocument())
+	for i := range doc.Instances[0].Interfaces {
+		if ifc := &doc.Instances[0].Interfaces[i]; ifc.HARole == fwconfig.HARoleLink {
+			ifc.Addresses = append(ifc.Addresses, "169.254.1.1/30")
+		}
+	}
+	m := haMgmtOf(&doc)
+	if m == nil || m.link != "ha0" || len(m.linkAddrs) != 1 || m.linkAddrs[0].String() != "169.254.1.1/30" {
+		t.Errorf("%+v", m)
 	}
 }
