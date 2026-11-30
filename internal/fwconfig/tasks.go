@@ -94,6 +94,9 @@ const (
 	// user, in the root network namespace. The agent refuses it when its
 	// console is off (console_user: none).
 	TaskCommand = "command"
+	// TaskIDSRuleset downloads the IDS ruleset (Document.IDSRuleset)
+	// again and has the instances' Suricatas reload it.
+	TaskIDSRuleset = "ids-ruleset"
 )
 
 // DefaultTaskTimeout applies to commands without a Timeout (seconds).
@@ -266,6 +269,10 @@ func (v *validator) tasks(tasks []Task) {
 			}
 			if t.Timeout < 0 || t.Timeout > 86400 {
 				v.addf("%s: timeout must be 0-86400 seconds", tp)
+			}
+		case TaskIDSRuleset:
+			if t.IPList != "" || t.Command != "" || t.Timeout != 0 {
+				v.addf("%s: an IDS ruleset task has no ip list, command or timeout", tp)
 			}
 		default:
 			v.addf("%s: invalid kind %q", tp, t.Kind)

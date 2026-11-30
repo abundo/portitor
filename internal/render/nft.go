@@ -147,6 +147,7 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 	}
 	writeServicePolicers(b, in)
 	writeIPOptionsDrop(b, in, fwconfig.ChainInput)
+	writeIDSCopy(b, in)
 	b.WriteString("\t\tct state established,related accept\n")
 	writeInvalidDrop(b, in, fwconfig.ChainInput)
 	writeVRFLabels(b, in, fwconfig.ChainInput)
@@ -194,6 +195,7 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 		b.WriteString(connCountRules)
 	}
 	writeIPOptionsDrop(b, in, fwconfig.ChainForward)
+	writeIDSCopy(b, in)
 	b.WriteString("\t\tct state established,related accept\n")
 	// A SYN proxy takes the ACKs conntrack finds invalid.
 	writeSynProxies(b, in)
@@ -216,6 +218,9 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 	if counted {
 		b.WriteString(connCountRules)
 	}
+	// The firewall's replies on the connections an inspected input rule
+	// let in.
+	writeIDSCopy(b, in)
 	b.WriteString("\t\tct state established,related accept\n")
 	// What a SYN proxy sends, its SYN cookie invalid to conntrack.
 	writeSynProxyOutput(b, in)
@@ -1208,6 +1213,10 @@ func writeRule(b *strings.Builder, idx int, r fwconfig.Rule, in *fwconfig.Instan
 	case fwconfig.ActionAccept:
 		if r.ID != 0 {
 			tail = append(tail, fmt.Sprintf("ct mark set %d", r.ID))
+		}
+		if slices.Contains(in.IDSRules(), r.ID) {
+			// The connection's first packet; writeIDSCopy the rest.
+			tail = append(tail, idsCopy)
 		}
 		tail = append(tail, "accept")
 	case fwconfig.ActionDrop:

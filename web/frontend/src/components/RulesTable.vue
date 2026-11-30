@@ -184,7 +184,9 @@ function searchCells(r) {
     src_addrs: listText(r.src_addrs),
     dst_addrs: listText(r.dst_addrs),
     services: listText(r.services),
-    action: [r.action, r.rate_limit, r.syn_proxy && 'syn proxy'].filter(Boolean).join(' '),
+    action: [r.action, r.rate_limit, r.syn_proxy && 'syn proxy', r.ids && 'ids']
+      .filter(Boolean)
+      .join(' '),
     description: r.description,
   }
   if (hasFrom.value) {
@@ -1193,6 +1195,16 @@ function onKeydown(event, index) {
                     :label="r.rate_limit"
                     class="ml-1"
                     :title="`Rate limit ${r.rate_limit}`"
+                  />
+                  <UBadge
+                    v-if="r.ids"
+                    color="neutral"
+                    variant="subtle"
+                    size="sm"
+                    icon="i-lucide-siren"
+                    label="IDS"
+                    class="ml-1"
+                    title="Inspected by the IDS: its connections are copied to it, never blocked"
                   />
                   <UBadge
                     v-if="r.syn_proxy"

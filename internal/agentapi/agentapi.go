@@ -157,8 +157,11 @@ type Status struct {
 	IPLists   []IPListStatus    `json:"ip_lists"`
 	// DNSBlocklists are the instances' DNS blocklists.
 	DNSBlocklists []DNSBlocklistStatus `json:"dns_blocklists"`
-	Tasks         []TaskStatus         `json:"tasks"`
-	Programs      []ProgramStatus      `json:"programs"`
+	// IDSRuleset is the IDS ruleset's download, when an instance has an
+	// IDS.
+	IDSRuleset *IDSRulesetStatus `json:"ids_ruleset,omitempty"`
+	Tasks      []TaskStatus      `json:"tasks"`
+	Programs   []ProgramStatus   `json:"programs"`
 	// NICs are the physical interfaces on the firewall, wherever they are.
 	NICs []NICStatus `json:"nics"`
 	// AntiLockout is the input rule the agent adds in the default
@@ -584,6 +587,48 @@ type DNSQueryEntry struct {
 	// T TCP, D DO, C CD, V valid cookie, K cookie.
 	Flags  string `json:"flags,omitempty"`
 	Server string `json:"server,omitempty"` // the address asked
+}
+
+// IDSRulesetStatus is the IDS ruleset's download (fwconfig.IDSRuleset).
+type IDSRulesetStatus struct {
+	URL string `json:"url"`
+	// State: pending (not downloaded yet), fetching, ok, error.
+	State string `json:"state"`
+	// Updated is the last successful download or check, Changed the
+	// last that brought a new ruleset, whose counts follow.
+	Updated     *time.Time `json:"updated,omitempty"`
+	Changed     *time.Time `json:"changed,omitempty"`
+	Rules       int        `json:"rules"`
+	Files       int        `json:"files"`
+	LastAttempt *time.Time `json:"last_attempt,omitempty"`
+	LastError   string     `json:"last_error,omitempty"`
+}
+
+// IDSAlert is an alert of an instance's IDS (Suricata's EVE alert).
+type IDSAlert struct {
+	ID        int64     `json:"id"`
+	Time      time.Time `json:"time"`
+	Instance  string    `json:"instance"`
+	Interface string    `json:"interface,omitempty"`
+	Src       string    `json:"src"`
+	SrcPort   uint16    `json:"src_port,omitempty"`
+	Dst       string    `json:"dst"`
+	DstPort   uint16    `json:"dst_port,omitempty"`
+	Proto     string    `json:"proto"`
+	AppProto  string    `json:"app_proto,omitempty"`
+	// SignatureID and Rev identify the rule; Signature is its message.
+	SignatureID uint64 `json:"signature_id"`
+	Rev         int    `json:"rev,omitempty"`
+	Signature   string `json:"signature"`
+	Category    string `json:"category,omitempty"`
+	// Severity: 1 high, 2 medium, 3 low (the rule's classtype priority).
+	Severity int    `json:"severity"`
+	FlowID   uint64 `json:"flow_id,omitempty"`
+}
+
+// IDSAlertsResponse holds the IDS alerts after the id asked for.
+type IDSAlertsResponse struct {
+	Entries []IDSAlert `json:"entries"`
 }
 
 // DNSQueryLogResponse holds the logged DNS queries after the id asked for.

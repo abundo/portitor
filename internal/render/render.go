@@ -158,6 +158,10 @@ type InstanceFiles struct {
 	// the names no blocklist blocks, rendered.
 	RPZDir   string
 	RPZAllow string
+	// Suricata is the IDS's config (<etc>/suricata/<instance>/suricata.yaml,
+	// a directory as for the DHCP server); Portitor's own unit runs it
+	// for every instance, the default one's too.
+	Suricata string
 }
 
 // Files returns where an instance's files are: the distribution's places
@@ -191,6 +195,7 @@ func (p Paths) Files(in *fwconfig.Instance) InstanceFiles {
 			BindZones:    p.BindZonesDir,
 			RPZDir:       filepath.Join(p.BindCacheDir, rpzDir),
 			RPZAllow:     filepath.Join(filepath.Dir(p.NamedConf), "rpz-allow.db"),
+			Suricata:     p.suricataConf(in.Name),
 		}
 	}
 	etc := p.InstanceEtc(in.Name)
@@ -221,6 +226,7 @@ func (p Paths) Files(in *fwconfig.Instance) InstanceFiles {
 		BindZones:    filepath.Join(p.BindZonesDir, in.Name),
 		RPZDir:       filepath.Join(p.BindCacheDir, in.Name, rpzDir),
 		RPZAllow:     filepath.Join(etc, "rpz-allow.db"),
+		Suricata:     p.suricataConf(in.Name),
 	}
 }
 
@@ -243,6 +249,15 @@ func (f InstanceFiles) OpenVPNSocket(proto string) string {
 func (p Paths) InstanceEtc(name string) string {
 	return filepath.Join(p.EtcDir, "instances", name)
 }
+
+func (p Paths) suricataConf(name string) string {
+	return filepath.Join(p.EtcDir, "suricata", name, "suricata.yaml")
+}
+
+// IDSRulesDir holds the IDS ruleset the agent downloads (IDSRulesFile and
+// its classification and reference files), which every instance's
+// Suricata reads.
+func (p Paths) IDSRulesDir() string { return filepath.Join(p.StateDir, "suricata", "rules") }
 
 func (p Paths) InstanceState(name string) string {
 	return filepath.Join(p.StateDir, "instances", name)
@@ -290,13 +305,15 @@ type Units struct {
 	NamedFmt string `yaml:"named" json:"named"`
 	// DHCPDFmt runs every instance's DHCP server, the default one's
 	// too.
-	DHCPDFmt          string `yaml:"dhcpd" json:"dhcpd"`
-	FRRFmt            string `yaml:"frr" json:"frr"`
-	ChronyFmt         string `yaml:"chrony" json:"chrony"`
-	SnmpdFmt          string `yaml:"snmpd" json:"snmpd"`
-	ConntrackdFmt     string `yaml:"conntrackd" json:"conntrackd"`
-	OpenVPNUDPFmt     string `yaml:"openvpn_udp" json:"openvpn_udp"`
-	OpenVPNTCPFmt     string `yaml:"openvpn_tcp" json:"openvpn_tcp"`
+	DHCPDFmt      string `yaml:"dhcpd" json:"dhcpd"`
+	FRRFmt        string `yaml:"frr" json:"frr"`
+	ChronyFmt     string `yaml:"chrony" json:"chrony"`
+	SnmpdFmt      string `yaml:"snmpd" json:"snmpd"`
+	ConntrackdFmt string `yaml:"conntrackd" json:"conntrackd"`
+	OpenVPNUDPFmt string `yaml:"openvpn_udp" json:"openvpn_udp"`
+	OpenVPNTCPFmt string `yaml:"openvpn_tcp" json:"openvpn_tcp"`
+	// SuricataFmt runs every instance's IDS, the default one's too.
+	SuricataFmt       string `yaml:"suricata" json:"suricata"`
 	DefaultNamed      string `yaml:"default_named" json:"default_named"`
 	DefaultFRR        string `yaml:"default_frr" json:"default_frr"`
 	DefaultChrony     string `yaml:"default_chrony" json:"default_chrony"`
@@ -319,6 +336,7 @@ func DefaultUnits() Units {
 		ConntrackdFmt: "portitor-conntrackd@%s.service",
 		OpenVPNUDPFmt: "portitor-openvpn-udp@%s.service",
 		OpenVPNTCPFmt: "portitor-openvpn-tcp@%s.service",
+		SuricataFmt:   "portitor-suricata@%s.service",
 		// Debian/Ubuntu's names.
 		DefaultNamed: "named.service",
 		DefaultFRR:   "frr.service",
@@ -351,6 +369,9 @@ func (u Units) Conntrackd(in *fwconfig.Instance) string {
 	return u.pick(in, u.DefaultConntrackd, u.ConntrackdFmt)
 }
 
+// Suricata is the unit of the instance's IDS.
+func (u Units) Suricata(in *fwconfig.Instance) string { return fmt.Sprintf(u.SuricataFmt, in.Name) }
+
 // Rsyslog is the unit of the default instance's syslog servers.
 func (u Units) Rsyslog() string { return u.DefaultRsyslog }
 
@@ -364,10 +385,10 @@ func (u Units) OpenVPN(in *fwconfig.Instance, proto string) string {
 }
 
 // All lists the instance's units: named, dhcpd, FRR, chrony, snmpd,
-// conntrackd, OpenVPN's.
+// conntrackd, OpenVPN's, Suricata.
 func (u Units) All(in *fwconfig.Instance) []string {
 	return []string{u.Named(in), u.DHCPD(in), u.FRR(in), u.Chrony(in), u.Snmpd(in), u.Conntrackd(in),
-		u.OpenVPN(in, fwconfig.OpenVPNUDP), u.OpenVPN(in, fwconfig.OpenVPNTCP)}
+		u.OpenVPN(in, fwconfig.OpenVPNUDP), u.OpenVPN(in, fwconfig.OpenVPNTCP), u.Suricata(in)}
 }
 
 type Options struct {
@@ -448,6 +469,9 @@ func Render(doc fwconfig.Document, opt Options) (*Bundle, error) {
 		}
 		if in.SNMP != nil {
 			add(f.Snmpd, SnmpdConf(in), 0o600, hasSNMPSecret(in))
+		}
+		if in.IDS != nil {
+			add(f.Suricata, SuricataConf(in, opt.Paths), 0o644, false)
 		}
 		if in.ConntrackSync != nil {
 			add(f.Conntrackd, ConntrackdConf(in), 0o644, false)

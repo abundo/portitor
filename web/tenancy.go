@@ -336,6 +336,10 @@ func (s *Server) filterRuleCounters(rc *agentapi.RuleCountersResponse, ids []uin
 	return nil
 }
 
+func filterIDSAlerts(l *agentapi.IDSAlertsResponse, names map[string]bool) {
+	l.Entries = slices.DeleteFunc(l.Entries, func(e agentapi.IDSAlert) bool { return !names[e.Instance] })
+}
+
 func filterDNSQueryLog(l *agentapi.DNSQueryLogResponse, names map[string]bool) {
 	l.Entries = slices.DeleteFunc(l.Entries, func(e agentapi.DNSQueryEntry) bool { return !names[e.Instance] })
 }

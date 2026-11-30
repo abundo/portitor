@@ -164,6 +164,7 @@ AGENT_UNITS = (
     "portitor-conntrackd@.service",
     "portitor-openvpn-udp@.service",
     "portitor-openvpn-tcp@.service",
+    "portitor-suricata@.service",
 )
 # The Debian packages the agent runs (iso/preseed.cfg has the same). An
 # update installs the ones missing (a release can need a new one, as 0.4.0
@@ -201,6 +202,10 @@ AGENT_PACKAGES = {
     # (agent_packages adds them for the architecture).
     "jool-dkms": (),
     "jool-tools": (),
+    # IDS: every virtual firewall's, the default one's too, runs under
+    # portitor-suricata@; the distribution's unit, which would watch the
+    # host with Debian's config, stays masked.
+    "suricata": ("suricata.service",),
     # Loads the portitor command's completion (CLI_COMPLETION).
     "bash-completion": (),
 }

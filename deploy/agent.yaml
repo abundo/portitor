@@ -48,6 +48,7 @@ allow_from:
 #   conntrackd: portitor-conntrackd@%s.service
 #   openvpn_udp: portitor-openvpn-udp@%s.service
 #   openvpn_tcp: portitor-openvpn-tcp@%s.service
+#   suricata: portitor-suricata@%s.service  # every virtual firewall's IDS, the default one's too
 #   default_named: named.service
 #   default_chrony: chrony.service        # Fedora: chronyd.service
 #   default_snmpd: snmpd.service

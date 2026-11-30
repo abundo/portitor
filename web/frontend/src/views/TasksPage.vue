@@ -40,6 +40,7 @@ const resultColor = { ok: 'success', error: 'error' }
 const kinds = [
   { label: 'Download an IP list', value: 'iplist' },
   { label: 'Run a command', value: 'command' },
+  { label: 'Download the IDS ruleset', value: 'ids-ruleset' },
 ]
 
 const columns = [
@@ -109,7 +110,7 @@ async function runNow(row) {
   <CrudPage
     title="Scheduled tasks"
     noun="task"
-    description="Jobs the firewall runs on a cron schedule, in the firewall's local time zone (set at install): download an IP list again, or run a shell command. Tasks take effect when deployed; Next and Last run are what the firewall reports."
+    description="Jobs the firewall runs on a cron schedule, in the firewall's local time zone (set at install): download an IP list or the IDS ruleset again, or run a shell command. Tasks take effect when deployed; Next and Last run are what the firewall reports."
     :api="tasks"
     shared
     :columns="columns"
@@ -129,6 +130,7 @@ async function runNow(row) {
       <span v-if="row.kind === 'iplist'"
         >download <span class="font-medium">@{{ row.ip_list }}</span></span
       >
+      <span v-else-if="row.kind === 'ids-ruleset'">download the IDS ruleset</span>
       <code v-else class="line-clamp-2 text-xs break-all" :title="row.command">{{
         row.command
       }}</code>

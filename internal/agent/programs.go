@@ -42,6 +42,7 @@ var programs = []program{
 	{name: "setpriv", purpose: "DHCP server and router advertisements (util-linux)", needed: render.DHCPDRunning},
 	{name: "chronyd", purpose: "NTP (chrony)", needed: func(in *fwconfig.Instance) bool { return in.NTP != nil }},
 	{name: "snmpd", purpose: "SNMP (net-snmp)", needed: func(in *fwconfig.Instance) bool { return in.SNMP != nil }},
+	{name: "suricata", purpose: "IDS (Suricata)", needed: func(in *fwconfig.Instance) bool { return in.IDS != nil }},
 	{name: "rsyslogd", purpose: "syslog servers (rsyslog)", needed: func(in *fwconfig.Instance) bool { return in.Syslog != nil && in.Default }},
 	{name: "openvpn", purpose: "OpenVPN", needed: func(in *fwconfig.Instance) bool { return len(in.OpenVPNDevices()) > 0 }},
 	{name: "jool", purpose: "NAT64 (Jool)", needed: func(in *fwconfig.Instance) bool { return in.NAT64 != nil }},

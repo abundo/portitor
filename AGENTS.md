@@ -25,7 +25,7 @@ cleanly now. Go on only once they've chosen.
 | Path | What |
 |---|---|
 | `cmd/portitor-manager` | One binary, two programs by name: `portitor-manager` is the portal (`portal.go`: `start`, `witness`, `check`, `createadmin`, `add-firewall`, `add-witness`); run as `portitor-config` (a symlink, `main.go`) the firewall's configuration, GUI and API: `start`, `migrate`, `createadmin`, `set-agent`, `agent-url`, `bootstrap` (ISO first boot), `fingerprint`, `portal-info`, `secondary-info`, `add-secondary`, `witness-string`, `promote`, `import-vf` and the console commands (`console.go`, `cli` among them) |
-| `cmd/portitor-agent` | Agent daemon on the firewall: `start`, `init`, `render`, `netns-exec`, `early` (the boot-time policy); run as `portitor` (a symlink, `cli.go`) it is a CLI over the agent's root-only socket `<run_dir>/agent.sock`: `show ...` over the GET routes, and actions that change no configuration (`confirm`, `rollback`, `request dhcp renew`, `request iplist update`, `request blocklist update`, `clear connections`) over the POST routes in `localWrites` |
+| `cmd/portitor-agent` | Agent daemon on the firewall: `start`, `init`, `render`, `netns-exec`, `early` (the boot-time policy); run as `portitor` (a symlink, `cli.go`) it is a CLI over the agent's root-only socket `<run_dir>/agent.sock`: `show ...` over the GET routes, and actions that change no configuration (`confirm`, `rollback`, `request dhcp renew`, `request iplist update`, `request blocklist update`, `request ids ruleset update`, `clear connections`) over the POST routes in `localWrites` |
 | `internal/fwconfig` | The desired-state document and `Validate()`. **The contract between web and agent.** |
 | `yang` | The YANG modules: the configuration's schema (module `portitor`, a submodule per area, the state in `portitor-state`, `portitor-extensions`), embedded by `yang.go`; edited by hand |
 | `internal/schema` | The modules compiled (goyang) into the tree every frontend walks: kinds, keys, order, types and their checks, defaults, descriptions, `px:` extensions, the lists' actions (`Action`: kind `px:action`, typed input and output) |
@@ -44,6 +44,7 @@ cleanly now. Go on only once they've chosen.
 | `internal/acmeserver` | ACME server (RFC 8555 subset: accounts, orders, HTTP-01, finalize), with the policy, validation and issuing left to `Hooks`; used by the agent's ACME proxy (`acmeproxy.go`) |
 | `internal/nftimport` | nftables file (`nft -j list ruleset`, read by the agent's `POST /v1/nftables/parse` in a new network namespace, `nftparse.go`) → rules, NAT rules, hosts/prefixes, services, and what it leaves out, with jumped-to chains inlined in groups; written by `web/nftimport.go` into the candidate (`userEdit`, each entry through `addChecked`), a preview being the same edit thrown away |
 | `internal/iplist` | Downloads IP lists (CrowdSec LAPI decisions, plain-text lists with ranges and JSON lines, and countries' RIR delegations from `CountrySources`: ipverse, then ipdeny); the public blocklists the GUI offers are `web/frontend/src/utils/ipListFeeds.js`, the countries `utils/countries.js` |
+| `internal/idsrules` | Downloads the IDS ruleset (`fwconfig.IDSRuleset`: a .tar.gz of .rules files, Emerging Threats' layout, or one .rules file; conditional requests through `dnsblocklist.Download`) and writes Suricata's rules, classification and reference files, each replaced by a rename |
 | `internal/dnsblocklist` | Downloads DNS blocklists (RPZ zone files, domain lists, hosts files, zipped or not; conditional requests) and writes their names, checked, as RPZ records; the public lists the GUI offers are `web/frontend/src/utils/dnsBlocklistFeeds.js` |
 | `internal/ldapauth` | LDAP/Active Directory search-and-bind login, test and tree browsing (from factum2), shared by portitor-config's logins (`web/directory.go`) and the agent's OpenVPN logins |
 | `internal/wgkeys` | WireGuard key generation (wg(8) base64) |
@@ -321,7 +322,8 @@ rows (`confview`) are a view that code reads, never edits.
   is matched by index.
 - **Rule order in a chain:** the IP options drop (`fwconfig.Instance.DropIPOptions`,
   from the settings' `drop_ip_options_*` (Firewall → Options) for every instance; input and forward, input
-  sparing IGMP; counter `render.DropIPOptions`, declared only then), established/related, invalid drop, loopback and
+  sparing IGMP; counter `render.DropIPOptions`, declared only then), the IDS copy
+  (input and forward, `writeIDSCopy`), established/related, invalid drop, loopback and
   essential ICMP, anti-lockout and the services' auto accepts
   (`render.AutoInputRules`; BGP's from its neighbours' addresses only, OSPF's on its
   non-passive interfaces; their sources are sets `render.AutoSetName`, which Hosts &
@@ -570,6 +572,29 @@ the certificate portitor-config serves, chosen under Settings
   passthru from a feed). The key (`Key`, URLhaus's Auth-Key) fills `{key}` in the URLs,
   over https only; it is a secret (`px:secret`) and
   redacted in history and in errors.
+- **IDS** (`fwconfig/ids.go`, `render/suricata.go`, `internal/agent/ids.go`,
+  `internal/idsrules`, Firewall → IDS; design `dev/design-app-id.md`, phase 1):
+  Suricata per instance, the default instance's too (`Units.Suricata`,
+  `portitor-suricata@<name>`, the distribution's `suricata.service` kept masked),
+  reading NFLOG group `render.IDSLogGroup` in IDS mode: a copy, it never decides
+  what passes. What it sees is chosen by the rules: an input or forward accept
+  rule with `ids` (`Rule.IDS`, `Instance.IDSRules`; only with the instance's IDS
+  on, an id required) copies its first packet (`log group`), and `writeIDSCopy`,
+  before the established accept in input and forward, copies every later packet
+  of the connections whose `ct mark` is such a rule's id, both ways. Its
+  `suricata.yaml` (`<etc>/suricata/<name>/`) is rendered (HOME_NET the
+  `home-net` or the interfaces' prefixes, `IDSHomeNet`; Lua rules and dataset
+  files off, as the ruleset is downloaded); a change restarts it. The ruleset is
+  the firewall's (`Document.IDSRuleset`, the host's `ids ruleset-url`, set by the
+  builder when an instance has an IDS): volatile like an IP list, downloaded by the
+  agent into `Paths.IDSRulesDir` (empty files before the first,
+  `idsrules.Prepare`) on apply when never downloaded or its URL changed, and by a
+  task of kind `ids-ruleset` (`fwconfig.TaskIDSRuleset`), with `ruleset.json`
+  beside it; a new one is reloaded (SIGUSR2, the unit's `ExecReload`). Alerts go
+  to the journal as EVE JSON (syslog identifier `render.IDSSyslogIdentifier`),
+  followed like the DNS query log (`followJournal`) into a ring:
+  `GET /v1/ids/alerts`, filtered per tenant (`filterIDSAlerts`), the log panel's
+  IDS alerts tab.
 - **DHCP server** (`internal/dhcpd`, `render/dhcpd.go`, `internal/agent/dhcprepl.go`;
   design in `dev/design-ha-cluster.md`): Portitor's own, one process per instance with
   DHCP subnets or RAs (`render.DHCPDRunning`), the default instance's too

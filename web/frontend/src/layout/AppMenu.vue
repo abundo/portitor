@@ -75,6 +75,7 @@ const sections = computed(() => [
       { label: 'Rules', icon: 'i-lucide-shield-check', to: '/rules' },
       { label: 'Services', icon: 'i-lucide-plug', to: '/services' },
       { label: 'Rate limits', icon: 'i-lucide-gauge', to: '/rate-limits' },
+      { label: 'IDS', icon: 'i-lucide-siren', to: '/ids' },
       ...(auth.isAdmin
         ? [{ label: 'Options', icon: 'i-lucide-sliders-horizontal', to: '/options' }]
         : []),

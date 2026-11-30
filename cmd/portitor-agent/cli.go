@@ -362,6 +362,24 @@ func addActions(root *cobra.Command, client func() *agentclient.Client, instance
 			})
 		},
 	})
+	ids := &cobra.Command{Use: "ids", Short: "IDS (Suricata)"}
+	request.AddCommand(ids)
+	idsRuleset := &cobra.Command{Use: "ruleset", Short: "The IDS ruleset"}
+	ids.AddCommand(idsRuleset)
+	idsRuleset.AddCommand(&cobra.Command{
+		Use:   "update",
+		Short: "Download the IDS ruleset now",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return call(cmd, func(ctx context.Context, c *agentclient.Client) error {
+				if err := c.RefreshIDSRuleset(ctx); err != nil {
+					return err
+				}
+				fmt.Fprintln(cmd.OutOrStdout(), "Downloading the IDS ruleset.")
+				return nil
+			})
+		},
+	})
 
 	// Break-glass for an HA host that hears neither its peer nor the
 	// witness: it stays closed until it does, or this vote opens it.

@@ -99,9 +99,10 @@ fi
 # units, which it unmasks when it uses them, the others' under portitor-*@
 # units (and every instance's DHCP server and router advertisements under
 # portitor-dhcpd@).
-# rsyslog runs only to send the journal to syslog servers.
+# rsyslog runs only to send the journal to syslog servers. Suricata (the IDS)
+# runs under portitor-suricata@ alone, the default virtual firewall's too.
 systemctl mask named.service frr.service \
-	conntrackd.service rsyslog.service
+	conntrackd.service rsyslog.service suricata.service
 
 # The agent owns the interfaces: nothing else may configure them (a second
 # DHCP client on the WAN keeps the agent from getting a lease).

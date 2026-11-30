@@ -141,6 +141,8 @@ export const api = {
     http.get('/agent/packet-log', { params: { after, firewall_id } }).then((r) => r.data),
   agentDnsQueryLog: (after, firewall_id) =>
     http.get('/agent/dns-query-log', { params: { after, firewall_id } }).then((r) => r.data),
+  agentIdsAlerts: (after, firewall_id) =>
+    http.get('/agent/ids-alerts', { params: { after, firewall_id } }).then((r) => r.data),
 
   // Updates of a firewall's Debian and of Portitor (UpdatesPage); null is
   // the first firewall.

@@ -6,8 +6,8 @@ import { api } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { errMsg } from '@/api/http'
 
-// The agent's log, the packets the rulesets logged and the queries the DNS
-// servers logged, each a tab of the panel; the open tab is polled while the
+// The agent's log, the packets the rulesets logged, the queries the DNS
+// servers logged and the IDS alerts, each a tab of the panel; the open tab is polled while the
 // panel is open. State is shared so the top bar's toggle and the panel see
 // the same thing; whether it is open, its tab and its height are
 // remembered in the browser.
@@ -39,12 +39,13 @@ const feed = () => ({ lines: [], after: 0 })
 const state = reactive({
   open: load('logPanel.open', false),
   height: load('logPanel.height', 240),
-  tab: ['packets', 'dns'].includes(load('logPanel.tab', 'log'))
+  tab: ['packets', 'dns', 'ids'].includes(load('logPanel.tab', 'log'))
     ? load('logPanel.tab', 'log')
     : 'log',
   log: feed(),
   packets: feed(),
   dns: feed(),
+  ids: feed(),
   error: null,
   paused: false,
   // The firewall whose logs show; null is the first.
@@ -59,6 +60,7 @@ const fetchers = {
       : Promise.resolve({ entries: [] }),
   packets: (after) => api.agentPacketLog(after, state.firewallId),
   dns: (after) => api.agentDnsQueryLog(after, state.firewallId),
+  ids: (after) => api.agentIdsAlerts(after, state.firewallId),
 }
 
 let timer = null
@@ -142,6 +144,7 @@ export function useLogPanel() {
       state.log = { lines: state.log.lines.filter((l) => l.attrs?.source === 'gui'), after: 0 }
       state.packets = feed()
       state.dns = feed()
+      state.ids = feed()
       polling++
       if (running) {
         clearTimeout(timer)

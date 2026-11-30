@@ -184,3 +184,12 @@ func TestARoleGrantsTheHost(t *testing.T) {
 		t.Errorf("a grant of the host: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// An instance admin sees their virtual firewalls' IDS alerts alone.
+func TestFilterIDSAlerts(t *testing.T) {
+	l := &agentapi.IDSAlertsResponse{Entries: []agentapi.IDSAlert{{ID: 1, Instance: "main"}, {ID: 2, Instance: "guest"}, {ID: 3, Instance: "other"}}}
+	filterIDSAlerts(l, map[string]bool{"guest": true})
+	if len(l.Entries) != 1 || l.Entries[0].ID != 2 {
+		t.Errorf("%+v", l.Entries)
+	}
+}

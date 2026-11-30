@@ -32,6 +32,7 @@ func (a *Agent) Status(ctx context.Context) *Status {
 		ACMEProxy:     a.proxies.Status(),
 		IPLists:       a.lists.Status(),
 		DNSBlocklists: a.blocklists.Status(),
+		IDSRuleset:    a.ids.Status(),
 		Tasks:         a.tasks.Status(),
 		HA:            a.haStatus(),
 		Instances:     []InstanceStatus{},
@@ -329,6 +330,9 @@ func (a *Agent) serviceUnits(in *fwconfig.Instance) []string {
 	}
 	if in.SNMP != nil {
 		units = append(units, a.cfg.Units.Snmpd(in))
+	}
+	if in.IDS != nil {
+		units = append(units, a.cfg.Units.Suricata(in))
 	}
 	if s := in.OpenVPNServer(); s != nil && s.Enabled {
 		for _, proto := range s.OpenVPN.Protocols() {

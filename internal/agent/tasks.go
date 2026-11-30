@@ -216,6 +216,8 @@ func (a *Agent) runTask(ctx context.Context, t fwconfig.Task) (string, error) {
 		return "", a.refreshIPList(ctx, t.IPList)
 	case fwconfig.TaskCommand:
 		return a.runCommand(ctx, t)
+	case fwconfig.TaskIDSRuleset:
+		return "", a.RefreshIDSRuleset(ctx)
 	}
 	return "", fmt.Errorf("unknown task kind %q", t.Kind)
 }

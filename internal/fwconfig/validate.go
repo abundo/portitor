@@ -74,6 +74,10 @@ func (d *Document) Validate() error {
 	v.tasks(d.Tasks)
 	v.ha(d.HA)
 	v.haInterfaces(d)
+	v.idsRuleset(d.IDSRuleset)
+	if d.IDSRuleset == nil && slices.ContainsFunc(d.Instances, func(in Instance) bool { return in.IDS != nil }) {
+		v.addf("ids: no ruleset")
+	}
 	if d.Directory != nil {
 		v.directory(d.Directory)
 	}
@@ -377,7 +381,7 @@ func (v *validator) instance(in *Instance, ifaceOwner map[string]string) {
 		}
 		if r.Kind == RuleKindComment {
 			if len(r.InInterfaces)+len(r.OutInterfaces)+len(r.SrcAddrs)+len(r.DstAddrs) > 0 ||
-				r.Family != "" || len(r.Services) > 0 || r.Action != "" || r.Log || r.ID != 0 || r.RateLimit != "" || r.SynProxy != nil {
+				r.Family != "" || len(r.Services) > 0 || r.Action != "" || r.Log || r.IDS || r.ID != 0 || r.RateLimit != "" || r.SynProxy != nil {
 				v.addf("%s: a comment has only a chain and a description", rp)
 			}
 			checkComment(v, rp, r.Description)
@@ -420,6 +424,9 @@ func (v *validator) instance(in *Instance, ifaceOwner map[string]string) {
 		}
 		if r.SynProxy != nil {
 			v.synProxy(rp, r, connLimits)
+		}
+		if r.IDS {
+			v.ruleIDS(rp, in, r)
 		}
 		checkComment(v, rp, r.Description)
 	}
@@ -740,6 +747,9 @@ func (v *validator) instance(in *Instance, ifaceOwner map[string]string) {
 	}
 	if in.SNMP != nil {
 		v.snmp(p, in.SNMP, ifaces)
+	}
+	if in.IDS != nil {
+		v.ids(p, in.IDS)
 	}
 	if in.Syslog != nil {
 		v.syslog(p, in)

@@ -60,6 +60,10 @@ submodule portitor-firewall {
           leaf log {
             type boolean;
           }
+          leaf ids {
+            type boolean;
+            description "Ids has the virtual firewall's IDS inspect the connections this accept rule lets in (input and forward rules).";
+          }
           leaf enabled {
             type boolean;
             default true;

@@ -316,6 +316,17 @@ func (c *Client) DNSQueryLog(ctx context.Context, after int64) (*agentapi.DNSQue
 	return &l, c.do(ctx, http.MethodGet, "/v1/dns-query-log?after="+strconv.FormatInt(after, 10), nil, &l)
 }
 
+// IDSAlerts returns the IDS alerts with an id above after.
+func (c *Client) IDSAlerts(ctx context.Context, after int64) (*agentapi.IDSAlertsResponse, error) {
+	var l agentapi.IDSAlertsResponse
+	return &l, c.do(ctx, http.MethodGet, "/v1/ids/alerts?after="+strconv.FormatInt(after, 10), nil, &l)
+}
+
+// RefreshIDSRuleset starts downloading the IDS ruleset now.
+func (c *Client) RefreshIDSRuleset(ctx context.Context) error {
+	return c.do(ctx, http.MethodPost, "/v1/ids/ruleset/refresh", struct{}{}, nil)
+}
+
 // PacketLog returns the packets the rulesets logged with an id above after.
 func (c *Client) PacketLog(ctx context.Context, after int64) (*agentapi.PacketLogResponse, error) {
 	var l agentapi.PacketLogResponse

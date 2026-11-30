@@ -315,6 +315,13 @@ const fields = [
     hint: "0-14. The servers' TCP window scale, which the client is told: 7 for Linux and most others, 8 for Windows.",
   },
   {
+    key: 'ids',
+    label: 'Inspect (IDS)',
+    type: 'switch',
+    show: (f) => !f.match && f.chain !== 'output' && f.action === 'accept',
+    hint: "The virtual firewall's IDS inspects the connections this rule lets in, both ways, and reports what its ruleset matches in the log panel's IDS alerts tab. It never blocks them. Turn the IDS on under Firewall → IDS.",
+  },
+  {
     key: 'log',
     label: 'Log matches',
     type: 'switch',
@@ -427,6 +434,7 @@ function clean(b) {
         services: [],
         rate_limit: '',
         syn_proxy: false,
+        ids: false,
         syn_proxy_mss: 0,
         syn_proxy_wscale: 7,
       }"

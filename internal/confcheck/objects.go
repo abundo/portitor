@@ -259,9 +259,12 @@ func normalizeFolder(c *Ctx, f *datastore.Node) error {
 
 func normalizeTask(c *Ctx, t *datastore.Node) error {
 	words(t, "schedule")
-	if t.Leaf("kind") == fwconfig.TaskIPList {
+	switch t.Leaf("kind") {
+	case fwconfig.TaskIPList:
 		clear(t, "command", "timeout")
-	} else {
+	case fwconfig.TaskIDSRuleset:
+		clear(t, "command", "timeout", "ip-list")
+	default:
 		clear(t, "ip-list")
 	}
 	// Without a firewall, the host's: the one that is no HA secondary.

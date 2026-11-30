@@ -445,6 +445,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	a.ovpn.Reconcile(ovpnWant)
 	a.pkts.Reconcile(pktsWant)
 	a.dnsq.Reconcile(dnsqWant)
+	a.idsLog.Reconcile(a.idsWant(&exp))
 	a.lldp.Reconcile(lldpWant)
 
 	for i := range exp.Instances {
@@ -477,6 +478,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	a.lastApply = time.Now()
 	a.reconcileIPLists(&d)
 	a.reconcileDNSBlocklists(&d)
+	a.reconcileIDSRuleset(&d)
 	a.tasks.Reconcile(d.Tasks)
 	return errors.Join(soft...)
 }
@@ -886,6 +888,9 @@ func (a *Agent) applyServices(ctx context.Context, in *fwconfig.Instance, b *ren
 	}
 
 	if err := a.applyDHCPD(ctx, in, files, changed); err != nil {
+		return err
+	}
+	if err := a.applyIDS(ctx, in, files, changed); err != nil {
 		return err
 	}
 	// chrony and snmpd are rendered in full (no dnsmgr2).

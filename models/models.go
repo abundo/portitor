@@ -455,6 +455,15 @@ type Instance struct {
 	SnmpAllow    StringList `json:"snmp_allow"`
 	// SnmpCommunity is a secret (px:secret).
 	SnmpCommunity string `json:"-"`
+	// IdsEnabled runs Suricata as an intrusion detection system on the
+	// connections of the accept rules with Ids, reporting alerts;
+	// IdsHomeNet are the networks the rules protect (empty: the
+	// interfaces' prefixes).
+	IdsEnabled bool       `json:"ids_enabled"`
+	IdsHomeNet StringList `json:"ids_home_net"`
+	// IdsRulesetURL is the firewall's: the host's row alone has it. A
+	// task of kind ids-ruleset downloads it again.
+	IdsRulesetURL string `gorm:"column:ids_ruleset_url" json:"ids_ruleset_url"`
 	// AcmeProxyEnabled runs an ACME server for the hosts behind the
 	// firewall on AcmeProxyPort of the interfaces with AcmeProxyServe,
 	// presenting AcmeProxyCertificateID (self-signed when nil); it gets
@@ -804,6 +813,9 @@ type Rule struct {
 	Services StringList `json:"services"`
 	Action   string     `json:"action"`
 	Log      bool       `json:"log"`
+	// Ids has the virtual firewall's IDS inspect the connections this
+	// accept rule lets in.
+	Ids bool `json:"ids"`
 	// RateLimit names one of the instance's rate limits; empty is none.
 	RateLimit string `json:"rate_limit"`
 	// SynProxy answers a forward accept rule's TCP handshakes with SYN

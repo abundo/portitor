@@ -1158,6 +1158,28 @@ func (s *Server) handleAgentDNSQueryLog(c *echo.Context) error {
 	return c.JSON(http.StatusOK, l)
 }
 
+// handleAgentIDSAlerts passes on the IDS alerts after ?after=<id>, for
+// the log panel's IDS alerts: the user's virtual firewalls' alone.
+func (s *Server) handleAgentIDSAlerts(c *echo.Context) error {
+	after, _ := strconv.ParseInt(c.QueryParam("after"), 10, 64)
+	a, err := s.firewallFromRequest(c)
+	if err != nil {
+		return agentError(c, err)
+	}
+	l, err := a.IDSAlerts(c.Request().Context(), after)
+	if err != nil {
+		return agentError(c, err)
+	}
+	names, err := s.readableInstanceNames(c)
+	if err != nil {
+		return err
+	}
+	if names != nil {
+		filterIDSAlerts(l, names)
+	}
+	return c.JSON(http.StatusOK, l)
+}
+
 // insideAny reports whether prefix cidr lies within one of the prefixes.
 func insideAny(cidr string, prefixes []string) bool {
 	p, err := netip.ParsePrefix(cidr)

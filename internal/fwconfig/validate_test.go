@@ -748,3 +748,61 @@ func TestValidateSynProxy(t *testing.T) {
 		t.Error("HasSynProxy")
 	}
 }
+
+func TestValidateIDS(t *testing.T) {
+	withIDS := func() Document {
+		d := SampleDocument()
+		d.Instances[0].IDS = &IDS{HomeNet: []string{"192.168.1.0/24"}}
+		d.IDSRuleset = &IDSRuleset{URL: DefaultIDSRulesetURL}
+		for i := range d.Instances[0].Rules {
+			if r := &d.Instances[0].Rules[i]; r.Chain == ChainForward && r.Action == ActionAccept && r.ID != 0 && r.Kind == "" {
+				r.IDS = true
+				break
+			}
+		}
+		return d
+	}
+	d := withIDS()
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Instances[0].IDSRules()) != 1 {
+		t.Fatalf("no inspected rule in the sample")
+	}
+	inspected := func(d *Document) *Rule {
+		for i := range d.Instances[0].Rules {
+			if d.Instances[0].Rules[i].IDS {
+				return &d.Instances[0].Rules[i]
+			}
+		}
+		return nil
+	}
+	cases := []struct {
+		name   string
+		mutate func(d *Document)
+		want   string
+	}{
+		{"no ruleset", func(d *Document) { d.IDSRuleset = nil }, "ids: no ruleset"},
+		{"ruleset url scheme", func(d *Document) { d.IDSRuleset.URL = "file:///etc/passwd" }, "ruleset URL"},
+		{"ruleset url credentials", func(d *Document) { d.IDSRuleset.URL = "https://u:p@example.com/r.tar.gz" }, "ruleset URL"},
+		{"home net", func(d *Document) { d.Instances[0].IDS.HomeNet = []string{"x\"]"} }, "ids: invalid home network"},
+		{"ids off", func(d *Document) { d.Instances[0].IDS = nil }, "the virtual firewall's IDS is off"},
+		{"drop rule", func(d *Document) { inspected(d).Action = ActionDrop }, "for input and forward accept rules"},
+		{"output rule", func(d *Document) { r := inspected(d); r.Chain, r.InInterfaces = ChainOutput, nil }, "for input and forward accept rules"},
+		{"no id", func(d *Document) { inspected(d).ID = 0 }, "for input and forward accept rules"},
+		{"comment", func(d *Document) {
+			d.Instances[0].Rules = append(d.Instances[0].Rules, Rule{Chain: ChainForward, Kind: RuleKindComment, IDS: true})
+		}, "a comment has only"},
+		{"task with command", func(d *Document) {
+			d.Tasks = append(d.Tasks, Task{Name: "r", Schedule: "@daily", Kind: TaskIDSRuleset, Command: "x"})
+		}, "an IDS ruleset task has no"},
+	}
+	for _, c := range cases {
+		d := withIDS()
+		c.mutate(&d)
+		err := d.Validate()
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
+		}
+	}
+}

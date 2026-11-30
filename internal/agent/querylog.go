@@ -108,8 +108,21 @@ func (q *queryLog) run(ctx context.Context, instance string, it queryLogItem, lo
 }
 
 func (q *queryLog) follow(ctx context.Context, instance, unit string, f queryFilter) error {
-	cmd := exec.CommandContext(ctx, "journalctl", "--follow", "--lines=0", "--output=json",
-		"--unit="+unit, "SYSLOG_FACILITY=3")
+	return followJournal(ctx, []string{"--unit=" + unit, "SYSLOG_FACILITY=3"}, func(line []byte) {
+		e, ok := parseJournalQuery(line)
+		if !ok || !f.match(e) {
+			return
+		}
+		e.Instance = instance
+		q.entries.add(e)
+	})
+}
+
+// followJournal runs journalctl --follow from now on with the matches in
+// args and hands each record (JSON) to line, until ctx is done (nil) or
+// journalctl fails.
+func followJournal(ctx context.Context, args []string, line func([]byte)) error {
+	cmd := exec.CommandContext(ctx, "journalctl", append([]string{"--follow", "--lines=0", "--output=json"}, args...)...)
 	stderr := &tailBuffer{max: 1 << 10}
 	cmd.Stderr = stderr
 	out, err := cmd.StdoutPipe()
@@ -122,12 +135,7 @@ func (q *queryLog) follow(ctx context.Context, instance, unit string, f queryFil
 	sc := bufio.NewScanner(out)
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	for sc.Scan() {
-		e, ok := parseJournalQuery(sc.Bytes())
-		if !ok || !f.match(e) {
-			continue
-		}
-		e.Instance = instance
-		q.entries.add(e)
+		line(sc.Bytes())
 	}
 	err = cmd.Wait()
 	if ctx.Err() != nil {

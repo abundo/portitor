@@ -43,10 +43,13 @@ type Agent struct {
 	lists *ipLists
 	// blocklists keeps the DNS blocklists' zone files current.
 	blocklists *dnsBlocklists
-	tasks      *scheduler
-	sys        *systemManager
-	ha         *haManager
-	gate       *gate
+	// ids keeps the IDS ruleset current; idsLog the IDS alerts.
+	ids    *idsRuleset
+	idsLog *idsAlerts
+	tasks  *scheduler
+	sys    *systemManager
+	ha     *haManager
+	gate   *gate
 	// ddnsWant and tbWant are the applied DNS update clients and tunnel
 	// broker accounts, which run on the active HA host only
 	// (reconcileActive).
@@ -100,6 +103,8 @@ func New(cfg *Config) *Agent {
 	a.lldp = newLLDPManager(cfg.DryRun)
 	a.lists = newIPLists()
 	a.blocklists = newDNSBlocklists()
+	a.ids = newIDSRuleset()
+	a.idsLog = newIDSAlerts(cfg.DryRun)
 	a.tasks = newScheduler(a.runTask)
 	// Updates and background work have runners of their own: their
 	// commands are not part of an apply's log.
@@ -208,6 +213,8 @@ func (a *Agent) Stop() {
 	a.tasks.Stop()
 	a.lists.Stop()
 	a.blocklists.Stop()
+	a.ids.Stop()
+	a.idsLog.Stop()
 	a.ddns.Stop()
 	a.tbroker.Stop()
 	a.proxies.Stop()

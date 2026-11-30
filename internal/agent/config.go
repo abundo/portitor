@@ -163,6 +163,9 @@ func (c *Config) applyDefaults() {
 	if c.Units.ConntrackdFmt == "" {
 		c.Units.ConntrackdFmt = du.ConntrackdFmt
 	}
+	if c.Units.SuricataFmt == "" {
+		c.Units.SuricataFmt = du.SuricataFmt
+	}
 }
 
 func (c *Config) validate() error {
@@ -177,7 +180,7 @@ func (c *Config) validate() error {
 			return fmt.Errorf("allow_from %q: %w", a, err)
 		}
 	}
-	for _, f := range []string{c.Units.NamedFmt, c.Units.DHCPDFmt, c.Units.FRRFmt, c.Units.ChronyFmt, c.Units.SnmpdFmt, c.Units.ConntrackdFmt, c.Units.OpenVPNUDPFmt, c.Units.OpenVPNTCPFmt} {
+	for _, f := range []string{c.Units.NamedFmt, c.Units.DHCPDFmt, c.Units.FRRFmt, c.Units.ChronyFmt, c.Units.SnmpdFmt, c.Units.ConntrackdFmt, c.Units.OpenVPNUDPFmt, c.Units.OpenVPNTCPFmt, c.Units.SuricataFmt} {
 		if strings.Count(f, "%s") != 1 {
 			return fmt.Errorf("unit %q must contain exactly one %%s", f)
 		}

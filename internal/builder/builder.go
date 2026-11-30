@@ -237,6 +237,7 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 	doc := &fwconfig.Document{Version: fwconfig.Version, Generation: generation, Instances: []fwconfig.Instance{}, Links: []fwconfig.Link{}, HA: ha}
 
 	onFirewall := map[uint]bool{}
+	needRuleset := false
 	for _, mi := range d.Instances {
 		if firewallID != 0 && mi.FirewallID != firewallID {
 			continue
@@ -441,6 +442,7 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 				Services:      expandServices(where+": services", r.Services),
 				Action:        r.Action,
 				Log:           r.Log,
+				IDS:           r.Ids,
 				RateLimit:     r.RateLimit,
 				Description:   r.Description,
 			}
@@ -904,6 +906,10 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 			}
 		}
 
+		if mi.IdsEnabled {
+			in.IDS = &fwconfig.IDS{HomeNet: expand("instance "+mi.Name+": ids home net", objs.Prefixes, mi.IdsHomeNet)}
+			needRuleset = true
+		}
 		if mi.IsDefault {
 			// The firewall's syslog servers, sent the host's journal.
 			for i := range d.SyslogServers {
@@ -1022,6 +1028,19 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 			}
 		}
 		doc.Instances = append(doc.Instances, in)
+	}
+	// The firewall's IDS ruleset (the host's settings), when one of its
+	// virtual firewalls has an IDS; set before an instance admin's
+	// partial build returns, whose instances may have the first one.
+	if needRuleset {
+		doc.IDSRuleset = &fwconfig.IDSRuleset{URL: fwconfig.DefaultIDSRulesetURL}
+		for _, mi := range d.Instances {
+			if mi.IsDefault && (firewallID == 0 || mi.FirewallID == firewallID) {
+				if mi.IdsRulesetURL != "" {
+					doc.IDSRuleset.URL = mi.IdsRulesetURL
+				}
+			}
+		}
 	}
 
 	if only != nil {

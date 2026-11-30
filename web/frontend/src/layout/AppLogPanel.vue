@@ -10,7 +10,7 @@ import { withLabel } from '@/composables/useInstanceRefs'
 import { useInstanceStore } from '@/stores/instances'
 import { logTime } from '@/utils/time'
 
-// The agent's log, the logged packets and DNS queries at the bottom of the layout. It
+// The agent's log, the logged packets, DNS queries and IDS alerts at the bottom of the layout. It
 // takes its height out of the page (a flex item, not an overlay), so
 // nothing ends up behind it.
 const { state, close, clear, togglePause, setHeight, start, stop, setFirewall } = useLogPanel()
@@ -29,11 +29,17 @@ const tabs = [
     icon: 'i-lucide-globe',
     title: 'Queries to the DNS servers with Query logging on (DNS → DNS server)',
   },
+  {
+    value: 'ids',
+    label: 'IDS alerts',
+    icon: 'i-lucide-siren',
+    title: 'What the intrusion detection matched (Firewall → IDS)',
+  },
 ]
 
 const body = ref(null)
 // A filter per tab that has one.
-const filters = ref({ log: '', packets: '', dns: '' })
+const filters = ref({ log: '', packets: '', dns: '', ids: '' })
 const filter = computed({
   get: () => filters.value[state.tab] ?? '',
   set: (v) => (filters.value[state.tab] = v),
@@ -42,6 +48,7 @@ const placeholders = {
   log: 'Filter: warn instance=office',
   packets: 'Filter: wan tcp 443',
   dns: 'Filter: 192.168.1.10 AAAA',
+  ids: 'Filter: 192.168.1.10 trojan',
 }
 
 // Follow the tail unless paused. Watching the newest id (not the length)
@@ -146,13 +153,43 @@ const packets = computed(() => filtered(packetLines.value, packetText, filters.v
 const queryText = (q) =>
   [q.instance, q.client, q.name, q.class, q.type, q.flags, q.server].join(' ').toLowerCase()
 const queries = computed(() => filtered(dnsLines.value, queryText, filters.value.dns))
+const idsLines = computed(() => ofVF(state.ids.lines, (a) => a.instance))
+const alertText = (a) =>
+  [
+    a.instance,
+    a.interface,
+    severityLabel(a.severity),
+    a.proto,
+    a.app_proto,
+    a.src,
+    a.src_port,
+    a.dst,
+    a.dst_port,
+    a.signature_id,
+    a.signature,
+    a.category,
+  ]
+    .join(' ')
+    .toLowerCase()
+const alerts = computed(() => filtered(idsLines.value, alertText, filters.value.ids))
 const shown = computed(
-  () => ({ log: logShown.value, packets: packets.value, dns: queries.value })[state.tab],
+  () =>
+    ({ log: logShown.value, packets: packets.value, dns: queries.value, ids: alerts.value })[
+      state.tab
+    ],
 )
 const total = computed(
   () =>
-    ({ log: logLines.value, packets: packetLines.value, dns: dnsLines.value })[state.tab].length,
+    ({
+      log: logLines.value,
+      packets: packetLines.value,
+      dns: dnsLines.value,
+      ids: idsLines.value,
+    })[state.tab].length,
 )
+// Suricata's severity: its rule's class priority, 1 the highest.
+const severityLabel = (s) => ({ 1: 'high', 2: 'medium', 3: 'low' })[s] ?? 'info'
+const severityClass = (s) => ({ 1: 'text-error', 2: 'text-warning' })[s] ?? 'text-muted'
 
 // The row that logged: a rule by number, or a locked row (policy,
 // invalid, or an auto rule by service).
@@ -359,6 +396,57 @@ onUnmounted(stop)
                 dnsLines.length
                   ? 'No queries match the filter'
                   : 'No DNS queries logged yet. Turn on Query logging under DNS → DNS server and deploy.'
+              }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div
+      v-else-if="state.tab === 'ids'"
+      ref="body"
+      class="min-h-0 flex-1 overflow-auto font-mono text-xs [overflow-anchor:none]"
+    >
+      <table class="packet-log w-full">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>VF</th>
+            <th>Severity</th>
+            <th>Interface</th>
+            <th>Protocol</th>
+            <th>Source</th>
+            <th class="text-right">Port</th>
+            <th>Destination</th>
+            <th class="text-right">Port</th>
+            <th>Signature</th>
+            <th>Category</th>
+            <th class="text-right">SID</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="a in alerts" :key="a.id">
+            <td class="text-muted">{{ logTime(a.time) }}</td>
+            <td>{{ a.instance }}</td>
+            <td :class="severityClass(a.severity)">{{ severityLabel(a.severity) }}</td>
+            <td>{{ a.interface }}</td>
+            <td>
+              {{ a.app_proto && a.app_proto !== 'failed' ? `${a.proto}/${a.app_proto}` : a.proto }}
+            </td>
+            <td class="break-all">{{ a.src }}</td>
+            <td class="text-right">{{ a.src_port || '' }}</td>
+            <td class="break-all">{{ a.dst }}</td>
+            <td class="text-right">{{ a.dst_port || '' }}</td>
+            <td class="break-all">{{ a.signature }}</td>
+            <td class="text-muted">{{ a.category }}</td>
+            <td class="text-right text-muted">{{ a.signature_id }}</td>
+          </tr>
+          <tr v-if="!alerts.length">
+            <td colspan="12" class="text-muted">
+              {{
+                idsLines.length
+                  ? 'No alerts match the filter'
+                  : 'No IDS alerts yet. Turn on the IDS under Firewall → IDS and deploy.'
               }}
             </td>
           </tr>

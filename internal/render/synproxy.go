@@ -5,6 +5,7 @@ package render
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/abundo/portitor/internal/fwconfig"
@@ -139,6 +140,10 @@ func writeSynProxyOutput(b *strings.Builder, in *fwconfig.Instance) {
 		}
 		if r.ID != 0 {
 			tail = append(tail, fmt.Sprintf("ct mark set %d", r.ID))
+		}
+		if slices.Contains(in.IDSRules(), r.ID) {
+			// The server's side of the handshake, for the IDS.
+			tail = append(tail, idsCopy)
 		}
 		tail = append(tail, "accept", comment(name, "syn proxy"))
 		eachSynProxyMatch(b, in, s, false, func(_ []string, fam string, m fwconfig.RuleMatch) {

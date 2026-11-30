@@ -165,6 +165,7 @@ func SampleDocument() Document {
 						{Name: "ro", AuthProtocol: "SHA", AuthPassword: "authpass2"},
 					},
 				},
+				IDS: &IDS{},
 				Syslog: &Syslog{Servers: []SyslogServer{
 					{Address: "192.0.2.10", Port: SyslogPort, Protocol: "udp", Format: "rfc3164", Severity: "info"},
 					{Address: "2001:db8::10", Port: 6514, Protocol: "tcp", Format: "rfc5424", Severity: "warning"},
@@ -308,6 +309,7 @@ func SampleDocument() Document {
 			BindDN: "CN=vpn,CN=Users,DC=example,DC=com", BindPassword: "bindpass", BaseDN: "DC=example,DC=com",
 			UserFilter: "(sAMAccountName=%s)", AttrGroups: "memberOf",
 		}}},
+		IDSRuleset: &IDSRuleset{URL: DefaultIDSRulesetURL},
 		IPLists: []IPList{
 			{Name: "crowdsec", Source: IPListCrowdSec, URL: "http://127.0.0.1:8080", APIKey: "0123456789abcdef"},
 			{Name: "drop", Source: IPListURL, URL: "https://www.spamhaus.org/drop/drop.txt"},
@@ -317,6 +319,7 @@ func SampleDocument() Document {
 			{Name: "crowdsec", Schedule: "*/5 * * * *", Kind: TaskIPList, IPList: "crowdsec"},
 			{Name: "drop", Schedule: "@daily", Kind: TaskIPList, IPList: "drop"},
 			{Name: "backup", Schedule: "30 3 * * *", Kind: TaskCommand, Command: "tar czf /tmp/etc.tgz /etc/portitor", Timeout: 600},
+			{Name: "ids rules", Schedule: "@daily", Kind: TaskIDSRuleset},
 		},
 	}
 }

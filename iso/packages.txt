@@ -39,6 +39,7 @@ mtr-tiny
 iperf3
 jool-dkms
 jool-tools
+suricata
 less
 bash-completion
 openssh-client

@@ -179,6 +179,13 @@ func (a *Agent) routes() *http.ServeMux {
 		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
 		writeJSONResponse(w, http.StatusOK, agentapi.DNSQueryLogResponse{Entries: a.dnsq.After(after)})
 	})
+	mux.HandleFunc("GET /v1/ids/alerts", func(w http.ResponseWriter, r *http.Request) {
+		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
+		writeJSONResponse(w, http.StatusOK, agentapi.IDSAlertsResponse{Entries: a.idsLog.After(after)})
+	})
+	mux.HandleFunc("POST /v1/ids/ruleset/refresh", func(w http.ResponseWriter, r *http.Request) {
+		writeStarted(w, "ids ruleset", a.StartIDSRuleset())
+	})
 	mux.HandleFunc("GET /v1/packet-log", func(w http.ResponseWriter, r *http.Request) {
 		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
 		writeJSONResponse(w, http.StatusOK, agentapi.PacketLogResponse{Entries: a.pkts.After(after)})
@@ -473,6 +480,7 @@ var localWrites = map[string]bool{
 	"/v1/dhcp/renew":             true,
 	"/v1/iplists/refresh":        true,
 	"/v1/dns/blocklists/refresh": true,
+	"/v1/ids/ruleset/refresh":    true,
 	"/v1/connections/flush":      true,
 	"/v1/ha/vote":                true,
 	"/v1/ha/switchover":          true,

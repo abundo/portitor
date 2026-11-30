@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 The Portitor contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# IDS (Suricata) for one Portitor instance, the host's too, inside the
+# instance's network namespace: it reads the copies the instance's ruleset
+# sends of the connections its rules inspect (NFLOG; it never decides what
+# passes) and sends its alerts to the journal, which portitor-agent follows.
+# Started, restarted and reloaded by portitor-agent; do not enable by hand.
+[Unit]
+Description=IDS (Suricata) for Portitor instance %i
+After=portitor-agent.service
+PartOf=portitor-agent.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/portitor-agent netns-exec %i -- /usr/bin/suricata -c /etc/portitor/suricata/%i/suricata.yaml --nflog
+# A new ruleset (portitor-agent downloads it): SIGUSR2 reloads the rules
+# without stopping. "+": PrivatePIDs gives each Exec* line
+# its own PID namespace.
+ExecReload=+/bin/kill -USR2 $MAINPID
+Restart=on-failure
+RestartSec=5
+# Suricata ignores SIGTERM while it loads its rules (tens of seconds with
+# a full ruleset), which would hold up the agent's stop or rollback; it
+# keeps nothing worth a clean stop.
+TimeoutStopSec=5
+# Watching traffic must not starve the firewall's own work.
+CPUWeight=50
+# Multitenancy: an instance's daemon sees only its own files and processes.
+# The other instances' config and state are hidden, the rest of the system
+# is read-only, and it gets its own /tmp (Suricata's log directory), IPC
+# and PID namespaces. netns-exec drops CAP_SYS_ADMIN and the like, so it
+# can't enter another instance's network namespace.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateIPC=yes
+PrivatePIDs=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectProc=invisible
+TemporaryFileSystem=/etc/portitor /var/lib/portitor
+BindReadOnlyPaths=/etc/portitor/suricata/%i
+BindReadOnlyPaths=/var/lib/portitor/instances/%i
+# The ruleset, shared by every instance's Suricata.
+BindReadOnlyPaths=/var/lib/portitor/suricata/rules

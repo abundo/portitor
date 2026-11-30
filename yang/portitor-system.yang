@@ -78,6 +78,9 @@ submodule portitor-system {
       container log {
         uses log-settings;
       }
+      container ids {
+        uses ids-settings;
+      }
       container certificates {
         uses certificates-common;
       }
@@ -318,6 +321,30 @@ submodule portitor-system {
     }
   }
 
+  grouping ids-settings {
+    leaf enabled {
+      px:column "ids_enabled";
+      type boolean;
+      description "IdsEnabled runs Suricata as an intrusion detection system: it inspects the connections of the accept rules with ids (a copy; it never blocks anything) and reports what the firewall's ruleset matches as alerts.";
+    }
+    leaf-list home-net {
+      px:column "ids_home_net";
+      type union { type leafref { path "/objects/host/name"; } type leafref { path "/objects/address-list/name"; } type cidr; }
+      ordered-by user;
+      description "IdsHomeNet are the networks the rules protect (Suricata's HOME_NET), hosts/prefixes by name; empty: the prefixes of the virtual firewall's interfaces.";
+    }
+  }
+
+  // The firewall's IDS ruleset, which every virtual firewall's IDS uses.
+  grouping ids-ruleset-settings {
+    leaf ruleset-url {
+      px:column "ids_ruleset_url";
+      type url;
+      default "https://rules.emergingthreats.net/open/suricata-7.0.3/emerging.rules.tar.gz";
+      description "IdsRulesetURL is where the ruleset is downloaded: a .tar.gz of .rules files or one .rules file. The default is Emerging Threats' open ruleset. It is downloaded when it changes, and again by a task of kind ids-ruleset.";
+    }
+  }
+
   grouping log-settings {
     leaf-list drops {
       px:moved-from "log-drops";
@@ -358,6 +385,10 @@ submodule portitor-system {
     container log {
       uses log-settings;
       uses syslog-lists;
+    }
+    container ids {
+      uses ids-settings;
+      uses ids-ruleset-settings;
     }
     container certificates {
       uses certificates-common;

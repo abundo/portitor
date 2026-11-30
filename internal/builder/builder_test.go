@@ -524,3 +524,34 @@ func TestBuildDHCPInVRF(t *testing.T) {
 		t.Errorf("subnets = %+v", subs)
 	}
 }
+
+func TestBuildIDS(t *testing.T) {
+	db := testDB(t)
+	main := models.Instance{Name: "main", IsDefault: true, FirewallID: 1}
+	mustCreate(t, db, &main)
+	guest := models.Instance{Name: "guest", FirewallID: 1, IdsEnabled: true, IdsHomeNet: models.StringList{"lan"}}
+	mustCreate(t, db, &guest)
+	mustCreate(t, db, &models.Interface{InstanceID: guest.ID, Name: "eth1", Kind: "physical", Enabled: true, Ipv4Mode: "static",
+		Addresses: models.StringList{"192.168.5.1/24"}})
+	mustCreate(t, db, &models.AddressObject{Name: "lan", Addresses: models.StringList{"192.168.5.0/24"}})
+	mustCreate(t, db, &models.Rule{InstanceID: guest.ID, Chain: "forward", Action: "accept", Enabled: true, Ids: true})
+
+	doc, err := Build(input(t, db), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if in := doc.Instance("main"); in.IDS != nil {
+		t.Errorf("host ids %+v", in.IDS)
+	}
+	in := doc.Instance("guest")
+	if in.IDS == nil || strings.Join(in.IDS.HomeNet, " ") != "192.168.5.0/24" {
+		t.Errorf("guest ids %+v", in.IDS)
+	}
+	if len(in.Rules) != 1 || !in.Rules[0].IDS || len(in.IDSRules()) != 1 {
+		t.Errorf("rules %+v", in.Rules)
+	}
+	// The ruleset is the host's setting, the default URL when unset.
+	if r := doc.IDSRuleset; r == nil || r.URL != fwconfig.DefaultIDSRulesetURL {
+		t.Errorf("ruleset %+v", doc.IDSRuleset)
+	}
+}

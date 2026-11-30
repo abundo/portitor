@@ -92,7 +92,7 @@ func Fetch(ctx context.Context, client *http.Client, b fwconfig.DNSBlocklist, pr
 		if prev != nil {
 			cond = prev[i]
 		}
-		f, v, err := download(ctx, client, u, cond, userAgent, tmpDir)
+		f, v, err := Download(ctx, client, u, cond, userAgent, tmpDir, MaxBody)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", redact(u, b), redactErr(err, b))
 		}
@@ -107,7 +107,7 @@ func Fetch(ctx context.Context, client *http.Client, b fwconfig.DNSBlocklist, pr
 		if files[i] != nil {
 			continue
 		}
-		f, v, err := download(ctx, client, u, Validator{}, userAgent, tmpDir)
+		f, v, err := Download(ctx, client, u, Validator{}, userAgent, tmpDir, MaxBody)
 		if err == nil && f == nil {
 			err = errors.New("304 Not Modified to an unconditional request")
 		}
@@ -143,9 +143,10 @@ func redactErr(err error, b fwconfig.DNSBlocklist) error {
 	return errors.New(redact(err.Error(), b))
 }
 
-// download gets u into a file in tmpDir, or nil when it is not modified
-// since cond.
-func download(ctx context.Context, client *http.Client, u string, cond Validator, userAgent, tmpDir string) (*os.File, Validator, error) {
+// Download gets u into a file in tmpDir, at most limit bytes, or nil when
+// it is not modified since cond. The IDS ruleset (internal/idsrules) is
+// downloaded with it too.
+func Download(ctx context.Context, client *http.Client, u string, cond Validator, userAgent, tmpDir string, limit int64) (*os.File, Validator, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return nil, Validator{}, err
@@ -182,7 +183,7 @@ func download(ctx context.Context, client *http.Client, u string, cond Validator
 	if err != nil {
 		return nil, Validator{}, err
 	}
-	if _, err := io.Copy(f, &limitedReader{r: resp.Body, left: MaxBody}); err != nil {
+	if _, err := io.Copy(f, &limitedReader{r: resp.Body, left: limit, max: limit}); err != nil {
 		f.Close()
 		os.Remove(f.Name())
 		return nil, Validator{}, err
@@ -218,7 +219,7 @@ func parseFile(f *os.File, w *bufio.Writer, res *Result) error {
 		if err != nil {
 			return err
 		}
-		lr := &limitedReader{r: rc, left: left}
+		lr := &limitedReader{r: rc, left: left, max: MaxBody}
 		err = Parse(lr, w, res)
 		rc.Close()
 		if err != nil {
@@ -420,13 +421,13 @@ func WriteHeader(w io.Writer, name string, serial uint32) error {
 // limitedReader fails, rather than truncates, past its limit: a cut-off
 // list would silently drop names.
 type limitedReader struct {
-	r    io.Reader
-	left int64
+	r         io.Reader
+	left, max int64
 }
 
 func (l *limitedReader) Read(p []byte) (int, error) {
 	if l.left <= 0 {
-		return 0, fmt.Errorf("larger than %d MiB", MaxBody>>20)
+		return 0, fmt.Errorf("larger than %d MiB", l.max>>20)
 	}
 	if int64(len(p)) > l.left {
 		p = p[:l.left]
