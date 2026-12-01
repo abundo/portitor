@@ -104,9 +104,8 @@ function openFirewall(row) {
       <div>
         <div class="text-lg font-semibold">Firewalls</div>
         <p class="max-w-3xl text-sm text-muted">
-          Each firewall's GUI is its own portitor-config's, which keeps its configuration and its
-          login. A firewall cluster is one firewall here, served by whichever firewall is primary
-          now; its two firewalls share one login.
+          Each firewall has its own configuration and login. A firewall cluster is listed once
+          and shares one login.
         </p>
       </div>
       <div class="flex gap-2">
