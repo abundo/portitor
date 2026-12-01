@@ -1185,13 +1185,14 @@ func TestChronyConf(t *testing.T) {
 func TestSnmpdConf(t *testing.T) {
 	doc := fwconfig.SampleDocument()
 	in := &doc.Instances[0]
-	conf := SnmpdConf(in)
+	conf := SnmpdConf(in, "/etc/snmp/snmpd.conf.d")
 	for _, want := range []string{
 		"agentAddress udp:161,udp6:161\n",
 		"sysLocation Server room 1\nsysContact noc@example.com\n",
 		"rocommunity s3cret 192.168.1.0/24\nrocommunity6 s3cret fd00:1::/64\n",
 		"createUser monitor SHA-256 authpass1 AES privpass1\nrouser -s usm monitor priv\n",
 		"createUser ro SHA authpass2\nrouser -s usm ro auth\n",
+		"\nincludeDir /etc/snmp/snmpd.conf.d\n",
 	} {
 		if !strings.Contains(conf, want) {
 			t.Errorf("missing %q in\n%s", want, conf)
@@ -1204,7 +1205,7 @@ func TestSnmpdConf(t *testing.T) {
 	}
 	vf := *in
 	vf.Default = false
-	if strings.Contains(SnmpdConf(&vf), "agentx") {
+	if strings.Contains(SnmpdConf(&vf, "/x"), "agentx") {
 		t.Error("a VF's snmpd is an AgentX master")
 	}
 	nft := Nftables(in, nil, DefaultPaths())
@@ -1237,7 +1238,7 @@ func TestSnmpdConf(t *testing.T) {
 	}
 
 	in.SNMP.Allow = nil
-	if conf := SnmpdConf(in); !strings.Contains(conf, "rocommunity s3cret default\nrocommunity6 s3cret default\n") {
+	if conf := SnmpdConf(in, "/etc/snmp/snmpd.conf.d"); !strings.Contains(conf, "rocommunity s3cret default\nrocommunity6 s3cret default\n") {
 		t.Errorf("no allow:\n%s", conf)
 	}
 	if nft := Nftables(in, nil, DefaultPaths()); !strings.Contains(nft, `iifname "eth1" udp dport 161 accept`) || strings.Contains(nft, "AUTO_snmp") {

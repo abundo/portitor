@@ -491,7 +491,7 @@ func Render(doc fwconfig.Document, opt Options) (*Bundle, error) {
 			add(f.Chrony, ChronyConf(in, f), 0o644, false)
 		}
 		if in.SNMP != nil {
-			add(f.Snmpd, SnmpdConf(in), 0o600, hasSNMPSecret(in))
+			add(f.Snmpd, SnmpdConf(in, SnmpdIncludeDir(f.Snmpd)), 0o600, hasSNMPSecret(in))
 		}
 		if in.IDS != nil {
 			add(f.Suricata, SuricataConf(in, opt.Paths), 0o644, false)
@@ -586,4 +586,10 @@ func (b *Bundle) Redacted() []File {
 		}
 	}
 	return out
+}
+
+// SnmpdIncludeDir is the directory snmpd.conf at path includes:
+// snmpd.conf.d beside it (/etc/snmp/snmpd.conf.d on the host).
+func SnmpdIncludeDir(path string) string {
+	return filepath.Join(filepath.Dir(path), "snmpd.conf.d")
 }

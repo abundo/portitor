@@ -885,6 +885,11 @@ func (a *Agent) applyServices(ctx context.Context, in *fwconfig.Instance, b *ren
 			return err
 		}
 		chownTo(snmpdUser, files.SnmpdPersist)
+		// The administrator's own settings, which snmpd.conf includes
+		// (render.SnmpdIncludeDir); read by snmpd as root, left as found.
+		if err := os.MkdirAll(render.SnmpdIncludeDir(files.Snmpd), 0o755); err != nil {
+			return err
+		}
 	}
 
 	if err := a.applyDHCPD(ctx, in, files, changed); err != nil {
