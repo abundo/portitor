@@ -1569,7 +1569,7 @@ class Page(VerticalScroll):
 
     title = ""  # in the step list
     heading = ""
-    next_label = "Next"
+    next_label = "F8-Next"
     primary = ""  # selector of the widget that takes the focus
     first = False
     # The one line under the form; a page with its own keys says them here.
@@ -1588,7 +1588,7 @@ class Page(VerticalScroll):
         yield from ()
 
     def buttons(self) -> ComposeResult:
-        yield Button("Back", id="back", disabled=self.first)
+        yield Button("F7-Back", id="back", disabled=self.first)
         yield Button(self.next_label, id="next", variant="primary")
 
     @property
@@ -2190,9 +2190,9 @@ class Wizard(Screen):
 
     # Priority: they work in an input and a list too.
     BINDINGS = [
-        Binding("f8", "next", "Next", priority=True),
-        Binding("f7", "back", "Back", priority=True),
-        Binding("f10", "apply", "Apply", priority=True),
+        Binding("f7", "back", "Back", key_display="F7", priority=True),
+        Binding("f8", "next", "Next", key_display="F8", priority=True),
+        Binding("f10", "apply", "Apply", key_display="F10", priority=True),
         Binding("escape", "steps", "Steps"),
     ]
 
