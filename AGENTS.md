@@ -149,6 +149,16 @@ inside the program, units, function or set names; those go in `dev/`.
   hears a peer that is primary at a higher epoch is stale (`haManager.staleLocked`):
   closed, and refuses documents of an earlier epoch (`POST /v1/apply`),
   until it is caught up as the secondary.
+- **Maintenance runs** (`web/maintenance.go`, Admin → Updates, Settings'
+  `maintenance-*` leaves): the Debian upgrade, the newest bug fix release
+  (`patchRelease`: same major and minor) and a reboot, on a cron schedule or by the
+  firewall's `upgrade` action (`upgrade-status` the view), driven by portitor-config
+  over the agents' update jobs (`/v1/system`), never by a replica. In a cluster one
+  host at a time, the standby first; the active one hands over (`switchOver`) once
+  the pair is `failover_ready`, and the host active before is made active again. Each
+  host's phase is a step of `maintStep` (pure over `maintOps`, tested with a fake
+  pair), kept in `records` (`maintenance.json`, not in copies) before a step it may
+  not come back from, so a run goes on after its own host reboots or updates.
 - **Bundles** (`web/bundle.go`): a virtual firewall as configuration, RFC 7951 JSON
   of the tree with its secrets: its entry, the shared objects (`bundleShared`,
   imported by name, reused when equal, a different one a conflict) and its links,

@@ -102,6 +102,8 @@ lose a packet or two.
 
 **Updates** follow the same order: secondary first, then primary. See
 [Updates](updates.md#updating-a-firewall-cluster).
+[Automatic updates](updates.md#automatic-updates) do the upgrade and the reboots
+in this order for you.
 
 **Configuration changes** are made on the primary. They wait while the primary is
 down.

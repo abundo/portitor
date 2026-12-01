@@ -108,6 +108,7 @@ func Check(t *datastore.Tree) []error {
 	}
 	errs = append(errs, checkEntry(c, t.Root)...) // the host
 	walk(t.Root)
+	errs = append(errs, checkMaintenance(t)...)
 	return append(errs, checkAccess(t)...)
 }
 

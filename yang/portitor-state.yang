@@ -115,6 +115,49 @@ submodule portitor-state {
             leaf back-ms { type int64; units milliseconds; }
           }
         }
+        action upgrade {
+          px:action "operation";
+          description "Starts a maintenance run now: the firewall's Debian packages upgraded, the newest Portitor bug fix release installed and the firewall rebooted, as the input says (by default as Settings' maintenance leaves). In a firewall cluster both firewalls, one at a time: the standby first, then the other once the cluster can fail over again, after it has handed over; the firewall active before is active again at the end. A run stops at the first step that fails, before the next firewall. Run on the cluster's primary.";
+          input {
+            leaf reboot {
+              type enumeration { enum "never"; enum "if-required"; enum "always"; }
+              description "Settings' maintenance-reboot when left out.";
+            }
+            leaf releases {
+              type enumeration { enum "none"; enum "patch"; }
+              description "Settings' maintenance-releases when left out.";
+            }
+          }
+          output {
+            leaf id { type int64; description "The run, its start in Unix seconds."; }
+          }
+        }
+        action upgrade-status {
+          px:action "view";
+          description "The latest maintenance run: its state, each firewall's step and its log.";
+          output {
+            leaf id { type int64; }
+            leaf state { type string; description "running, succeeded or failed; empty when there has been no run."; }
+            leaf user { type string; description "Who started it; schedule for the schedule."; }
+            leaf started { type string; }
+            leaf finished { type string; }
+            leaf reboot { type string; }
+            leaf releases { type string; }
+            leaf error { type string; }
+            leaf next { type string; description "When the schedule starts the next run; empty without one."; }
+            list hosts {
+              key "name";
+              leaf name { type string; }
+              leaf phase { type string; description "pending, check, handover, upgrade, update, reboot, settle, done or failed."; }
+              leaf release { type string; description "The Portitor release it is updated to."; }
+            }
+            list log {
+              key "time message";
+              leaf time { type string; }
+              leaf message { type string; }
+            }
+          }
+        }
       }
       leaf hostname { config false; type string; }
       leaf version { config false; type string; description "portitor-agent's version."; }

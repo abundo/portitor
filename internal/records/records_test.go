@@ -561,3 +561,20 @@ func TestWriteNeedsLock(t *testing.T) {
 		t.Fatalf("write without the lock: %v", err)
 	}
 }
+
+func TestMaintenanceRun(t *testing.T) {
+	each(t, func(t *testing.T, h harness) {
+		if r, err := h.store.MaintenanceRun(); err != nil || r != nil {
+			t.Fatalf("before any run: %v, %v", r, err)
+		}
+		run := &models.MaintenanceRun{ID: 7, State: "running", Hosts: []models.MaintenanceHost{{Name: "fw", Phase: "check"}}}
+		if err := h.store.SetMaintenanceRun(run); err != nil {
+			t.Fatal(err)
+		}
+		run.Hosts[0].Phase = "changed after saving"
+		got, err := h.store.MaintenanceRun()
+		if err != nil || got == nil || got.ID != 7 || got.Hosts[0].Phase != "check" {
+			t.Errorf("read back %+v, %v", got, err)
+		}
+	})
+}

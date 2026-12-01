@@ -60,6 +60,20 @@ submodule portitor-system {
       leaf drop-ip-options-forward {
         type boolean;
       }
+      leaf maintenance-schedule {
+        type string;
+        description "MaintenanceSchedule upgrades the firewall's Debian packages on this cron schedule (the firewall's local time), with the Portitor bug fix releases (maintenance-releases) and a reboot (maintenance-reboot); in a firewall cluster one firewall at a time, the standby first. Empty: only by hand (the firewall's upgrade action).";
+      }
+      leaf maintenance-reboot {
+        type enumeration { enum "never"; enum "if-required"; enum "always"; }
+        default "if-required";
+        description "MaintenanceReboot: whether a maintenance run reboots each firewall after its upgrade: never, when an upgraded package asks for it, or always.";
+      }
+      leaf maintenance-releases {
+        type enumeration { enum "none"; enum "patch"; }
+        default "patch";
+        description "MaintenanceReleases: whether a maintenance run also installs the newest Portitor bug fix release of the installed one (1.4.0 to 1.4.2, never 1.5.0).";
+      }
     }
     list virtual-firewall {
       key "name";

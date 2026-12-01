@@ -390,6 +390,12 @@ type Settings struct {
 	// (fwconfig.Instance.DropIPOptions).
 	DropIPOptionsInput   bool `gorm:"column:drop_ip_options_input" json:"drop_ip_options_input"`
 	DropIPOptionsForward bool `gorm:"column:drop_ip_options_forward" json:"drop_ip_options_forward"`
+	// MaintenanceSchedule (cron, empty: by hand only), MaintenanceReboot
+	// (never, if-required, always) and MaintenanceReleases (none, patch):
+	// the maintenance runs, which upgrade the firewalls (web/maintenance.go).
+	MaintenanceSchedule string `json:"maintenance_schedule"`
+	MaintenanceReboot   string `json:"maintenance_reboot"`
+	MaintenanceReleases string `json:"maintenance_releases"`
 	// LastCommit numbers the commits: the Revert snapshots and
 	// Deployment.CommitID.
 	LastCommit int64     `json:"last_commit"`
@@ -1183,6 +1189,52 @@ type Task struct {
 	// FirewallID is the firewall the task runs on.
 	FirewallID uint `json:"firewall_id"`
 	Timeout    int  `json:"timeout"` // seconds; 0 is the default
+}
+
+// MaintenanceRun is a maintenance run (web/maintenance.go): the firewalls
+// upgraded one at a time, each through its phases, kept in a file so that
+// a run goes on after portitor-config restarts with its host.
+type MaintenanceRun struct {
+	ID       int64      `json:"id"`
+	State    string     `json:"state"` // running, succeeded, failed
+	User     string     `json:"user"`  // who started it; "schedule" for the schedule
+	Started  time.Time  `json:"started"`
+	Finished *time.Time `json:"finished,omitempty"`
+	Reboot   string     `json:"reboot"`   // never, if-required, always
+	Releases string     `json:"releases"` // none, patch
+	// Active is the firewall that was active in a cluster when the run
+	// started, made active again at the end; empty for one firewall.
+	Active string            `json:"active,omitempty"`
+	Hosts  []MaintenanceHost `json:"hosts"`
+	// Host is the index of the host being worked on; len(Hosts) when the
+	// hosts are done (switching back).
+	Host  int                `json:"host"`
+	Error string             `json:"error,omitempty"`
+	Log   []MaintenanceEvent `json:"log"`
+}
+
+// MaintenanceHost is one firewall of a run and how far it got.
+type MaintenanceHost struct {
+	FirewallID uint   `json:"firewall_id"`
+	Name       string `json:"name"`
+	// Phase is the step it is at (web/maintenance.go's phases); Started
+	// tells that the phase's job was started, so a resumed run waits for it
+	// rather than start it again.
+	Phase   string `json:"phase"`
+	Started bool   `json:"started,omitempty"`
+	// Release is the Portitor release it is updated to; empty for none.
+	Release string `json:"release,omitempty"`
+	// BootTime is the host's boot time when it was told to reboot: back
+	// when it reports another.
+	BootTime *time.Time `json:"boot_time,omitempty"`
+	// Since is when the phase began, for its timeout.
+	Since time.Time `json:"since"`
+}
+
+// MaintenanceEvent is a line of a run's log.
+type MaintenanceEvent struct {
+	Time    time.Time `json:"time"`
+	Message string    `json:"message"`
 }
 
 // Deployment is one push to the agent.

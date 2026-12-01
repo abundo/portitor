@@ -506,6 +506,10 @@ func (s *Server) handlePutSettings(c *echo.Context) error {
 		// through it.
 		DropIPOptionsInput   *bool `json:"drop_ip_options_input"`
 		DropIPOptionsForward *bool `json:"drop_ip_options_forward"`
+		// The maintenance runs (maintenance.go).
+		MaintenanceSchedule *string `json:"maintenance_schedule"`
+		MaintenanceReboot   *string `json:"maintenance_reboot"`
+		MaintenanceReleases *string `json:"maintenance_releases"`
 		// WebCertificate: absent keeps, null clears.
 		WebCertificate optional[certRef] `json:"web_certificate"`
 	}
@@ -534,6 +538,9 @@ func (s *Server) handlePutSettings(c *echo.Context) error {
 	putLeaf(leaves, "totp-default", req.TOTPDefault)
 	putLeaf(leaves, "drop-ip-options-input", req.DropIPOptionsInput)
 	putLeaf(leaves, "drop-ip-options-forward", req.DropIPOptionsForward)
+	putLeaf(leaves, "maintenance-schedule", req.MaintenanceSchedule)
+	putLeaf(leaves, "maintenance-reboot", req.MaintenanceReboot)
+	putLeaf(leaves, "maintenance-releases", req.MaintenanceReleases)
 	if len(leaves) > 0 {
 		body, err := json.Marshal(leaves)
 		if err != nil {

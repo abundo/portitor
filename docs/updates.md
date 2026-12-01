@@ -18,6 +18,26 @@ button.
 
 Read the release notes before you install a release: the *Dashboard* shows them.
 
+## Automatic updates
+
+Portitor can upgrade the operating system, install Portitor's bug fix releases and
+reboot by itself. Set it up under *Settings → Automatic updates*, then commit:
+
+- **Schedule**: when to run, as a cron schedule in the firewall's local time
+  (`0 3 * * 0` is Sundays at 03:00). Leave it empty to run only when you start it.
+- **Reboot**: *when an update asks for it* (a new kernel, say), *always* or
+  *never*.
+- **Portitor releases**: *bug fix releases* installs the newest release with the
+  same major and minor number as the installed one (1.4.0 to 1.4.2, never 1.5.0).
+  A release marked broken is skipped. Install a new minor or major release by hand.
+
+*Upgrade now* (*Upgrade cluster now* in a firewall cluster) under *Admin → Updates*
+starts a run at once, with the same settings. The card there shows the next
+scheduled run, each firewall's step and the log of the last run.
+
+A run doesn't start while a commit waits for confirmation. It stops at the first
+step that fails, and the log says why; the firewall keeps running what it had.
+
 ## Before you update
 
 - Make a [backup](backup.md).
@@ -50,6 +70,13 @@ packet or two.
 
 A reboot works the same way. See
 [Rebooting a firewall for maintenance](cluster-runbook.md#rebooting-a-firewall-for-maintenance).
+
+[Automatic updates](#automatic-updates) do this for you: start them on the
+primary's GUI, or on the cluster in portitor-manager. They only start when the
+cluster can fail over. The standby goes first. The active firewall hands over before
+its turn, once the standby is back and the cluster can fail over again. At the end,
+the firewall that was active before is active again. If the standby fails a step,
+the run stops before it touches the active firewall.
 
 ## Updating firewalls with portitor-manager
 

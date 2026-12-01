@@ -94,6 +94,12 @@ type History interface {
 	// before; RememberNICs adds names (already known ones are kept).
 	KnownNICs(firewallID uint) ([]string, error)
 	RememberNICs(firewallID uint, names []string) error
+
+	// MaintenanceRun is the latest maintenance run, nil when there has been
+	// none; SetMaintenanceRun replaces it. This installation's alone:
+	// neither a backup nor the replica's copy carries it.
+	MaintenanceRun() (*models.MaintenanceRun, error)
+	SetMaintenanceRun(run *models.MaintenanceRun) error
 }
 
 // Own is what portitor-config keeps that is not configuration: the commit

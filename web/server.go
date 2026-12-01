@@ -105,6 +105,8 @@ type Server struct {
 	jwtKey    []byte
 	limiter   loginLimiter
 	deployMu  sync.Mutex
+	// maint wakes the maintenance runner (maintenance.go).
+	maint maintenance
 	// nicMu serializes syncNICs (every open browser polls the status).
 	nicMu sync.Mutex
 	// newAgent builds a client for a firewall's agent (at agentURL).
@@ -372,6 +374,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	}
 	go s.runWitness(ctx)
 	go s.runDirectorySync(ctx)
+	go s.runMaintenance(ctx)
 	go s.runSSH(ctx)
 	go s.runSNMP(ctx)
 	sc := echo.StartConfig{Address: s.cfg.Bind, HideBanner: true}

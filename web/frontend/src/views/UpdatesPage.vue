@@ -11,6 +11,8 @@ import { errMsg } from '@/api/http'
 import { ago, when } from '@/utils/time'
 import { useSearch } from '@/utils/search'
 import { useInstanceStore } from '@/stores/instances'
+import { useAuthStore } from '@/stores/auth'
+import { config, path } from '@/api/config'
 
 const { ask } = useConfirm()
 
@@ -133,7 +135,66 @@ function schedule() {
 const reloadPage = () => window.location.reload()
 
 onMounted(load)
-onUnmounted(() => clearTimeout(timer))
+onUnmounted(() => {
+  clearTimeout(timer)
+  clearTimeout(maintTimer)
+})
+
+// Maintenance runs: the Debian upgrade, the bug fix release and the reboot,
+// on every firewall of the configuration, one at a time (the firewall's
+// upgrade and upgrade-status actions). The run is the primary's: a
+// cluster secondary's GUI shows none.
+const auth = useAuthStore()
+const maint = ref(null)
+const maintStarting = ref(false)
+let maintTimer = null
+const maintPath = () => path('system', ['firewall', instStore.firewalls[0]?.name ?? ''])
+const clustered = computed(() => instStore.firewalls.length > 1)
+const phaseTitle = {
+  pending: 'waiting',
+  check: 'checking',
+  handover: 'handing over',
+  upgrade: 'upgrading Debian',
+  update: 'installing Portitor',
+  reboot: 'rebooting',
+  settle: 'coming back',
+  done: 'done',
+  failed: 'failed',
+}
+async function loadMaint() {
+  clearTimeout(maintTimer)
+  if (!instStore.firewalls.length) return
+  try {
+    maint.value = await config.view(maintPath(), 'upgrade-status')
+  } catch {
+    // Away while a firewall reboots or updates; the next poll tells.
+  }
+  maintTimer = setTimeout(loadMaint, maint.value?.state === 'running' ? 5000 : 60000)
+}
+onMounted(loadMaint)
+
+async function startMaint() {
+  const which = clustered.value
+    ? 'every firewall of the cluster, one at a time: the standby first, then the other after it has handed over'
+    : 'the firewall'
+  if (
+    !(await ask({
+      title: 'Upgrade and reboot',
+      message: `Upgrade the Debian packages, install the newest Portitor bug fix release and reboot where needed, as Settings → Automatic updates says, on ${which}?${clustered.value ? '' : ' Traffic stops while it reboots.'}`,
+    }))
+  )
+    return
+  maintStarting.value = true
+  try {
+    await config.action(maintPath(), 'upgrade')
+    toast.add({ title: 'Maintenance run started', color: 'info' })
+    loadMaint()
+  } catch (err) {
+    toast.add({ title: errMsg(err), color: 'error' })
+  } finally {
+    maintStarting.value = false
+  }
+}
 
 async function start(job, release) {
   try {
@@ -293,6 +354,56 @@ async function reboot() {
         @click="reboot"
         >Reboot firewall</UButton
       >
+    </div>
+
+    <div v-if="maint" class="card">
+      <div class="mb-1 flex flex-wrap items-center gap-3">
+        <div class="text-lg font-semibold">Automatic updates</div>
+        <UBadge
+          v-if="maint.state"
+          :color="stateColor(maint.state)"
+          variant="subtle"
+          :label="maint.state"
+        />
+        <UButton
+          class="ml-auto"
+          icon="i-lucide-play"
+          :loading="maintStarting"
+          :disabled="maint.state === 'running' || running || auth.replica"
+          @click="startMaint"
+          >{{ clustered ? 'Upgrade cluster now' : 'Upgrade now' }}</UButton
+        >
+      </div>
+      <p class="mb-3 text-sm text-muted">
+        <template v-if="maint.next">Next scheduled run {{ when(maint.next) }}.</template>
+        <template v-else>No schedule.</template>
+        Set the schedule, the reboot and the releases under
+        <RouterLink to="/settings" class="text-primary">Settings</RouterLink>.
+        <template v-if="auth.replica">
+          This is the cluster's secondary: runs are started and shown on the primary.</template
+        >
+      </p>
+      <template v-if="maint.state">
+        <div class="mb-2 text-xs text-muted">
+          Last run started {{ when(maint.started) }} by {{ maint.user }}
+          <template v-if="maint.finished"> · finished {{ when(maint.finished) }}</template>
+        </div>
+        <div class="mb-2 flex flex-wrap gap-2">
+          <UBadge
+            v-for="h in maint.hosts"
+            :key="h.name"
+            :color="h.phase === 'done' ? 'success' : h.phase === 'failed' ? 'error' : 'neutral'"
+            variant="subtle"
+            :label="`${h.name}: ${phaseTitle[h.phase] ?? h.phase}${h.release ? ' → ' + h.release : ''}`"
+          />
+        </div>
+        <div v-if="maint.error" class="mb-2 text-sm text-error">{{ maint.error }}</div>
+        <pre
+          v-if="maint.log.length"
+          class="max-h-60 overflow-auto rounded bg-elevated p-3 font-mono text-xs whitespace-pre-wrap"
+          >{{ maint.log.map((e) => `${when(e.time)}  ${e.message}`).join('\n') }}</pre
+        >
+      </template>
     </div>
 
     <div v-if="sys" class="grid gap-4 xl:grid-cols-2">
