@@ -6,8 +6,9 @@
 Status: all decisions (D1-D6) made 2026-11-30 (see "Decisions" at the end).
 Phase 1 (IDS) built 2026-11-30 and tested on the lab cluster with Suricata 7.0.10
 (NFLOG one packet per message: batching loses packets; alerts verified through the
-agent's API); phase 2 not
-started.
+agent's API); phase 2 built 2026-11-30 (render, agent, configuration, GUI; not yet
+run on the lab: see "As built (phase 2)" below, which overrides the sections before it
+where they differ).
 
 ## Goal
 
@@ -257,6 +258,61 @@ and DNS blocklists'). Add `deploy/apparmor` entries only if Debian ships a profi
 3. **Optional, later:** SNI/ALPN matching ("https" as TLS with ALPN `h2`/`http/1.1`,
    or names as an object), and a connection view by application.
 
+## As built (phase 2)
+
+Where the build differs from the design above:
+
+- **Two processes (D7).** Suricata runs one capture mode, so NFQUEUE (application
+  matching) and NFLOG (the IDS) can't share a process: application matching has its
+  own unit, `portitor-suricata-app@<name>` (`render.Units.SuricataApp`), every
+  instance's, the default one's too, running whenever a rule has applications;
+  its `suricata.yaml` and `portitor-app.rules` are rendered into
+  `<etc>/suricata-app/<name>/`, and a change restarts it. NFQ in accept mode,
+  `exception-policy: ignore`, `stream.inline: no`, `midstream: true`, no outputs.
+  Both files are the same whatever the rules name: every application in
+  `fwconfig.Applications` has its parser and its marking rule, not only those in use
+  (found on the lab: with only `http` marked, a TLS connection to an http-only rule
+  got no mark, stayed pending and was accepted for ever), and Suricata 7's parsers
+  of other protocols (modbus, dnp3, enip, bittorrent-dht) are off, so their
+  connections end `failed`, unknown. A change of the rules' applications doesn't
+  restart it; only fail-closed does.
+- **The mark** (`render/app.go`): bit 31 pending, bit 30 settled, bits 24-29 the
+  application (`fwconfig.Applications`' place + 1; 63 unknown), the rule id in the
+  low 24 (`fwconfig.MaxRuleID`, refused above). Every read of the id is
+  `ct mark and 0x00ffffff`, in every ruleset (a test checks none is bare).
+- **Queueing:** the rule's first packet is queued by the rule itself (`ct mark set
+  0x80000000|id queue num 100 [bypass]`), so Suricata sees the SYN; later packets of
+  a pending connection by `prerouting_app` and, for input rules' replies,
+  `output_app`. `prerouting_app` is at priority dstnat + 1, after NAT: a
+  masqueraded reply must reach Suricata with the client's address as its
+  destination, as the forward chain saw the original direction, or Suricata takes
+  each side for a flow of its own and identifies nothing (found on the lab: at
+  mangle + 2 every connection stayed pending). It also comes after the policy
+  routes' marks, which Suricata keeps (it sets the AppMask bits alone), and before
+  Jool (dstnat + 25). `output_app` is at mangle + 2: an input rule's reply has the
+  firewall's address until postrouting undoes a DNAT.
+- **Store, then decide on an original-direction packet.** Suricata's mark is on the
+  identified packet alone, which next passes the filter chain: there
+  `ct mark set meta mark and 0x3f000000 or <pending|id>` keeps it. The decision
+  waits for a packet in the original direction, which in the same chain carries the
+  first packet's interfaces, addresses (after DNAT) and ports. So the fall-through
+  chain `app_after_<id>` is **the following rules rendered as they are**, not a
+  `ct original` rewrite; an accept there takes the connection over
+  (`ct mark set ct mark and 0x3f000000 or 0x40000000|<its id>`), a following rule with
+  applications matches when the stored application is one it allows, the port
+  forwards' accept settles it without a rule, and the end is the rule's app-drop
+  (counter `rule_<id>_appdrop`, log action `app-drop`, TCP reset). Allowed:
+  `ct mark set ct mark xor 0xc0000000` (pending off, settled on).
+- **No `app-timeout`.** Unknown is Suricata's `app-layer-protocol:failed` alone, so
+  fail-open stays fail-open; a connection that never sends data stays pending and
+  accepted. The packet-count limit would need conntrack accounting and would turn
+  Suricata being down into a drop under on-unknown drop.
+- **Not with a SYN proxy** in the first release (its own `ct mark set`), and the
+  services of a rule with applications are TCP or UDP; with none, the rule matches
+  `meta l4proto { tcp, udp }`.
+- `firewall application fail-closed` is per virtual firewall (`Instance.AppFailClosed`),
+  on the IDS page.
+
 ## Decisions
 
 - **D1** (2026-11-30) The application is kept in the top 8 bits of `ct mark`.
@@ -269,3 +325,5 @@ and DNS blocklists'). Add `deploy/apparmor` entries only if Debian ships a profi
   (`firewall application fail-closed`), fail-open by default.
 - **D5** (2026-11-30) `on-unknown` defaults to drop.
 - **D6** (2026-11-30) Phase 1 (IDS) ships on its own first.
+- **D7** (2026-11-30) Application matching runs a Suricata process of its own
+  (NFQUEUE), apart from the IDS's (NFLOG), which stays as built in phase 1.

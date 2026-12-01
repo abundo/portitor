@@ -376,3 +376,33 @@ func TestTheHostsEntryAsAnInstance(t *testing.T) {
 		t.Errorf("DELETE: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// A rule's applications go through the API's checks, and the IDS page's
+// PATCH of firewall/application keeps the rules.
+func TestConfigAPIApplications(t *testing.T) {
+	env := newEnv(t)
+	env.host("main")
+	env.put("firewall/rules/rule=7", map[string]any{"chain": "forward", "action": "accept", "enabled": true,
+		"application": []string{"tls", "ssh"}, "on-unknown": "accept"})
+	env.patch("", map[string]any{"firewall": map[string]any{"application": map[string]any{"fail-closed": true}}})
+	if got := env.mustCfg("GET", "firewall/application", nil).Body.String(); !strings.Contains(got, `"fail-closed":true`) {
+		t.Errorf("fail-closed not set: %s", got)
+	}
+	rule := env.node("firewall/rules/rule=7")
+	if rule == nil || rule.Leaf("on-unknown") != "accept" {
+		t.Fatalf("the PATCH lost the rule: %+v", rule)
+	}
+	// An application on a drop rule is refused by the build's validation.
+	refused := func(rec interface{ Result() *http.Response }, what string) {
+		t.Helper()
+		if got := rec.Result().StatusCode; got < 400 {
+			t.Errorf("%s: %d, want refused", what, got)
+		}
+	}
+	rec := env.do("PUT", "/api/config/candidate/firewall/rules/rule=8", map[string]any{"chain": "forward", "action": "drop", "enabled": true,
+		"application": []string{"tls"}})
+	refused(rec, "applications on a drop rule")
+	rec = env.do("PUT", "/api/config/candidate/firewall/rules/rule=9", map[string]any{"chain": "forward", "action": "accept", "enabled": true,
+		"application": []string{"gopher"}})
+	refused(rec, "an unknown application")
+}

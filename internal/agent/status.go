@@ -150,6 +150,11 @@ func (a *Agent) instanceStatus(ctx context.Context, in *fwconfig.Instance) Insta
 		}
 		is.Services[u] = state
 	}
+	if in.IDS != nil && !a.cfg.DryRun {
+		if lost, ok := idsLost(ns); ok {
+			is.IDS = &IDSInstanceStatus{Lost: lost}
+		}
+	}
 	return is
 }
 
@@ -333,6 +338,9 @@ func (a *Agent) serviceUnits(in *fwconfig.Instance) []string {
 	}
 	if in.IDS != nil {
 		units = append(units, a.cfg.Units.Suricata(in))
+	}
+	if in.HasApps() {
+		units = append(units, a.cfg.Units.SuricataApp(in))
 	}
 	if s := in.OpenVPNServer(); s != nil && s.Enabled {
 		for _, proto := range s.OpenVPN.Protocols() {

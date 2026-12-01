@@ -73,6 +73,7 @@
   },
   "/state": {
     "/state/bfd/error": 2,
+    "/state/ids/lost": 6,
     "/state/nat64/error": 4,
     "/state/nat64/prefix": 5,
     "/state/ntp/error": 3,
@@ -341,6 +342,8 @@
     "/state/routes@#": 1
   },
   "/state/rules": {
+    "/state/rules/app-drop-bytes": 7,
+    "/state/rules/app-drop-packets": 6,
     "/state/rules/id": 1,
     "/state/rules/orig-bytes": 3,
     "/state/rules/orig-packets": 2,
@@ -455,6 +458,7 @@
   "/virtual-firewall": {
     "/virtual-firewall/name": 1,
     "/virtual-firewall/state/bfd/error": 3,
+    "/virtual-firewall/state/ids/lost": 7,
     "/virtual-firewall/state/nat64/error": 5,
     "/virtual-firewall/state/nat64/prefix": 6,
     "/virtual-firewall/state/ntp/error": 4,
@@ -749,6 +753,8 @@
     "/virtual-firewall/state/routes@/virtual-firewall/name": 1
   },
   "/virtual-firewall/state/rules": {
+    "/virtual-firewall/state/rules/app-drop-bytes": 8,
+    "/virtual-firewall/state/rules/app-drop-packets": 7,
     "/virtual-firewall/state/rules/id": 2,
     "/virtual-firewall/state/rules/orig-bytes": 4,
     "/virtual-firewall/state/rules/orig-packets": 3,

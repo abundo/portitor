@@ -91,6 +91,17 @@ submodule portitor-firewall {
             type int32;
             default 7;
           }
+          leaf-list application {
+            px:column "applications";
+            type application;
+            ordered-by user;
+            description "Applications match the connection's application protocol, identified by Suricata after its first packets, which pass meanwhile (input and forward accept rules, TCP and UDP). One the rule doesn't allow falls through to the rules after it, and is dropped when none takes it.";
+          }
+          leaf on-unknown {
+            type enumeration { enum "drop"; enum "accept"; }
+            default "drop";
+            description "OnUnknown is what a rule with applications does with a connection whose application Suricata could not identify.";
+          }
         }
       }
       container rate-limit {
@@ -195,6 +206,13 @@ submodule portitor-firewall {
       }
       container nat64 {
         uses nat64-settings;
+      }
+      container application {
+        leaf fail-closed {
+          px:column "app_fail_closed";
+          type boolean;
+          description "AppFailClosed drops the connections of the rules with applications while Suricata doesn't run, instead of accepting them unidentified.";
+        }
       }
     }
   }

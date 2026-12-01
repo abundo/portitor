@@ -65,6 +65,8 @@ input and forward).
 | Services | What the traffic must match: `ssh`, `https`, `ping`, your own from the *Services* page. One of them must match; empty matches any protocol. |
 | Source addresses | Addresses, CIDRs, names of hosts and address lists from *Hosts & prefixes*, or IP lists as `@name`. Empty matches any. |
 | Destination addresses | The same, for the destination. |
+| Applications | Input and forward accept rules: the application protocol (TLS, SSH, DNS, ...) whatever the port, identified from the traffic. See [Matching by application](#matching-by-application). |
+| If not identified | With applications: what a connection gets whose application could not be identified, drop (the default) or accept. |
 | Action | **accept** lets it through; **drop** discards it silently; **reject** discards it and tells the sender (TCP reset, or ICMP port unreachable), so a client fails at once instead of waiting for a timeout. |
 | Rate limit | A rate from the *Rate limits* page, which limits or shapes the rule's traffic. See [Rate limits](#rate-limits). |
 | SYN proxy | Forward accept rules: answer the TCP handshakes with SYN cookies before the server sees them, against SYN floods. See [SYN flood protection](#syn-flood-protection). |
@@ -184,6 +186,44 @@ rules list (*Input*) show the rate limit next to *accept*, and *Dropped* on the
 Rate limits page counts what it drops. A service's rate limit always polices; it
 can't shape, and it can be deleted only while it is switched off (switching it on
 again makes a new one).
+
+## Matching by application
+
+A rule can match a connection by its **application protocol** rather than its port:
+*Applications: tls* accepts TLS to the web servers on 443 and on 9000 alike, and
+*Applications: ssh* on a rule to a server accepts SSH, but not something else
+someone runs on port 22. The firewall's own copy of Suricata (apart from the IDS;
+the IDS need not be on) identifies the protocol from the connection's first packets.
+
+How it works, and what follows from it:
+
+- **The first few packets pass before the application is known.** The rule accepts
+  a connection on its other fields (interfaces, addresses, services), and it is
+  identified a few packets later: TLS after the client's hello, SSH after the
+  banner. The handshake has passed by then, so a connection the rule refuses is
+  cut afterwards, with a TCP reset.
+- **Another application falls through** to the rules after it, as if the rule had
+  not matched: with *accept tls to 10.0.0.5* first and *accept ssh to 10.0.0.5*
+  after it, SSH to 10.0.0.5 is accepted by the second rule. When no rule after it
+  accepts the connection, it is dropped, counted as *app* in the rule's counters
+  and logged as *app-drop* when the rule logs.
+- **Not identified:** Suricata gives up on a protocol it doesn't know.
+  *If not identified* decides then: drop (the default) or accept. A connection
+  that never sends data is never identified, and stays accepted.
+- Combine it with services to narrow it: *Services: https* and *Applications: tls*
+  is TLS on 443 alone. A rule with applications matches TCP and UDP; ICMP and the
+  other protocols go to the rules after it.
+- Accept rules in input and forward only, and not with a SYN proxy.
+- **When Suricata doesn't run** (a restart, a crash), the connections of these rules are accepted
+  unidentified, or dropped with *Fail closed* (Firewall → IDS, Application
+  matching). The connections waiting at that moment are accepted.
+- The connections being identified go through Suricata, a few packets each, which
+  takes CPU and lowers the rate of new connections the firewall handles. Use
+  applications where they matter rather than on every rule.
+- The Connections page shows each connection's application.
+- In a [firewall cluster](cluster.md) the decision survives a takeover, except for
+  connections still being identified at that moment, which the other firewall
+  identifies from the middle of the connection or accepts unidentified.
 
 ## SYN flood protection
 

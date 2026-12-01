@@ -893,6 +893,9 @@ func (a *Agent) applyServices(ctx context.Context, in *fwconfig.Instance, b *ren
 	if err := a.applyIDS(ctx, in, files, changed); err != nil {
 		return err
 	}
+	if err := a.applySuricataApp(ctx, in, files, changed); err != nil {
+		return err
+	}
 	// chrony and snmpd are rendered in full (no dnsmgr2).
 	// chronyd can't reload its config; snmpd re-reads it on SIGHUP, but as
 	// its user, and the file holds secrets (root's alone).

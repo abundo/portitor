@@ -19,6 +19,7 @@ import { useObjectStore } from '@/stores/objects'
 import { useAuthStore } from '@/stores/auth'
 import { useDeployStore } from '@/stores/deploy'
 import { autoDescription, autoFamily, autoService } from '@/utils/services'
+import { applications } from '@/utils/applications'
 
 const { store, ifaceRefItems } = useInstanceRefs()
 const objects = useObjectStore()
@@ -255,6 +256,26 @@ const fields = [
     hint: 'The traffic must match one of them; empty matches any protocol. Services are defined on the Services page.',
   },
   {
+    key: 'application',
+    label: 'Applications',
+    type: 'multiselect',
+    items: applications,
+    placeholder: 'any',
+    show: (f) => !f.match && f.chain !== 'output' && f.action === 'accept',
+    hint: "The connection's application protocol, whatever the port, identified from its traffic by Suricata. Its first few packets pass before the application is known. A connection of another application is handed to the rules after this one, and dropped by this rule when none of them accepts it. TCP and UDP only.",
+  },
+  {
+    key: 'on_unknown',
+    label: 'If not identified',
+    type: 'select',
+    items: [
+      { label: 'drop', value: 'drop' },
+      { label: 'accept', value: 'accept' },
+    ],
+    show: (f) => !f.match && f.chain !== 'output' && f.action === 'accept' && f.application?.length,
+    hint: 'What a connection gets whose application Suricata could not identify: an unknown protocol, or too little traffic.',
+  },
+  {
     key: 'match',
     label: 'Match',
     type: 'custom',
@@ -435,6 +456,8 @@ function clean(b) {
         rate_limit: '',
         syn_proxy: false,
         ids: false,
+        application: [],
+        on_unknown: 'drop',
         syn_proxy_mss: 0,
         syn_proxy_wscale: 7,
       }"

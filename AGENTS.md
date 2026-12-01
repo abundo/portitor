@@ -366,8 +366,10 @@ rows (`confview`) are a view that code reads, never edits.
   `bridge` tables `portitor_gate` (`render.GateFamilies`), with the policy routes' tables,
   and, without EVPN, the all-zero forwarding entries (flood list) of its vxlan devices. Leave everything else alone (docker, libvirt, other tables).
   Accept rules set the connection mark (`ct mark`) to the rule's id, so the
-  rule counters (`render.RuleCounter`) count whole connections; the agent owns
-  `ct mark` in its namespaces, and the conntrack labels (`ct label`, a VRF's bit,
+  rule counters (`render.RuleCounter`) count whole connections; the id is the low
+  24 bits (`render.RuleIDMask`, every read `ct mark and 0x00ffffff`), the top 8
+  application matching's (see Application matching); the agent owns
+  `ct mark` in its namespaces, the NFQUEUE `render.AppQueue`, and the conntrack labels (`ct label`, a VRF's bit,
   `Instance.VRFLabel`). Log statements send to nflog group
   `render.LogGroup`, never the kernel log, with a prefix `render.ParseLogPrefix`
   reads; the agent listens on that group in each namespace whose ruleset logs.
@@ -595,6 +597,23 @@ the certificate portitor-config serves, chosen under Settings
   followed like the DNS query log (`followJournal`) into a ring:
   `GET /v1/ids/alerts`, filtered per tenant (`filterIDSAlerts`), the log panel's
   IDS alerts tab.
+- **Application matching** (`fwconfig/app.go`, `render/app.go`,
+  `internal/agent/suricata_app.go`; design `dev/design-app-id.md`, phase 2, "As
+  built"): an input or forward accept rule's `application` (and `on-unknown`) accepts
+  a TCP or UDP connection provisionally, its mark `render.AppPending|id`, and queues
+  it to the instance's own Suricata (`Units.SuricataApp`,
+  `portitor-suricata-app@<name>`, NFQUEUE, apart from the IDS's NFLOG one; rendered
+  `suricata.yaml` and `portitor-app.rules` in `InstanceFiles.SuricataApp`'s directory),
+  which sets the application in the identified packet's mark (`render.AppMask`). The
+  filter chains store it in `ct mark` and decide on a packet in the original
+  direction (`writeApp`): allowed settles it (`render.AppSettled`), anything else
+  jumps to `app_after_<id>`, the following rules rendered as they are (`writeRuleIn`'s
+  `after`), ending in the rule's app-drop (`CounterAppDrop`, log action
+  `render.ActionAppDrop`). Later packets are queued at prerouting and output
+  (`appQueueChains`), with `bypass` unless `firewall application fail-closed`. The
+  applications are `fwconfig.Applications` (their numbers in the mark: append only),
+  the YANG typedef `application` the same (`TestApplications`). The connections view
+  shows them (`agentapi.Connection.Application`).
 - **DHCP server** (`internal/dhcpd`, `render/dhcpd.go`, `internal/agent/dhcprepl.go`;
   design in `dev/design-ha-cluster.md`): Portitor's own, one process per instance with
   DHCP subnets or RAs (`render.DHCPDRunning`), the default instance's too

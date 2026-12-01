@@ -461,6 +461,9 @@ type Instance struct {
 	// interfaces' prefixes).
 	IdsEnabled bool       `json:"ids_enabled"`
 	IdsHomeNet StringList `json:"ids_home_net"`
+	// AppFailClosed drops the rules with applications' connections while
+	// Suricata doesn't run.
+	AppFailClosed bool `json:"app_fail_closed"`
 	// IdsRulesetURL is the firewall's: the host's row alone has it. A
 	// task of kind ids-ruleset downloads it again.
 	IdsRulesetURL string `gorm:"column:ids_ruleset_url" json:"ids_ruleset_url"`
@@ -816,6 +819,10 @@ type Rule struct {
 	// Ids has the virtual firewall's IDS inspect the connections this
 	// accept rule lets in.
 	Ids bool `json:"ids"`
+	// Applications match the connection's application protocol
+	// (fwconfig.Applications); OnUnknown is what an unidentified one gets.
+	Applications StringList `json:"applications"`
+	OnUnknown    string     `json:"on_unknown"`
 	// RateLimit names one of the instance's rate limits; empty is none.
 	RateLimit string `json:"rate_limit"`
 	// SynProxy answers a forward accept rule's TCP handshakes with SYN

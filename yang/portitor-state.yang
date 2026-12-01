@@ -264,6 +264,10 @@ submodule portitor-state {
         leaf name { type string; }
         leaf state { type string; description "systemd's: active, inactive, failed, ..."; }
       }
+      container ids {
+        description "The IDS (Suricata), when it runs.";
+        leaf lost { type counter; description "Packet copies lost because Suricata didn't read them in time, since it started."; }
+      }
       list dhcp-client-leases {
         key "interface family";
         description "What the DHCP clients got.";
@@ -319,6 +323,8 @@ submodule portitor-state {
         leaf orig-bytes { type counter; }
         leaf reply-packets { type counter; }
         leaf reply-bytes { type counter; }
+        leaf app-drop-packets { type counter; description "Packets dropped because the connection's application was not one the rule allows."; }
+        leaf app-drop-bytes { type counter; }
       }
       list bgp {
         key "vrf";

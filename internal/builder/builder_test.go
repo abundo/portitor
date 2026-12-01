@@ -555,3 +555,30 @@ func TestBuildIDS(t *testing.T) {
 		t.Errorf("ruleset %+v", doc.IDSRuleset)
 	}
 }
+
+func TestBuildApps(t *testing.T) {
+	db := testDB(t)
+	main := models.Instance{Name: "main", IsDefault: true, FirewallID: 1, AppFailClosed: true}
+	mustCreate(t, db, &main)
+	mustCreate(t, db, &models.Rule{InstanceID: main.ID, Chain: "forward", Action: "accept", Enabled: true,
+		Applications: models.StringList{"tls"}, OnUnknown: "accept"})
+	mustCreate(t, db, &models.Rule{InstanceID: main.ID, Chain: "forward", Action: "accept", Enabled: true, OnUnknown: "drop"})
+
+	doc, err := Build(input(t, db), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := doc.Instance("main")
+	if !in.AppFailClosed || len(in.Rules) != 2 {
+		t.Fatalf("instance %+v", in)
+	}
+	if r := in.Rules[0]; strings.Join(r.Applications, " ") != "tls" || r.OnUnknown != "accept" {
+		t.Errorf("rule with applications %+v", r)
+	}
+	if r := in.Rules[1]; r.OnUnknown != "" {
+		t.Errorf("rule without applications keeps on-unknown %+v", r)
+	}
+	if err := doc.Validate(); err != nil {
+		t.Error(err)
+	}
+}

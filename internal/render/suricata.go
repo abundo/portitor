@@ -45,7 +45,7 @@ func writeIDSCopy(b *strings.Builder, in *fwconfig.Instance) {
 	if len(marks) > 1 {
 		match = "{ " + strings.Join(marks, ", ") + " }"
 	}
-	fmt.Fprintf(b, "\t\tct mark %s %s comment \"ids\"\n", match, idsCopy)
+	fmt.Fprintf(b, "\t\t%s %s %s comment \"ids\"\n", ruleMark, match, idsCopy)
 }
 
 // SuricataReferenceConfig is the reference types Suricata's package ships.

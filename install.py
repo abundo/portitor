@@ -165,6 +165,7 @@ AGENT_UNITS = (
     "portitor-openvpn-udp@.service",
     "portitor-openvpn-tcp@.service",
     "portitor-suricata@.service",
+    "portitor-suricata-app@.service",
 )
 # The Debian packages the agent runs (iso/preseed.cfg has the same). An
 # update installs the ones missing (a release can need a new one, as 0.4.0

@@ -74,12 +74,12 @@ func TestNftablesMain(t *testing.T) {
 		`icmp type echo-request counter accept comment "rule 16"`,
 		"\tcounter rl_updates_drop {\n\t}\n",
 		"limit rl_updates {\n\t\trate over 500 kbytes/second\n\t}",
-		"\t\tct mark 2001 limit name \"rl_updates\" counter name \"rl_updates_drop\" drop comment \"rule 19: rate limit updates\"\n",
-		`meta nfproto ipv6 ct mark 2000 update @` + RateLimitSet("guest host", "ipv6") + ` { ct original ip6 saddr limit rate over 2 mbytes/second burst 1 mbytes } counter name "` + RateLimitDropCounter("guest host") + `" drop`,
+		"\t\tct mark and 0x00ffffff 2001 limit name \"rl_updates\" counter name \"rl_updates_drop\" drop comment \"rule 19: rate limit updates\"\n",
+		`meta nfproto ipv6 ct mark and 0x00ffffff 2000 update @` + RateLimitSet("guest host", "ipv6") + ` { ct original ip6 saddr limit rate over 2 mbytes/second burst 1 mbytes } counter name "` + RateLimitDropCounter("guest host") + `" drop`,
 		`oifname "eth0" counter name "rule_2000_orig" ct mark set 2000 accept comment "rule 17: guests, policed"`,
 		`limit rl_cap {` + "\n\t\trate over 1250 kbytes/second burst 125 kbytes\n",
 		// An input rule's connections are shaped where the firewall answers.
-		"chain output {\n\t\ttype filter hook output priority filter; policy drop;\n\t\tct mark 2001 limit name \"rl_updates\" counter name \"rl_updates_drop\" drop comment \"rule 19: rate limit updates\"\n\t\tct mark 2002 meta mark 0 meta mark set 0x5301 comment \"rule 18: shaper shared\"\n",
+		"chain output {\n\t\ttype filter hook output priority filter; policy drop;\n\t\tct mark and 0x00ffffff 2001 limit name \"rl_updates\" counter name \"rl_updates_drop\" drop comment \"rule 19: rate limit updates\"\n\t\tct mark and 0x00ffffff 2002 meta mark 0 meta mark set 0x5301 comment \"rule 18: shaper shared\"\n",
 		`iifname "eth1.20" oifname "eth0" tcp dport { 80, 443, 8883 } counter accept`,
 		`iifname "lk-guest" oifname "eth0" counter accept`,
 		`iifname "eth0" ip daddr 192.168.1.0/24 counter log prefix "forward rule 8 drop" group 64 drop comment "rule 8: no 'direct' access"`,
@@ -185,9 +185,9 @@ func TestServiceExpr(t *testing.T) {
 func TestRuleServices(t *testing.T) {
 	var b strings.Builder
 	in := &fwconfig.Instance{}
-	writeRule(&b, 0, fwconfig.Rule{Chain: "input", Family: "ipv4", Action: "accept", Services: []fwconfig.ServiceMatch{
+	writeRuleIn(&b, 0, fwconfig.Rule{Chain: "input", Family: "ipv4", Action: "accept", Services: []fwconfig.ServiceMatch{
 		{Protocol: "tcp", DstPorts: "53"}, {Protocol: "udp", DstPorts: "53"}, {Protocol: "icmpv6"},
-	}}, in)
+	}}, in, false)
 	want := "\t\tmeta nfproto ipv4 tcp dport 53 counter accept comment \"rule 1\"\n" +
 		"\t\tmeta nfproto ipv4 udp dport 53 counter accept comment \"rule 1\"\n"
 	if b.String() != want {
@@ -238,7 +238,7 @@ func TestNftablesSyntax(t *testing.T) {
 		}
 	}
 	// Rules without and with IDs (named counters, connection marks).
-	for _, doc := range []fwconfig.Document{fwconfig.SampleDocument(), withRuleIDs(fwconfig.SampleDocument()), fwconfig.SampleVRFDocument(), withHAConfig(fwconfig.SampleDocument()), withSynProxy(fwconfig.SampleDocument()), withDropIPOptions(fwconfig.SampleDocument()), withNormalize(fwconfig.SampleDocument())} {
+	for _, doc := range []fwconfig.Document{fwconfig.SampleDocument(), withRuleIDs(fwconfig.SampleDocument()), fwconfig.SampleVRFDocument(), withHAConfig(fwconfig.SampleDocument()), withSynProxy(fwconfig.SampleDocument()), withDropIPOptions(fwconfig.SampleDocument()), withNormalize(fwconfig.SampleDocument()), withApps(fwconfig.SampleDocument())} {
 		b, err := Render(doc, Options{Paths: paths, Units: DefaultUnits()})
 		if err != nil {
 			t.Fatal(err)
@@ -664,8 +664,8 @@ func TestNftablesNAT64(t *testing.T) {
 		// Jool takes the replies before forward: they are policed,
 		// shaped and counted here.
 		"\tchain nat64_reply {\n",
-		"\t\tct mark 1 meta mark 0 meta mark set 0x5301 comment \"rule 1: shaper shared\"\n",
-		"\t\tct direction reply counter name ct mark map @rule_reply\n\t}\n",
+		"\t\tct mark and 0x00ffffff 1 meta mark 0 meta mark set 0x5301 comment \"rule 1: shaper shared\"\n",
+		"\t\tct direction reply counter name ct mark and 0x00ffffff map @rule_reply\n\t}\n",
 		"policy drop;\n\t\tiifname \"n64-eth1\" ip daddr 192.0.0.0 counter drop comment \"nat64 loop\"\n",
 		`iifname { "eth1", "n64-eth1" } oifname "eth0" counter name "rule_1_orig" ct mark set 1 accept`,
 		// The default pool is masqueraded after the NAT rules.

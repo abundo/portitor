@@ -50,7 +50,7 @@ IDS page) and pick the **IDS alerts** tab. Each alert shows:
 | Column | |
 |---|---|
 | Severity | high, medium or low, from the rule's class |
-| VF, Interface | where the traffic was seen |
+| VF | the virtual firewall where the traffic was seen |
 | Protocol | the IP protocol, and the application protocol Suricata recognised (`TCP/http`, `UDP/dns`) |
 | Source, Destination | addresses and ports |
 | Signature | what the rule says it found |
@@ -96,8 +96,15 @@ memory per virtual firewall with the default ruleset; loading the rules takes
 some 25 seconds, at each start and commit that changes the IDS. The copies go to
 Suricata through the kernel's logging interface, one packet at a time, which
 drops copies when Suricata can't keep up: it then misses parts of connections and their alerts, while the traffic
-itself is never slowed. Inspect what matters rather than everything, and watch
+itself is never slowed. The IDS page counts the lost copies (since Suricata
+last started); when the count grows, inspect fewer connections. Inspect what matters rather than everything, and watch
 the dashboard's CPU and memory as you turn rules on.
+
+## Application matching
+
+The IDS page also holds the *Fail closed* setting of the rules that match by
+application, which run a Suricata of their own whether the IDS is on or not. See
+[Matching by application](rules.md#matching-by-application).
 
 ## Firewall clusters
 

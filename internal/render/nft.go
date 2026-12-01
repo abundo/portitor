@@ -141,6 +141,7 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 	// ----- input -----
 	b.WriteString("\tchain input {\n")
 	b.WriteString("\t\ttype filter hook input priority filter; policy drop;\n")
+	writeApp(b, in, fwconfig.ChainInput)
 	writePolicers(b, in, fwconfig.ChainInput)
 	if counted {
 		b.WriteString(connCountRules)
@@ -188,6 +189,7 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 	b.WriteString("\tchain forward {\n")
 	b.WriteString("\t\ttype filter hook forward priority filter; policy drop;\n")
 	writeNAT64LoopDrop(b, in)
+	writeApp(b, in, fwconfig.ChainForward)
 	writePolicers(b, in, fwconfig.ChainForward)
 	writePolicyRouteUnmark(b, in)
 	writeShaperMarks(b, in, fwconfig.ChainForward)
@@ -213,6 +215,7 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 	// ----- output -----
 	b.WriteString("\tchain output {\n")
 	b.WriteString("\t\ttype filter hook output priority filter; policy drop;\n")
+	writeApp(b, in, fwconfig.ChainOutput)
 	writePolicers(b, in, fwconfig.ChainOutput)
 	writeShaperMarks(b, in, fwconfig.ChainOutput)
 	if counted {
@@ -282,6 +285,8 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 	writePolicyCount(b, in, fwconfig.ChainOutput)
 	b.WriteString("\t}\n\n")
 
+	writeAppAfter(b, in)
+	appQueueChains(b, in)
 	writeNAT64(b, in, counted)
 	writePolicyRoutes(b, in)
 	writeSynProxyNotrack(b, in)
@@ -372,14 +377,14 @@ func ParseRuleCounter(name string) (id uint32, dir string, ok bool) {
 	}
 	num, dir, found := strings.Cut(rest, "_")
 	n, err := strconv.ParseUint(num, 10, 32)
-	if !found || err != nil || n == 0 || (dir != CounterOrig && dir != CounterReply) {
+	if !found || err != nil || n == 0 || (dir != CounterOrig && dir != CounterReply && dir != CounterAppDrop) {
 		return 0, "", false
 	}
 	return uint32(n), dir, true
 }
 
-const connCountRules = "\t\tct direction original counter name ct mark map @rule_orig\n" +
-	"\t\tct direction reply counter name ct mark map @rule_reply\n"
+const connCountRules = "\t\tct direction original counter name " + ruleMark + " map @rule_orig\n" +
+	"\t\tct direction reply counter name " + ruleMark + " map @rule_reply\n"
 
 // writeRuleCounters declares the counters of the rules with an ID, and the
 // maps from connection mark to counter for the accept rules. It reports
@@ -392,6 +397,9 @@ func writeRuleCounters(b *strings.Builder, rules []fwconfig.Rule) bool {
 		}
 		for _, dir := range []string{CounterOrig, CounterReply} {
 			fmt.Fprintf(b, "\tcounter %s {\n\t}\n\n", RuleCounter(r.ID, dir))
+		}
+		if len(r.Applications) > 0 {
+			fmt.Fprintf(b, "\tcounter %s {\n\t}\n\n", RuleCounter(r.ID, CounterAppDrop))
 		}
 		if r.Action == fwconfig.ActionAccept {
 			orig = append(orig, fmt.Sprintf("%d : %q", r.ID, RuleCounter(r.ID, CounterOrig)))
@@ -573,7 +581,8 @@ func ParseLogPrefix(prefix string) (s LogSource, ok bool) {
 		return s, false
 	}
 	if !slices.Contains(filterChains, s.Chain) ||
-		(s.Action != fwconfig.ActionAccept && s.Action != fwconfig.ActionDrop && s.Action != fwconfig.ActionReject) {
+		(s.Action != fwconfig.ActionAccept && s.Action != fwconfig.ActionDrop && s.Action != fwconfig.ActionReject &&
+			(s.Action != ActionAppDrop || s.Rule == 0)) {
 		return LogSource{}, false
 	}
 	return s, true
@@ -1188,13 +1197,16 @@ func writeRules(b *strings.Builder, in *fwconfig.Instance, chain string) {
 			continue
 		}
 		if r.Chain == chain {
-			writeRule(b, idx, r, in)
+			writeRuleIn(b, idx, r, in, false)
 		}
 		idx++
 	}
 }
 
-func writeRule(b *strings.Builder, idx int, r fwconfig.Rule, in *fwconfig.Instance) {
+// writeRuleIn renders a rule; after: in a fall-through chain of a rule with
+// applications (writeAppAfter), where an accept takes a pending connection
+// over, settled.
+func writeRuleIn(b *strings.Builder, idx int, r fwconfig.Rule, in *fwconfig.Instance, after bool) {
 	alts, ok := ifaceMatch(b, fmt.Sprintf("rule %d", idx+1), in, r.InInterfaces, r.OutInterfaces,
 		r.Chain == fwconfig.ChainInput || r.Chain == fwconfig.ChainForward)
 	if !ok {
@@ -1211,14 +1223,25 @@ func writeRule(b *strings.Builder, idx int, r fwconfig.Rule, in *fwconfig.Instan
 	}
 	switch r.Action {
 	case fwconfig.ActionAccept:
-		if r.ID != 0 {
+		apps := len(r.Applications) > 0 && r.ID != 0
+		switch {
+		case apps:
+		case after && r.ID != 0:
+			tail = append(tail, fmt.Sprintf("ct mark set ct mark and %#x or %#x", AppMask, AppSettled|r.ID))
+		case after:
+			tail = append(tail, fmt.Sprintf("ct mark set ct mark and %#x or %#x", AppMask, AppSettled))
+		case r.ID != 0:
 			tail = append(tail, fmt.Sprintf("ct mark set %d", r.ID))
 		}
 		if slices.Contains(in.IDSRules(), r.ID) {
 			// The connection's first packet; writeIDSCopy the rest.
 			tail = append(tail, idsCopy)
 		}
-		tail = append(tail, "accept")
+		if apps {
+			tail = append(tail, appRuleTail(in, r, after)...)
+		} else {
+			tail = append(tail, "accept")
+		}
 	case fwconfig.ActionDrop:
 		tail = append(tail, "drop")
 	case fwconfig.ActionReject:
@@ -1232,6 +1255,9 @@ func writeRule(b *strings.Builder, idx int, r fwconfig.Rule, in *fwconfig.Instan
 	// match; one per source address splits a match of either IP version in
 	// two.
 	for _, parts := range alts {
+		if len(r.Applications) > 0 && r.ID != 0 && r.Action == fwconfig.ActionAccept {
+			parts = append(append([]string(nil), parts...), appRuleMatch(r, after)...)
+		}
 		writeRuleMatches(b, idx, r, in, parts, limit, tail)
 	}
 }
@@ -1272,11 +1298,11 @@ func writePolicers(b *strings.Builder, in *fwconfig.Instance, chain string) {
 		}
 		c := comment(fmt.Sprintf("rule %d", idx), "rate limit "+l.Name)
 		if !l.PerSource {
-			fmt.Fprintf(b, "\t\tct mark %d limit name %q %s drop %s\n", r.ID, RateLimitKey(l.Name), dropCount(l.Name), c)
+			fmt.Fprintf(b, "\t\t"+ruleMark+" %d limit name %q %s drop %s\n", r.ID, RateLimitKey(l.Name), dropCount(l.Name), c)
 			continue
 		}
 		for _, f := range []struct{ fam, key string }{{"ipv4", "ip"}, {"ipv6", "ip6"}} {
-			fmt.Fprintf(b, "\t\tmeta nfproto %s ct mark %d update @%s { ct original %s saddr limit %s } %s drop %s\n",
+			fmt.Fprintf(b, "\t\tmeta nfproto %s "+ruleMark+" %d update @%s { ct original %s saddr limit %s } %s drop %s\n",
 				f.fam, r.ID, RateLimitSet(l.Name, f.fam), f.key, limitRate(*l), dropCount(l.Name), c)
 		}
 	}
@@ -1345,7 +1371,7 @@ func writeShaperMarks(b *strings.Builder, in *fwconfig.Instance, chain string) {
 		if c := r.Chain; c != chain && !(chain == fwconfig.ChainOutput && c == fwconfig.ChainInput) {
 			continue
 		}
-		fmt.Fprintf(b, "\t\tct mark %d meta mark 0 meta mark set %#x %s\n", r.ID, ShaperMark(i),
+		fmt.Fprintf(b, "\t\t"+ruleMark+" %d meta mark 0 meta mark set %#x %s\n", r.ID, ShaperMark(i),
 			comment(fmt.Sprintf("rule %d", idx), "shaper "+r.RateLimit))
 	}
 }
@@ -1795,7 +1821,7 @@ func writeNAT64(b *strings.Builder, in *fwconfig.Instance, counted bool) {
 	writePolicers(&reply, in, fwconfig.ChainForward)
 	writeShaperMarks(&reply, in, fwconfig.ChainForward)
 	if counted {
-		reply.WriteString("\t\tct direction reply counter name ct mark map @rule_reply\n")
+		reply.WriteString("\t\tct direction reply counter name " + ruleMark + " map @rule_reply\n")
 	}
 	if reply.Len() > 0 && len(devs) > 0 {
 		fmt.Fprintf(b, "\tchain %s {\n%s\t}\n\n", NAT64ReplyChain, reply.String())

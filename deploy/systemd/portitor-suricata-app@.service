@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2026 The Portitor contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Application matching (Suricata) for one Portitor instance, the host's
+# too, inside the instance's network namespace: the ruleset queues the
+# connections of the rules with applications to it (NFQUEUE), and it marks
+# the packet it identifies a connection's application protocol on; the
+# ruleset decides. It accepts every packet (never drops), and the queue lets
+# packets through while it doesn't run, unless the virtual firewall is
+# fail-closed. Apart from the IDS (portitor-suricata@), which reads NFLOG:
+# Suricata runs one capture mode.
+# Started and restarted by portitor-agent; do not enable by hand.
+[Unit]
+Description=Application matching (Suricata) for Portitor instance %i
+After=portitor-agent.service
+PartOf=portitor-agent.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/portitor-agent netns-exec %i -- /usr/bin/suricata -c /etc/portitor/suricata-app/%i/suricata.yaml -q 100
+Restart=on-failure
+RestartSec=5
+# Suricata ignores SIGTERM while it loads its rules (tens of seconds with
+# a full ruleset; a few here), which would hold up the agent's stop or rollback; it
+# keeps nothing worth a clean stop.
+TimeoutStopSec=5
+# Multitenancy: an instance's daemon sees only its own files and processes.
+# The other instances' config and state are hidden, the rest of the system
+# is read-only, and it gets its own /tmp (Suricata's log directory), IPC
+# and PID namespaces. netns-exec drops CAP_SYS_ADMIN and the like, so it
+# can't enter another instance's network namespace.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateIPC=yes
+PrivatePIDs=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectProc=invisible
+TemporaryFileSystem=/etc/portitor /var/lib/portitor
+BindReadOnlyPaths=/etc/portitor/suricata-app/%i
+BindReadOnlyPaths=/var/lib/portitor/instances/%i

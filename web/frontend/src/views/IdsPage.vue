@@ -38,11 +38,13 @@ const DEFAULT_RULESET =
   'https://rules.emergingthreats.net/open/suricata-7.0.3/emerging.rules.tar.gz'
 
 // The virtual firewall's ids container.
-const form = reactive({ enabled: false, home_net: [], ruleset_url: '' })
+const form = reactive({ enabled: false, home_net: [], ruleset_url: '', fail_closed: false })
 const pageForm = usePageForm(form)
 const saving = ref(false)
 // The enabled rules with Inspect (IDS), which choose what the IDS sees.
 const inspected = ref(0)
+// The enabled rules with applications.
+const appRules = ref(0)
 
 async function load() {
   if (!store.currentName) return
@@ -52,7 +54,11 @@ async function load() {
     enabled: ids.enabled ?? false,
     home_net: ids.home_net ?? [],
     ruleset_url: ids.ruleset_url ?? '',
+    fail_closed: inst.firewall?.application?.fail_closed ?? false,
   })
+  appRules.value = (inst.firewall?.rules?.rule ?? []).filter(
+    (r) => r.application?.length && r.enabled && r.action === 'accept',
+  ).length
   inspected.value = (inst.firewall?.rules?.rule ?? []).filter(
     (r) => r.ids && r.enabled && r.action === 'accept',
   ).length
@@ -63,9 +69,9 @@ watch(() => store.currentName, load, { immediate: true })
 async function save() {
   saving.value = true
   try {
-    const { ruleset_url, ...ids } = form
+    const { ruleset_url, fail_closed, ...ids } = form
     if (rulesetEditable.value) ids.ruleset_url = ruleset_url
-    await config.patch(vfPath(), toEntry({ ids }))
+    await config.patch(vfPath(), toEntry({ ids, firewall: { application: { fail_closed } } }))
     toast.add({ title: 'IDS saved; commit to apply it.', color: 'success' })
     await Promise.all([load(), store.load()])
   } catch (err) {
@@ -82,6 +88,13 @@ const stateColor = { ok: 'success', error: 'error', fetching: 'info', pending: '
 const rulesetTasks = computed(() =>
   (deploy.status?.tasks ?? []).filter((t) => t.kind === 'ids-ruleset'),
 )
+
+// This virtual firewall's Suricata as its agent reports it: the copies it
+// lost (read too slowly), since it started.
+const running = computed(() => {
+  const inst = (deploy.status?.instances ?? []).find((i) => i.name === store.currentName)
+  return inst?.ids ?? null
+})
 
 function showAlerts() {
   logPanel.state.tab = 'ids'
@@ -132,6 +145,31 @@ function showAlerts() {
             whose connections you want inspected.
           </p>
 
+          <h2 class="border-b border-default pb-1 mt-8 mb-2 text-xl font-semibold">
+            Application matching
+          </h2>
+          <p class="mb-4 text-sm text-muted">
+            A rule with <b>Applications</b> matches a connection by its application protocol (TLS,
+            SSH, DNS, ...) whatever the port. Its own Suricata, apart from the IDS, identifies the
+            protocol from the first packets of each connection the rule accepts, which pass
+            meanwhile. It runs whenever a rule has applications; the IDS need not be on.
+          </p>
+          <fieldset :disabled="readOnly" class="space-y-3">
+            <UFormField label="Rules with applications" :ui="inlineField">
+              <span class="text-sm">
+                {{ appRules }} enabled accept rule(s).
+                <RouterLink to="/rules" class="text-primary">Rules</RouterLink>
+              </span>
+            </UFormField>
+            <UFormField
+              label="Fail closed"
+              help="While Suricata doesn't run (a restart, a crash), drop the new connections of the rules with applications. Off: they are accepted unidentified."
+              :ui="inlineField"
+            >
+              <USwitch v-model="form.fail_closed" />
+            </UFormField>
+          </fieldset>
+
           <template v-if="isHost">
             <h2 class="border-b border-default pb-1 mt-8 mb-2 text-xl font-semibold">Ruleset</h2>
             <p class="mb-4 text-sm text-muted">
@@ -152,6 +190,24 @@ function showAlerts() {
             </fieldset>
           </template>
         </form>
+      </div>
+
+      <div v-if="running" class="card">
+        <div class="mb-2 flex items-center justify-between gap-2">
+          <h2 class="text-lg font-semibold">Inspection</h2>
+          <AutoRefreshButton :auto="auto" :loading="loading" />
+        </div>
+        <dl class="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt class="text-muted">Lost copies</dt>
+          <dd :class="running.lost ? 'text-warning' : ''">
+            {{ running.lost.toLocaleString() }}
+            <span class="text-muted">since Suricata started</span>
+          </dd>
+        </dl>
+        <p v-if="running.lost" class="mt-2 text-sm text-muted">
+          Suricata didn't keep up with the traffic it inspects, so it missed packets and may have
+          missed attacks in them. Inspect fewer rules' connections, or give the firewall more CPU.
+        </p>
       </div>
 
       <div v-if="ruleset" class="card">

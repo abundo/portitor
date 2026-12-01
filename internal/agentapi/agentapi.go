@@ -70,6 +70,10 @@ type RuleCounters struct {
 	OrigBytes    uint64 `json:"orig_bytes"`
 	ReplyPackets uint64 `json:"reply_packets"`
 	ReplyBytes   uint64 `json:"reply_bytes"`
+	// AppDropPackets are the packets a rule with applications dropped of
+	// connections whose application it doesn't allow (render.CounterAppDrop).
+	AppDropPackets uint64 `json:"app_drop_packets,omitempty"`
+	AppDropBytes   uint64 `json:"app_drop_bytes,omitempty"`
 }
 
 // RateLimitsResponse is the traffic of each rate limit since it was last
@@ -241,6 +245,15 @@ type InstanceStatus struct {
 	Routes     []RouteStatus     `json:"routes"`
 	WireGuard  []WGStatus        `json:"wireguard"`
 	Services   map[string]string `json:"services"`
+	// IDS is the instance's IDS, when it has one and Suricata reads.
+	IDS *IDSInstanceStatus `json:"ids,omitempty"`
+}
+
+// IDSInstanceStatus is an instance's Suricata: Lost counts the packet
+// copies the kernel dropped because Suricata didn't read them in time
+// (its NFLOG socket's drops), since Suricata started.
+type IDSInstanceStatus struct {
+	Lost uint64 `json:"lost"`
 }
 
 type IfaceStatus struct {
@@ -606,16 +619,15 @@ type IDSRulesetStatus struct {
 
 // IDSAlert is an alert of an instance's IDS (Suricata's EVE alert).
 type IDSAlert struct {
-	ID        int64     `json:"id"`
-	Time      time.Time `json:"time"`
-	Instance  string    `json:"instance"`
-	Interface string    `json:"interface,omitempty"`
-	Src       string    `json:"src"`
-	SrcPort   uint16    `json:"src_port,omitempty"`
-	Dst       string    `json:"dst"`
-	DstPort   uint16    `json:"dst_port,omitempty"`
-	Proto     string    `json:"proto"`
-	AppProto  string    `json:"app_proto,omitempty"`
+	ID       int64     `json:"id"`
+	Time     time.Time `json:"time"`
+	Instance string    `json:"instance"`
+	Src      string    `json:"src"`
+	SrcPort  uint16    `json:"src_port,omitempty"`
+	Dst      string    `json:"dst"`
+	DstPort  uint16    `json:"dst_port,omitempty"`
+	Proto    string    `json:"proto"`
+	AppProto string    `json:"app_proto,omitempty"`
 	// SignatureID and Rev identify the rule; Signature is its message.
 	SignatureID uint64 `json:"signature_id"`
 	Rev         int    `json:"rev,omitempty"`
@@ -1162,9 +1174,15 @@ type Connection struct {
 	Bytes        uint64 `json:"bytes"`
 	ReplyPackets uint64 `json:"reply_packets"`
 	ReplyBytes   uint64 `json:"reply_bytes"`
-	Mark         uint32 `json:"mark,omitempty"`
-	Timeout      uint32 `json:"timeout"`         // seconds left
-	Start        int64  `json:"start,omitempty"` // Unix seconds, when the kernel keeps timestamps
+	// Mark is the id of the rule that accepted the connection (ct mark's
+	// low 24 bits).
+	Mark uint32 `json:"mark,omitempty"`
+	// Application is its application protocol, when a rule with
+	// applications had it identified; AppPending while it waits for it.
+	Application string `json:"application,omitempty"`
+	AppPending  bool   `json:"app_pending,omitempty"`
+	Timeout     uint32 `json:"timeout"`         // seconds left
+	Start       int64  `json:"start,omitempty"` // Unix seconds, when the kernel keeps timestamps
 }
 
 // Connection table limits, enforced by the agent.

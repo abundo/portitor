@@ -372,7 +372,6 @@ type eveAlert struct {
 	Timestamp string `json:"timestamp"`
 	EventType string `json:"event_type"`
 	FlowID    uint64 `json:"flow_id"`
-	InIface   string `json:"in_iface"`
 	SrcIP     string `json:"src_ip"`
 	SrcPort   uint16 `json:"src_port"`
 	DestIP    string `json:"dest_ip"`
@@ -416,7 +415,6 @@ func parseJournalAlert(line []byte) (e agentapi.IDSAlert, ok bool) {
 	}
 	e = agentapi.IDSAlert{
 		Time:        time.Now(),
-		Interface:   ev.InIface,
 		Src:         src.Unmap().String(),
 		SrcPort:     ev.SrcPort,
 		Dst:         dst.Unmap().String(),
@@ -434,4 +432,55 @@ func parseJournalAlert(line []byte) (e agentapi.IDSAlert, ok bool) {
 		e.Time = t
 	}
 	return e, true
+}
+
+// idsLost reads, in the instance's namespace, the drops of the netlink
+// socket bound to the IDS's nflog group: the copies the kernel couldn't
+// queue to Suricata. ok is false while no socket is bound to it.
+func idsLost(ns string) (lost uint64, ok bool) {
+	_ = withNetns(ns, func() error {
+		// thread-self: /proc/self/net is the process's namespace, not
+		// this thread's.
+		nflog, err := os.ReadFile("/proc/thread-self/net/netfilter/nfnetlink_log")
+		if err != nil {
+			return err
+		}
+		netlink, err := os.ReadFile("/proc/thread-self/net/netlink")
+		if err != nil {
+			return err
+		}
+		lost, ok = parseIDSLost(string(nflog), string(netlink), render.IDSLogGroup)
+		return nil
+	})
+	return lost, ok
+}
+
+// netlinkNetfilter is NETLINK_NETFILTER, /proc/net/netlink's Eth column.
+const netlinkNetfilter = 12
+
+// parseIDSLost finds group's listener in nfnetlink_log (group number and
+// peer port id, the first two columns) and that socket's Drops in
+// /proc/net/netlink (columns sk Eth Pid Groups Rmem Wmem Dump Locks
+// Drops Inode).
+func parseIDSLost(nflog, netlink string, group int) (uint64, bool) {
+	var portid string
+	for line := range strings.Lines(nflog) {
+		f := strings.Fields(line)
+		if len(f) >= 2 && f[0] == strconv.Itoa(group) {
+			portid = f[1]
+			break
+		}
+	}
+	if portid == "" {
+		return 0, false
+	}
+	for line := range strings.Lines(netlink) {
+		f := strings.Fields(line)
+		if len(f) < 9 || f[1] != strconv.Itoa(netlinkNetfilter) || f[2] != portid {
+			continue
+		}
+		n, err := strconv.ParseUint(f[8], 10, 64)
+		return n, err == nil
+	}
+	return 0, false
 }

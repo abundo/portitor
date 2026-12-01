@@ -21,6 +21,7 @@ import (
 
 	"github.com/abundo/portitor/internal/agentapi"
 	"github.com/abundo/portitor/internal/fwconfig"
+	"github.com/abundo/portitor/internal/render"
 )
 
 // connStreams counts the running connection streams
@@ -205,12 +206,13 @@ func connections(flows []*netlink.ConntrackFlow, vrfs map[int]string, vrf *strin
 			Bytes:        f.Forward.Bytes,
 			ReplyPackets: f.Reverse.Packets,
 			ReplyBytes:   f.Reverse.Bytes,
-			Mark:         f.Mark,
+			Mark:         f.Mark & render.RuleIDMask,
 			Timeout:      f.TimeOut,
 		}
 		if f.FamilyType == unix.AF_INET6 {
 			c.Family = "ipv6"
 		}
+		c.Application, c.AppPending = connApp(f.Mark)
 		if t, ok := f.ProtoInfo.(*netlink.ProtoInfoTCP); ok {
 			c.State = tcpState(t.State)
 		}
@@ -247,4 +249,10 @@ func tcpState(s uint8) string {
 		return tcpStates[s]
 	}
 	return fmt.Sprint(s)
+}
+
+// connApp reads a connection's application from its mark (render.AppMask)
+// and whether it waits for it (render.AppPending).
+func connApp(mark uint32) (app string, pending bool) {
+	return fwconfig.AppName(int(mark&render.AppMask) >> 24), mark&render.AppPending != 0
 }

@@ -306,6 +306,14 @@ ptSystemErrors OBJECT-TYPE
 
 pt OBJECT IDENTIFIER ::= { portitorMIB 37 }
 
+ptIdsLost OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Packet copies lost because Suricata didn't read them in time, since it started. (/state/ids/lost)"
+    ::= { pt 6 }
+
 ptVrrpError OBJECT-TYPE
     SYNTAX DisplayString
     MAX-ACCESS read-only
@@ -369,7 +377,8 @@ PtVirtualFirewallEntry ::= SEQUENCE {
     ptVirtualFirewallStateBfdError DisplayString,
     ptVirtualFirewallStateNtpError DisplayString,
     ptVirtualFirewallStateNat64Error DisplayString,
-    ptVirtualFirewallStateNat64Prefix DisplayString
+    ptVirtualFirewallStateNat64Prefix DisplayString,
+    ptVirtualFirewallStateIdsLost Counter64
 }
 
 ptVirtualFirewallName OBJECT-TYPE
@@ -419,6 +428,14 @@ ptVirtualFirewallStateNat64Prefix OBJECT-TYPE
     DESCRIPTION
         "/virtual-firewall/state/nat64/prefix"
     ::= { ptVirtualFirewallEntry 6 }
+
+ptVirtualFirewallStateIdsLost OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Packet copies lost because Suricata didn't read them in time, since it started. (/virtual-firewall/state/ids/lost)"
+    ::= { ptVirtualFirewallEntry 7 }
 
 ptVirtualFirewallInterfacesTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtVirtualFirewallInterfacesEntry
@@ -1325,7 +1342,9 @@ PtVirtualFirewallRulesEntry ::= SEQUENCE {
     ptVirtualFirewallRulesOrigPackets Counter64,
     ptVirtualFirewallRulesOrigBytes Counter64,
     ptVirtualFirewallRulesReplyPackets Counter64,
-    ptVirtualFirewallRulesReplyBytes Counter64
+    ptVirtualFirewallRulesReplyBytes Counter64,
+    ptVirtualFirewallRulesAppDropPackets Counter64,
+    ptVirtualFirewallRulesAppDropBytes Counter64
 }
 
 ptVirtualFirewallRulesVirtual-firewallName OBJECT-TYPE
@@ -1375,6 +1394,22 @@ ptVirtualFirewallRulesReplyBytes OBJECT-TYPE
     DESCRIPTION
         "/virtual-firewall/state/rules/reply-bytes"
     ::= { ptVirtualFirewallRulesEntry 6 }
+
+ptVirtualFirewallRulesAppDropPackets OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Packets dropped because the connection's application was not one the rule allows. (/virtual-firewall/state/rules/app-drop-packets)"
+    ::= { ptVirtualFirewallRulesEntry 7 }
+
+ptVirtualFirewallRulesAppDropBytes OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/rules/app-drop-bytes"
+    ::= { ptVirtualFirewallRulesEntry 8 }
 
 ptVirtualFirewallBgpTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtVirtualFirewallBgpEntry
@@ -4634,7 +4669,9 @@ PtRulesEntry ::= SEQUENCE {
     ptRulesOrigPackets Counter64,
     ptRulesOrigBytes Counter64,
     ptRulesReplyPackets Counter64,
-    ptRulesReplyBytes Counter64
+    ptRulesReplyBytes Counter64,
+    ptRulesAppDropPackets Counter64,
+    ptRulesAppDropBytes Counter64
 }
 
 ptRulesId OBJECT-TYPE
@@ -4676,6 +4713,22 @@ ptRulesReplyBytes OBJECT-TYPE
     DESCRIPTION
         "/state/rules/reply-bytes"
     ::= { ptRulesEntry 5 }
+
+ptRulesAppDropPackets OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Packets dropped because the connection's application was not one the rule allows. (/state/rules/app-drop-packets)"
+    ::= { ptRulesEntry 6 }
+
+ptRulesAppDropBytes OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/rules/app-drop-bytes"
+    ::= { ptRulesEntry 7 }
 
 ptBgpTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtBgpEntry
@@ -6728,6 +6781,7 @@ ptStateGroup OBJECT-GROUP
         ptSystemClusterWitnessSeen,
         ptSystemClusterPeerVersion,
         ptSystemErrors,
+        ptIdsLost,
         ptVrrpError,
         ptBfdError,
         ptNtpError,
@@ -6738,6 +6792,7 @@ ptStateGroup OBJECT-GROUP
         ptVirtualFirewallStateNtpError,
         ptVirtualFirewallStateNat64Error,
         ptVirtualFirewallStateNat64Prefix,
+        ptVirtualFirewallStateIdsLost,
         ptVirtualFirewallInterfacesKind,
         ptVirtualFirewallInterfacesState,
         ptVirtualFirewallInterfacesMtu,
@@ -6798,6 +6853,8 @@ ptStateGroup OBJECT-GROUP
         ptVirtualFirewallRulesOrigBytes,
         ptVirtualFirewallRulesReplyPackets,
         ptVirtualFirewallRulesReplyBytes,
+        ptVirtualFirewallRulesAppDropPackets,
+        ptVirtualFirewallRulesAppDropBytes,
         ptVirtualFirewallBgpRouterId,
         ptVirtualFirewallBgpAsn,
         ptVirtualFirewallBgpError,
@@ -7011,6 +7068,8 @@ ptStateGroup OBJECT-GROUP
         ptRulesOrigBytes,
         ptRulesReplyPackets,
         ptRulesReplyBytes,
+        ptRulesAppDropPackets,
+        ptRulesAppDropBytes,
         ptBgpRouterId,
         ptBgpAsn,
         ptBgpError,

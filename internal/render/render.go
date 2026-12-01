@@ -162,6 +162,10 @@ type InstanceFiles struct {
 	// a directory as for the DHCP server); Portitor's own unit runs it
 	// for every instance, the default one's too.
 	Suricata string
+	// SuricataApp is application matching's Suricata's config
+	// (<etc>/suricata-app/<instance>/suricata.yaml, its rules
+	// SuricataAppRulesFile beside it).
+	SuricataApp string
 }
 
 // Files returns where an instance's files are: the distribution's places
@@ -196,6 +200,7 @@ func (p Paths) Files(in *fwconfig.Instance) InstanceFiles {
 			RPZDir:       filepath.Join(p.BindCacheDir, rpzDir),
 			RPZAllow:     filepath.Join(filepath.Dir(p.NamedConf), "rpz-allow.db"),
 			Suricata:     p.suricataConf(in.Name),
+			SuricataApp:  p.suricataAppConf(in.Name),
 		}
 	}
 	etc := p.InstanceEtc(in.Name)
@@ -227,6 +232,7 @@ func (p Paths) Files(in *fwconfig.Instance) InstanceFiles {
 		RPZDir:       filepath.Join(p.BindCacheDir, in.Name, rpzDir),
 		RPZAllow:     filepath.Join(etc, "rpz-allow.db"),
 		Suricata:     p.suricataConf(in.Name),
+		SuricataApp:  p.suricataAppConf(in.Name),
 	}
 }
 
@@ -252,6 +258,15 @@ func (p Paths) InstanceEtc(name string) string {
 
 func (p Paths) suricataConf(name string) string {
 	return filepath.Join(p.EtcDir, "suricata", name, "suricata.yaml")
+}
+
+func (p Paths) suricataAppConf(name string) string {
+	return filepath.Join(p.EtcDir, "suricata-app", name, "suricata.yaml")
+}
+
+// SuricataAppRules is the application Suricata's rules file.
+func (f InstanceFiles) SuricataAppRules() string {
+	return filepath.Join(filepath.Dir(f.SuricataApp), SuricataAppRulesFile)
 }
 
 // IDSRulesDir holds the IDS ruleset the agent downloads (IDSRulesFile and
@@ -313,7 +328,9 @@ type Units struct {
 	OpenVPNUDPFmt string `yaml:"openvpn_udp" json:"openvpn_udp"`
 	OpenVPNTCPFmt string `yaml:"openvpn_tcp" json:"openvpn_tcp"`
 	// SuricataFmt runs every instance's IDS, the default one's too.
-	SuricataFmt       string `yaml:"suricata" json:"suricata"`
+	SuricataFmt string `yaml:"suricata" json:"suricata"`
+	// SuricataAppFmt runs every instance's application matching.
+	SuricataAppFmt    string `yaml:"suricata_app" json:"suricata_app"`
 	DefaultNamed      string `yaml:"default_named" json:"default_named"`
 	DefaultFRR        string `yaml:"default_frr" json:"default_frr"`
 	DefaultChrony     string `yaml:"default_chrony" json:"default_chrony"`
@@ -328,15 +345,16 @@ type Units struct {
 
 func DefaultUnits() Units {
 	return Units{
-		NamedFmt:      "portitor-named@%s.service",
-		DHCPDFmt:      "portitor-dhcpd@%s.service",
-		FRRFmt:        "portitor-frr@%s.service",
-		ChronyFmt:     "portitor-chrony@%s.service",
-		SnmpdFmt:      "portitor-snmpd@%s.service",
-		ConntrackdFmt: "portitor-conntrackd@%s.service",
-		OpenVPNUDPFmt: "portitor-openvpn-udp@%s.service",
-		OpenVPNTCPFmt: "portitor-openvpn-tcp@%s.service",
-		SuricataFmt:   "portitor-suricata@%s.service",
+		NamedFmt:       "portitor-named@%s.service",
+		DHCPDFmt:       "portitor-dhcpd@%s.service",
+		FRRFmt:         "portitor-frr@%s.service",
+		ChronyFmt:      "portitor-chrony@%s.service",
+		SnmpdFmt:       "portitor-snmpd@%s.service",
+		ConntrackdFmt:  "portitor-conntrackd@%s.service",
+		OpenVPNUDPFmt:  "portitor-openvpn-udp@%s.service",
+		OpenVPNTCPFmt:  "portitor-openvpn-tcp@%s.service",
+		SuricataFmt:    "portitor-suricata@%s.service",
+		SuricataAppFmt: "portitor-suricata-app@%s.service",
 		// Debian/Ubuntu's names.
 		DefaultNamed: "named.service",
 		DefaultFRR:   "frr.service",
@@ -372,6 +390,11 @@ func (u Units) Conntrackd(in *fwconfig.Instance) string {
 // Suricata is the unit of the instance's IDS.
 func (u Units) Suricata(in *fwconfig.Instance) string { return fmt.Sprintf(u.SuricataFmt, in.Name) }
 
+// SuricataApp is the unit of the instance's application matching.
+func (u Units) SuricataApp(in *fwconfig.Instance) string {
+	return fmt.Sprintf(u.SuricataAppFmt, in.Name)
+}
+
 // Rsyslog is the unit of the default instance's syslog servers.
 func (u Units) Rsyslog() string { return u.DefaultRsyslog }
 
@@ -385,10 +408,10 @@ func (u Units) OpenVPN(in *fwconfig.Instance, proto string) string {
 }
 
 // All lists the instance's units: named, dhcpd, FRR, chrony, snmpd,
-// conntrackd, OpenVPN's, Suricata.
+// conntrackd, OpenVPN's, Suricata's.
 func (u Units) All(in *fwconfig.Instance) []string {
 	return []string{u.Named(in), u.DHCPD(in), u.FRR(in), u.Chrony(in), u.Snmpd(in), u.Conntrackd(in),
-		u.OpenVPN(in, fwconfig.OpenVPNUDP), u.OpenVPN(in, fwconfig.OpenVPNTCP), u.Suricata(in)}
+		u.OpenVPN(in, fwconfig.OpenVPNUDP), u.OpenVPN(in, fwconfig.OpenVPNTCP), u.Suricata(in), u.SuricataApp(in)}
 }
 
 type Options struct {
@@ -472,6 +495,10 @@ func Render(doc fwconfig.Document, opt Options) (*Bundle, error) {
 		}
 		if in.IDS != nil {
 			add(f.Suricata, SuricataConf(in, opt.Paths), 0o644, false)
+		}
+		if in.HasApps() {
+			add(f.SuricataApp, SuricataAppConf(in, f), 0o644, false)
+			add(f.SuricataAppRules(), SuricataAppRules(in), 0o644, false)
 		}
 		if in.ConntrackSync != nil {
 			add(f.Conntrackd, ConntrackdConf(in), 0o644, false)

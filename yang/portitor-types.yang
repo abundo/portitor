@@ -138,4 +138,35 @@ submodule portitor-types {
     type string;
     description "A name kept in lower case: a service's or a port's.";
   }
+
+  typedef application {
+    type enumeration {
+      enum "tls";
+      enum "http";
+      enum "http2";
+      enum "dns";
+      enum "ssh";
+      enum "smtp";
+      enum "imap";
+      enum "ftp";
+      enum "smb";
+      enum "dcerpc";
+      enum "nfs";
+      enum "krb5";
+      enum "snmp";
+      enum "sip";
+      enum "rdp";
+      enum "quic";
+      enum "mqtt";
+      enum "ntp";
+      enum "tftp";
+      enum "ike";
+      enum "pgsql";
+      enum "rfb";
+      enum "dhcp";
+      enum "telnet";
+      enum "unknown";
+    }
+    description "An application protocol Suricata identifies (fwconfig.Applications), or unknown: those it could not identify.";
+  }
 }

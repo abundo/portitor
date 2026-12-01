@@ -83,7 +83,7 @@ func TestIDSCopy(t *testing.T) {
 		t.Fatal("no accept rule in the sample")
 	}
 	nft := Nftables(in, nil, DefaultPaths())
-	copyLine := fmt.Sprintf("ct mark %d log group 65 comment \"ids\"\n\t\tct state established,related accept\n", id)
+	copyLine := fmt.Sprintf("ct mark and 0x00ffffff %d log group 65 comment \"ids\"\n\t\tct state established,related accept\n", id)
 	if strings.Count(nft, copyLine) != 3 {
 		t.Errorf("want the copy before established in input, forward and output:\n%s", nft)
 	}

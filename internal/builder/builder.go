@@ -449,6 +449,11 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 			if r.SynProxy {
 				rule.SynProxy = &fwconfig.SynProxy{MSS: r.SynProxyMSS, WScale: r.SynProxyWScale}
 			}
+			if len(r.Applications) > 0 {
+				// on-unknown has a default, which a rule without
+				// applications leaves out.
+				rule.Applications, rule.OnUnknown = []string(r.Applications), r.OnUnknown
+			}
 			// An unresolved name must not leave an emptier (wider) match.
 			if !failed {
 				in.Rules = append(in.Rules, rule)
@@ -906,6 +911,7 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 			}
 		}
 
+		in.AppFailClosed = mi.AppFailClosed
 		if mi.IdsEnabled {
 			in.IDS = &fwconfig.IDS{HomeNet: expand("instance "+mi.Name+": ids home net", objs.Prefixes, mi.IdsHomeNet)}
 			needRuleset = true

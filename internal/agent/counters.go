@@ -94,9 +94,12 @@ func parseCounters(out []byte, rules map[uint32]agentapi.RuleCounters, drops map
 			continue
 		}
 		c := rules[id]
-		if dir == render.CounterOrig {
+		switch dir {
+		case render.CounterOrig:
 			c.OrigPackets, c.OrigBytes = v.Packets, v.Bytes
-		} else {
+		case render.CounterAppDrop:
+			c.AppDropPackets, c.AppDropBytes = v.Packets, v.Bytes
+		default:
 			c.ReplyPackets, c.ReplyBytes = v.Packets, v.Bytes
 		}
 		rules[id] = c

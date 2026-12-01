@@ -381,7 +381,7 @@ func (v *validator) instance(in *Instance, ifaceOwner map[string]string) {
 		}
 		if r.Kind == RuleKindComment {
 			if len(r.InInterfaces)+len(r.OutInterfaces)+len(r.SrcAddrs)+len(r.DstAddrs) > 0 ||
-				r.Family != "" || len(r.Services) > 0 || r.Action != "" || r.Log || r.IDS || r.ID != 0 || r.RateLimit != "" || r.SynProxy != nil {
+				r.Family != "" || len(r.Services) > 0 || r.Action != "" || r.Log || r.IDS || len(r.Applications) > 0 || r.OnUnknown != "" || r.ID != 0 || r.RateLimit != "" || r.SynProxy != nil {
 				v.addf("%s: a comment has only a chain and a description", rp)
 			}
 			checkComment(v, rp, r.Description)
@@ -389,6 +389,9 @@ func (v *validator) instance(in *Instance, ifaceOwner map[string]string) {
 		}
 		if r.Kind != "" {
 			v.addf("%s: invalid kind %q", rp, r.Kind)
+		}
+		if r.ID > MaxRuleID {
+			v.addf("%s: id %d above %d", rp, r.ID, MaxRuleID)
 		}
 		if r.ID != 0 {
 			if v.ruleIDs[r.ID] {
@@ -428,6 +431,7 @@ func (v *validator) instance(in *Instance, ifaceOwner map[string]string) {
 		if r.IDS {
 			v.ruleIDS(rp, in, r)
 		}
+		v.ruleApps(rp, r)
 		checkComment(v, rp, r.Description)
 	}
 

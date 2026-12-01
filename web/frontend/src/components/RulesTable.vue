@@ -26,6 +26,7 @@ import { useRowDrag } from '@/composables/useRowDrag'
 import { useObjectStore } from '@/stores/objects'
 import { bytes } from '@/utils/bytes'
 import { autoDescription, autoService, serviceMatches } from '@/utils/services'
+import { applicationLabel } from '@/utils/applications'
 
 const props = defineProps({
   rows: { type: Array, required: true },
@@ -178,13 +179,24 @@ const search = ref('')
 const needle = computed(() => search.value.trim().toLowerCase())
 const searching = computed(() => needle.value !== '')
 const listText = (list) => (list ?? []).join(', ')
+// appTitle explains a rule's applications.
+const appTitle = (r) =>
+  `Applications: ${r.application.map(applicationLabel).join(', ')}; not identified: ${r.on_unknown || 'drop'}. ` +
+  'Any other application falls through to the rules below, and is dropped when none accepts it.'
+
 function searchCells(r) {
   if (isNote(r)) return { description: r.description }
   const cells = {
     src_addrs: listText(r.src_addrs),
     dst_addrs: listText(r.dst_addrs),
     services: listText(r.services),
-    action: [r.action, r.rate_limit, r.syn_proxy && 'syn proxy', r.ids && 'ids']
+    action: [
+      r.action,
+      r.rate_limit,
+      r.syn_proxy && 'syn proxy',
+      r.ids && 'ids',
+      ...(r.application ?? []),
+    ]
       .filter(Boolean)
       .join(' '),
     description: r.description,
@@ -600,8 +612,12 @@ function counterTitle(r) {
   return [
     line('In', 'orig', 'from the side that opened the connection'),
     line('Out', 'reply', 'of replies'),
+    c.app_drop_packets &&
+      `Dropped by application: ${c.app_drop_packets.toLocaleString()} packets of connections of another application`,
     'since the last deploy',
-  ].join('\n')
+  ]
+    .filter(Boolean)
+    .join('\n')
 }
 
 // Drop rows: invalid packets are dropped before the rules, what no rule
@@ -1197,6 +1213,16 @@ function onKeydown(event, index) {
                     :title="`Rate limit ${r.rate_limit}`"
                   />
                   <UBadge
+                    v-if="r.application?.length"
+                    color="info"
+                    variant="subtle"
+                    size="sm"
+                    icon="i-lucide-scan-search"
+                    :label="r.application.join(', ')"
+                    class="ml-1"
+                    :title="appTitle(r)"
+                  />
+                  <UBadge
                     v-if="r.ids"
                     color="neutral"
                     variant="subtle"
@@ -1231,6 +1257,9 @@ function onKeydown(event, index) {
                   <template v-if="counter(r)">
                     <div><span class="dir">in</span>{{ bytes(counter(r).orig_bytes) }}</div>
                     <div><span class="dir">out</span>{{ bytes(counter(r).reply_bytes) }}</div>
+                    <div v-if="counter(r).app_drop_packets" class="text-warning">
+                      <span class="dir">app</span>{{ counter(r).app_drop_packets.toLocaleString() }}
+                    </div>
                   </template>
                 </td>
               </tr>

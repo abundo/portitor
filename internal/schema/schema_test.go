@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/abundo/portitor/internal/fwconfig"
 )
 
 func TestLoad(t *testing.T) {
@@ -136,5 +138,22 @@ func TestMoved(t *testing.T) {
 	}
 	if vf.Moved("interface") != nil {
 		t.Error("interface moved")
+	}
+}
+
+// TestApplications holds the rule's applications in YANG to fwconfig's,
+// which numbers them in ct mark.
+func TestApplications(t *testing.T) {
+	root, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := root.Find("firewall/rules/rule/application")
+	if app == nil || app.Type == nil {
+		t.Fatal("no rule application leaf")
+	}
+	want := append(slices.Clone(fwconfig.Applications), fwconfig.AppUnknown)
+	if !slices.Equal(app.Type.Enums, want) {
+		t.Errorf("YANG applications %v, fwconfig %v", app.Type.Enums, want)
 	}
 }

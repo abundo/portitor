@@ -80,6 +80,10 @@ type Instance struct {
 	// IDS, when set, runs Suricata watching the instance's traffic and
 	// reporting alerts (ids.go).
 	IDS *IDS `json:"ids,omitempty"`
+	// AppFailClosed drops the connections of the rules with applications
+	// while Suricata doesn't run, instead of accepting them unidentified
+	// (app.go).
+	AppFailClosed bool `json:"app_fail_closed,omitempty"`
 	// Syslog, when set, sends the host's journal to remote syslog
 	// servers (rsyslog); the default instance's alone.
 	Syslog *Syslog `json:"syslog,omitempty"`
@@ -336,6 +340,11 @@ type Rule struct {
 	// IDS has the instance's IDS inspect the connections this accept rule
 	// lets in: a copy of each of their packets, both ways (ids.go).
 	IDS bool `json:"ids,omitempty"`
+	// Applications match the connection's application protocol
+	// (Applications, AppUnknown), identified by Suricata after its first
+	// packets (app.go); OnUnknown is what an unidentified one gets.
+	Applications []string `json:"applications,omitempty"`
+	OnUnknown    string   `json:"on_unknown,omitempty"`
 	// RateLimit names one of the instance's RateLimits, which limits or
 	// shapes the rule's traffic (RateLimit).
 	RateLimit string `json:"rate_limit,omitempty"`

@@ -9,6 +9,7 @@ type (
 	Status              = agentapi.Status
 	PendingStatus       = agentapi.PendingStatus
 	InstanceStatus      = agentapi.InstanceStatus
+	IDSInstanceStatus   = agentapi.IDSInstanceStatus
 	IfaceStatus         = agentapi.IfaceStatus
 	RouteStatus         = agentapi.RouteStatus
 	WGStatus            = agentapi.WGStatus

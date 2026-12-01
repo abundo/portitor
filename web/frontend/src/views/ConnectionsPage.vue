@@ -180,6 +180,11 @@ const rows = computed(() =>
       packets: c.packets + c.reply_packets,
       bytes: c.bytes + c.reply_bytes,
       rule: c.mark ? (ruleText.value[c.mark] ?? `#${c.mark}`) : '',
+      application: c.app_pending
+        ? c.application
+          ? `${c.application} (deciding)`
+          : 'identifying'
+        : (c.application ?? ''),
       timeout: c.timeout,
       start: c.start ? new Date(c.start * 1000).toISOString() : '',
     }
@@ -209,6 +214,9 @@ const columns = computed(() => [
   { id: 'packets', header: 'Packets' },
   { id: 'bytes', header: 'Bytes' },
   { accessorKey: 'rule', header: 'Rule' },
+  ...(rows.value.some((r) => r.application)
+    ? [{ accessorKey: 'application', header: 'Application' }]
+    : []),
   { id: 'start', header: 'Started' },
   { id: 'timeout', header: 'Expires in' },
 ])
@@ -223,8 +231,9 @@ const updated = computed(() => (snapshot.value ? clock(snapshot.value.time) : ''
           <div class="text-lg font-semibold">Connections</div>
           <p class="max-w-3xl text-sm text-muted">
             The connection tracking table of this virtual firewall, updated live, the largest
-            connections first. Rule is the rule that accepted the connection. Its VRFs share the
-            table; VRF is the one a connection came in on (or left by, from the firewall).
+            connections first. Rule is the rule that accepted the connection; Application, for a
+            rule with applications, the application protocol identified. Its VRFs share the table;
+            VRF is the one a connection came in on (or left by, from the firewall).
           </p>
         </div>
         <div class="flex flex-wrap items-end gap-3">

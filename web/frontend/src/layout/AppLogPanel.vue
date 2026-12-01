@@ -157,7 +157,6 @@ const idsLines = computed(() => ofVF(state.ids.lines, (a) => a.instance))
 const alertText = (a) =>
   [
     a.instance,
-    a.interface,
     severityLabel(a.severity),
     a.proto,
     a.app_proto,
@@ -413,7 +412,6 @@ onUnmounted(stop)
             <th>Time</th>
             <th>VF</th>
             <th>Severity</th>
-            <th>Interface</th>
             <th>Protocol</th>
             <th>Source</th>
             <th class="text-right">Port</th>
@@ -429,7 +427,6 @@ onUnmounted(stop)
             <td class="text-muted">{{ logTime(a.time) }}</td>
             <td>{{ a.instance }}</td>
             <td :class="severityClass(a.severity)">{{ severityLabel(a.severity) }}</td>
-            <td>{{ a.interface }}</td>
             <td>
               {{ a.app_proto && a.app_proto !== 'failed' ? `${a.proto}/${a.app_proto}` : a.proto }}
             </td>
@@ -442,7 +439,7 @@ onUnmounted(stop)
             <td class="text-right text-muted">{{ a.signature_id }}</td>
           </tr>
           <tr v-if="!alerts.length">
-            <td colspan="12" class="text-muted">
+            <td colspan="11" class="text-muted">
               {{
                 idsLines.length
                   ? 'No alerts match the filter'
