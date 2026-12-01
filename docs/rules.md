@@ -206,7 +206,9 @@ How it works, and what follows from it:
   not matched: with *accept tls to 10.0.0.5* first and *accept ssh to 10.0.0.5*
   after it, SSH to 10.0.0.5 is accepted by the second rule. When no rule after it
   accepts the connection, it is dropped, counted as *app* in the rule's counters
-  and logged as *app-drop* when the rule logs.
+  and logged as *app-drop* when the rule logs. This holds for port forwards too:
+  a port-forwarded connection that a rule with applications accepted is not let
+  through by the *port forwards* row when it turns out to be another application.
 - **Not identified:** Suricata gives up on a protocol it doesn't know.
   *If not identified* decides then: drop (the default) or accept. A connection
   that never sends data is never identified, and stays accepted.
@@ -214,6 +216,9 @@ How it works, and what follows from it:
   is TLS on 443 alone. A rule with applications matches TCP and UDP; ICMP and the
   other protocols go to the rules after it.
 - Accept rules in input and forward only, and not with a SYN proxy.
+- What the firewall's own services accept by themselves (DNS, DHCP or NTP turned on
+  for an interface) is accepted before the rules, so an input rule with applications
+  doesn't see it.
 - **When Suricata doesn't run** (a restart, a crash), the connections of these rules are accepted
   unidentified, or dropped with *Fail closed* (Firewall → IDS, Application
   matching). The connections waiting at that moment are accepted.

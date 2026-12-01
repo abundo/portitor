@@ -6,9 +6,11 @@
 Status: all decisions (D1-D6) made 2026-11-30 (see "Decisions" at the end).
 Phase 1 (IDS) built 2026-11-30 and tested on the lab cluster with Suricata 7.0.10
 (NFLOG one packet per message: batching loses packets; alerts verified through the
-agent's API); phase 2 built 2026-11-30 (render, agent, configuration, GUI; not yet
-run on the lab: see "As built (phase 2)" below, which overrides the sections before it
-where they differ).
+agent's API); phase 2 built 2026-11-30 and tested on the lab cluster 2026-12-01 with
+Suricata 7.0.10 (forward and input rules, the host and a virtual firewall, TCP and
+IPv4; fall-through, app-drop, fail-open, fail-closed, takeovers): see "As built
+(phase 2)" below, which overrides the sections before it where they differ. Not
+measured yet: the connection setup rate and Suricata's memory (see Costs).
 
 ## Goal
 
@@ -213,8 +215,10 @@ connection becomes pending after synproxy's handshake.
 
 The active host queues and decides. conntrackd sync carries `ct mark`, so a
 settled or dropped verdict survives a takeover. A connection pending during the
-takeover is unknown to the new active host's Suricata: it is fail-open until the
-pending timeout. Accept that, and document it.
+takeover is unknown to the new active host's Suricata, which takes it up midstream
+(`midstream: true`) and identifies it from the packets it then sees. Tested on the lab
+2026-12-01: a settled connection kept going through a takeover with no gap, and one
+pending (opened, nothing sent) was identified and settled by the new active host.
 
 ## Costs
 
@@ -299,10 +303,12 @@ Where the build differs from the design above:
   chain `app_after_<id>` is **the following rules rendered as they are**, not a
   `ct original` rewrite; an accept there takes the connection over
   (`ct mark set ct mark and 0x3f000000 or 0x40000000|<its id>`), a following rule with
-  applications matches when the stored application is one it allows, the port
-  forwards' accept settles it without a rule, and the end is the rule's app-drop
+  applications matches when the stored application is one it allows, and the end is the rule's app-drop
   (counter `rule_<id>_appdrop`, log action `app-drop`, TCP reset). Allowed:
-  `ct mark set ct mark xor 0xc0000000` (pending off, settled on).
+  `ct mark set ct mark xor 0xc0000000` (pending off, settled on). The port
+  forwards' accept is not in it, so a port forward through a rule with applications
+  is held to them (with it, SSH through a port forward passed a `tls` rule in the
+  lab).
 - **No `app-timeout`.** Unknown is Suricata's `app-layer-protocol:failed` alone, so
   fail-open stays fail-open; a connection that never sends data stays pending and
   accepted. The packet-count limit would need conntrack accounting and would turn

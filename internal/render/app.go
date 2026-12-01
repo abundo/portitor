@@ -155,8 +155,9 @@ func appQueueChains(b *strings.Builder, in *fwconfig.Instance) {
 // applications: the rules after it in its chain, matched on the packet
 // (one in the original direction, so the first packet's interfaces,
 // addresses and ports), where an accept takes the connection over
-// (writeRule's after), the port forwards' accept in forward, and last the
-// rule's app-drop.
+// (writeRule's after), and last the rule's app-drop. The port forwards'
+// accept is left out: a port-forwarded connection the rule's applications
+// don't allow is taken over by a later rule of the user's or dropped.
 func writeAppAfter(b *strings.Builder, in *fwconfig.Instance) {
 	idx := map[uint32]int{}
 	n := 0
@@ -182,9 +183,6 @@ func writeAppAfter(b *strings.Builder, in *fwconfig.Instance) {
 			if after && t.Chain == r.Chain {
 				writeRuleIn(b, pos-1, t, in, true)
 			}
-		}
-		if r.Chain == fwconfig.ChainForward {
-			fmt.Fprintf(b, "\t\tct status dnat ct mark set ct mark and %#x or %#x accept comment \"port forwards\"\n", AppMask, AppSettled)
 		}
 		line := []string{fmt.Sprintf("counter name %q", RuleCounter(r.ID, CounterAppDrop))}
 		if r.Log {

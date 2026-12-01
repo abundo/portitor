@@ -120,14 +120,13 @@ func TestAppFallThrough(t *testing.T) {
 		"ct mark and 0x3f000000 0x5000000 meta l4proto { tcp, udp } ip daddr 10.0.0.5 counter name \"rule_2_orig\" ct mark set ct mark and 0x3f000000 or 0x40000002 accept",
 		"ip saddr 192.0.2.0/24 counter name \"rule_4_orig\" drop",
 		"tcp dport 22 counter name \"rule_5_orig\" ct mark set ct mark and 0x3f000000 or 0x40000005 accept",
-		"ct status dnat ct mark set ct mark and 0x3f000000 or 0x40000000 accept",
 		"counter name \"rule_1_appdrop\" drop",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q in\n%s", want, body)
 		}
 	}
-	if strings.Contains(body, "rule_3_") || strings.Contains(body, "rule_1_orig") {
+	if strings.Contains(body, "ct status dnat") || strings.Contains(body, "rule_3_") || strings.Contains(body, "rule_1_orig") {
 		t.Errorf("another chain's rule, or the rule itself, in\n%s", body)
 	}
 }
