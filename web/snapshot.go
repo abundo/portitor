@@ -26,6 +26,12 @@ func (s *Server) takeSnapshot(ctx context.Context, files map[string][]byte, fix 
 	if err != nil {
 		return err
 	}
+	if s.webCert != nil {
+		if st, err := s.settings(); err == nil {
+			before := st.WebCertificateID
+			defer s.webCert.kickIfChanged(before)
+		}
+	}
 	tree := datastore.New(t.schema)
 	if err := tree.UnmarshalJSON(files["candidate.json"]); err != nil {
 		return restoreError("the backup's configuration: " + err.Error())

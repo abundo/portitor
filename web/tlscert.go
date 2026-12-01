@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -149,17 +150,7 @@ func (t *tlsCert) fetch(ctx context.Context) (chosen bool, err error) {
 	if inst == nil {
 		return true, errors.New("the chosen certificate's virtual firewall is not there")
 	}
-	a, _, err := t.s.instanceAgent(inst.Name)
-	if err != nil {
-		return true, err
-	}
-	ca, ok := a.(certAgent)
-	if !ok {
-		return true, errors.New("agent client cannot fetch certificates")
-	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
-	defer cancel()
-	f, err := ca.Certificate(ctx, inst.Name, cert.Name)
+	f, err := t.fromAgents(ctx, inst.Name, cert.Name)
 	if err != nil {
 		return true, fmt.Errorf("%s/%s: %w", inst.Name, cert.Name, err)
 	}
@@ -179,6 +170,53 @@ func (t *tlsCert) fetch(ctx context.Context) (chosen bool, err error) {
 		return true, err
 	}
 	return true, os.Rename(tmp, t.cache)
+}
+
+// fromAgents asks this host's agent for the certificate first: on a
+// cluster's standby it holds a copy of the active host's (the agents copy
+// them), so the standby serves the same certificate and keeps getting it
+// when the primary is gone. Then the agent of the firewall the virtual
+// firewall is on, if that is another.
+func (t *tlsCert) fromAgents(ctx context.Context, instance, name string) (*agentapi.CertificateFiles, error) {
+	var agents []agentAPI
+	var ids []uint
+	if fw, err := t.s.localFirewall(ctx); err == nil {
+		if a, _, err := t.s.firewallAgent(fw.ID); err == nil {
+			agents, ids = append(agents, a), append(ids, fw.ID)
+		}
+	}
+	if a, fw, err := t.s.instanceAgent(instance); err == nil && (fw == nil || !slices.Contains(ids, fw.ID)) {
+		agents = append(agents, a)
+	} else if err != nil && len(agents) == 0 {
+		return nil, err
+	}
+	var errs []error
+	for _, a := range agents {
+		ca, ok := a.(certAgent)
+		if !ok {
+			errs = append(errs, errors.New("agent client cannot fetch certificates"))
+			continue
+		}
+		cctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		f, err := ca.Certificate(cctx, instance, name)
+		cancel()
+		if err == nil {
+			return f, nil
+		}
+		errs = append(errs, err)
+	}
+	return nil, errors.Join(errs...)
+}
+
+// kickIfChanged fetches again when the chosen certificate is no longer
+// before's: a replica's copy or a restore changed the settings, which
+// reset() alone would not see.
+func (t *tlsCert) kickIfChanged(before *uint) {
+	st, err := t.s.settings()
+	if err != nil || equalPtr(before, st.WebCertificateID) {
+		return
+	}
+	t.reset()
 }
 
 // CertFingerprint is the SHA-256 of the first certificate in the PEM file
