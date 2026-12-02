@@ -141,7 +141,7 @@ async function remove() {
             <thead>
               <tr class="text-left text-muted">
                 <th class="py-1 pr-2 font-medium">Installed as</th>
-                <th class="py-1 pr-2 font-medium">portitor-config</th>
+                <th class="py-1 pr-2 font-medium">GUI</th>
                 <th class="py-1 pr-2 font-medium">Now</th>
                 <th class="py-1" />
               </tr>

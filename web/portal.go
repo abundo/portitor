@@ -105,7 +105,7 @@ func CheckPortalHA(ha *PortalHA) error {
 			return fmt.Errorf("%s: %w", h.Name, err)
 		}
 		if c.Fingerprint == "" {
-			return fmt.Errorf("%s: a firewall cluster's portitor-config is reached over https", h.Name)
+			return fmt.Errorf("%s: a firewall cluster's GUI is reached over https", h.Name)
 		}
 		h.URL, h.Fingerprint = c.URL, c.Fingerprint
 	}
@@ -175,7 +175,7 @@ func CheckPortalFirewall(f *PortalFirewall) error {
 	f.URL = strings.TrimRight(f.URL, "/")
 	u, err := url.Parse(f.URL)
 	if err != nil || u.Host == "" || u.User != nil || u.RawQuery != "" || (u.Path != "" && u.Path != "/") {
-		return fmt.Errorf("%s: url must be https://<host>:<port> of its portitor-config", f.Name)
+		return fmt.Errorf("%s: url must be https://<host>:<port> of its GUI", f.Name)
 	}
 	switch {
 	case u.Scheme == "https":
@@ -476,7 +476,7 @@ func (p *Portal) proxy(name string, target func() *url.URL, tr http.RoundTripper
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			slog.Warn("portal: portitor-config unreachable", "firewall", name, "err", err)
-			msg := fmt.Sprintf("firewall %s: portitor-config does not answer", name)
+			msg := fmt.Sprintf("firewall %s: its GUI does not answer", name)
 			if strings.HasPrefix(strings.TrimPrefix(r.URL.Path, prefix), "/api/") {
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(http.StatusBadGateway)

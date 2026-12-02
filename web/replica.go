@@ -294,9 +294,9 @@ func (s *Server) copyPrimary(ctx context.Context) error {
 		return err
 	}
 	if peer.URL == "" {
-		return fail(errors.New("the primary's portitor-config is not known: set its portitor-config URL and fingerprint under Firewalls, and commit"))
+		return fail(errors.New("the primary's GUI is not known: set its GUI URL and fingerprint under Firewalls, and commit"))
 	}
-	client, err := peerClient("the primary's portitor-config", peer.Fingerprint, time.Minute)
+	client, err := peerClient("the primary's GUI", peer.Fingerprint, time.Minute)
 	if err != nil {
 		return fail(err)
 	}
@@ -316,10 +316,10 @@ func (s *Server) copyPrimary(ctx context.Context) error {
 	res, err := get(replicaBundlePath)
 	if err == nil && res.StatusCode == http.StatusNotFound {
 		res.Body.Close()
-		return fail(errors.New("the primary's portitor-config is older than 1.0.0 and gives no copy this release can take: update the primary"))
+		return fail(errors.New("the primary's GUI is older than 1.0.0 and gives no copy this release can take: update the primary"))
 	}
 	if err != nil {
-		return fail(fmt.Errorf("the primary's portitor-config: %w", err))
+		return fail(fmt.Errorf("the primary's GUI: %w", err))
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
@@ -335,7 +335,7 @@ func (s *Server) copyPrimary(ctx context.Context) error {
 	case http.StatusOK:
 	default:
 		b, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
-		return fail(fmt.Errorf("the primary's portitor-config: HTTP %d %s", res.StatusCode, strings.TrimSpace(string(b))))
+		return fail(fmt.Errorf("the primary's GUI: HTTP %d %s", res.StatusCode, strings.TrimSpace(string(b))))
 	}
 	body, err := io.ReadAll(io.LimitReader(res.Body, backupMaxSize+1))
 	if err != nil {
@@ -401,7 +401,7 @@ func (s *Server) notifyReplica() {
 		return
 	}
 	go func() {
-		client, err := peerClient("the secondary's portitor-config", peer.Fingerprint, 10*time.Second)
+		client, err := peerClient("the secondary's GUI", peer.Fingerprint, 10*time.Second)
 		if err != nil {
 			slog.Warn("replica: notifying the secondary", "err", err)
 			return
@@ -433,7 +433,7 @@ func (s *Server) handleReplicaNotify(c *echo.Context) error {
 	replica, secret := r.known && r.replica, r.peer.Secret
 	r.mu.Unlock()
 	if !s.cfg.Local || !replica || secret == "" {
-		return errJSON(c, http.StatusConflict, "this portitor-config is not a replica")
+		return errJSON(c, http.StatusConflict, "this GUI is not a replica")
 	}
 	if subtle.ConstantTimeCompare([]byte(c.Request().Header.Get("Authorization")), []byte("Bearer "+secret)) != 1 {
 		slog.Warn("replica: refused a notification", "remote", c.RealIP())
@@ -455,7 +455,7 @@ const replicaCommitPath = "/ha/v1/commits/"
 // request has the pair's secret.
 func (s *Server) pairAuthorized(c *echo.Context) (bool, error) {
 	if !s.cfg.Local || s.isReplica() {
-		return false, errJSON(c, http.StatusConflict, "this portitor-config is not the primary's")
+		return false, errJSON(c, http.StatusConflict, "this GUI is not the primary's")
 	}
 	fws, err := s.rec.Firewalls()
 	if err != nil {

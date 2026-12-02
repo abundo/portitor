@@ -93,7 +93,7 @@ async function add() {
             The firewall installed from the ISO with role secondary, at its management address.
           </template>
           <template v-else>The firewall installed as the cluster's primary.</template>
-          Portitor logs in over SSH to read its portitor-config's address and certificate. The
+          Portitor logs in over SSH to read its GUI's address and certificate. The
           credentials are not kept.
         </p>
         <SshFields v-model="ssh" :host-key="hostKey" :what="`The ${role}`" />

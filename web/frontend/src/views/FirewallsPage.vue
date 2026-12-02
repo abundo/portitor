@@ -194,25 +194,25 @@ const fields = [
     key: 'agent_url',
     label: 'Agent URL',
     placeholder: 'https://192.168.1.1:8443',
-    hint: "Its address on the network, which its cluster peer and the witness use too: in a cluster, its management address (not 127.0.0.1). portitor-config reaches its own host's agent at the agent_url in its config.yaml.",
+    hint: "Its address on the network, which its cluster peer and the witness use too: in a cluster, its management address (not 127.0.0.1). The GUI reaches its own host's agent at the agent_url in its config.yaml.",
   },
   {
     key: 'ha_witness',
     label: 'Cluster witness',
     type: 'select',
     items: [
-      { label: "This firewall's portitor-config", value: 'local' },
+      { label: "This firewall's GUI", value: 'local' },
       { label: 'External: portitor-manager on a third host', value: 'external' },
     ],
     show: isPrimary,
-    hint: "The cluster's third vote, which a standby needs to become active when it can't hear its peer. This firewall's portitor-config goes down with this firewall: when it is lost, nothing takes over by itself (see the cluster runbook). An external witness (portitor-manager on a third host on the management network) gets the witness string below, and the cluster fails over by itself; commit after changing this.",
+    hint: "The cluster's third vote, which a standby needs to become active when it can't hear its peer. This firewall's GUI goes down with this firewall: when it is lost, nothing takes over by itself (see the cluster runbook). An external witness (portitor-manager on a third host on the management network) gets the witness string below, and the cluster fails over by itself; commit after changing this.",
   },
   {
     key: 'ha_preempt',
     label: 'Primary takes over again',
     type: 'switch',
     show: isPrimary,
-    hint: 'When the secondary is active and this primary is back and healthy for 30 s, the secondary hands over to it. The configuration is edited on the primary: while the secondary is active its portitor-config is a read-only replica. Commit after changing this.',
+    hint: 'When the secondary is active and this primary is back and healthy for 30 s, the secondary hands over to it. The configuration is edited on the primary: while the secondary is active its GUI is a read-only replica. Commit after changing this.',
   },
   {
     key: 'witness_string',
@@ -222,14 +222,14 @@ const fields = [
   },
   {
     key: 'config_url',
-    label: 'portitor-config URL',
+    label: 'GUI URL',
     placeholder: 'https://192.168.1.1:8444',
     show: (f) => !!f.ha_primary_id || instStore.firewalls.some((x) => x.ha_primary_id === f.id),
-    hint: "This firewall's portitor-config as its cluster peer reaches it. The secondary copies the primary's configuration from there, and either takes it over when promoted.",
+    hint: "This firewall's GUI as its cluster peer reaches it. The secondary copies the primary's configuration from there, and either takes it over when promoted.",
   },
   {
     key: 'config_fingerprint',
-    label: 'portitor-config fingerprint',
+    label: 'GUI fingerprint',
     show: (f) => !!f.ha_primary_id || instStore.firewalls.some((x) => x.ha_primary_id === f.id),
     hint: 'Pins its certificate (SHA-256 of its tls_cert): portitor-config fingerprint on that host.',
   },
@@ -251,7 +251,7 @@ const fields = [
   <div class="space-y-6">
     <CrudPage
       title="Firewalls"
-      description="This firewall and its cluster secondary, each through its agent: portitor-config deploys to its own firewall and its secondary only. portitor-agent init on a host prints its agent's token and certificate fingerprint. The firewall's host is a virtual firewall of its own."
+      description="This firewall and its cluster secondary, each through its agent: the GUI deploys to its own firewall and its secondary only. portitor-agent init on a host prints its agent's token and certificate fingerprint. The firewall's host is a virtual firewall of its own."
       :api="firewalls"
       shared
       noun="firewall"

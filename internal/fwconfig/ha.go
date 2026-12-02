@@ -322,7 +322,7 @@ func (v *validator) ha(h *HA) {
 	}
 	if h.PeerConfig != "" {
 		if u, err := url.Parse(h.PeerConfig); err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
-			v.addf("cluster: peer config must be the other host's portitor-config URL (https://<address>:<port>)")
+			v.addf("cluster: peer config must be the other host's GUI URL (https://<address>:<port>)")
 		}
 		if !haFingerprintRe.MatchString(h.PeerConfigFingerprint) {
 			v.addf("cluster: peer config fingerprint must be 64 lowercase hex characters")

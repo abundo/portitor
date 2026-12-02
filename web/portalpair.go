@@ -139,7 +139,7 @@ func (p *Portal) AddHAHost(ctx context.Context, req HAHostRequest) (*HAHostResul
 				// portal could not see (a portitor-config without GET
 				// /api/pair). Taken as it is.
 				done.Connected = true
-				done.Warning = "the secondary is in a cluster already, so it was added as it is; the portal could not confirm the cluster (update portitor-config on both hosts)"
+				done.Warning = "the secondary is in a cluster already, so it was added as it is; the portal could not confirm the cluster (update Portitor on both hosts)"
 			case err != nil:
 				return nil, err
 			default:
@@ -178,7 +178,7 @@ func readPortalInfo(c *sshConn, addr, user string) (*PortalFirewall, error) {
 		return nil, fmt.Errorf("portitor-config portal-info: unexpected answer: %w", err)
 	}
 	if !info.TLS {
-		return nil, errors.New("portitor-config serves plain HTTP there: a firewall cluster needs its tls_cert")
+		return nil, errors.New("the firewall's GUI serves plain HTTP there: a firewall cluster needs its tls_cert")
 	}
 	return &PortalFirewall{URL: "https://" + net.JoinHostPort(addr, strconv.Itoa(info.Port)), Fingerprint: info.Fingerprint}, nil
 }

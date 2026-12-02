@@ -60,7 +60,7 @@ const columns = computed(() => [
     },
   },
   { field: 'version', headerName: 'Version', maxWidth: 140 },
-  { field: 'url', headerName: 'portitor-config', minWidth: 180 },
+  { field: 'url', headerName: 'GUI', minWidth: 180 },
   { field: 'description', headerName: 'Description' },
 ])
 

@@ -60,14 +60,14 @@ func ReadSecondaryInfo(s *Server, cfg *Config) (*SecondaryInfo, error) {
 	}
 	fw := fws[0]
 	if fw.AgentToken == "" || fw.AgentFingerprint == "" {
-		return nil, errors.New("this host's portitor-config has no agent yet (portitor-config set-agent)")
+		return nil, errors.New("this host's GUI has no agent yet (portitor-config set-agent)")
 	}
 	pi, err := ReadPortalInfo(cfg)
 	if err != nil {
 		return nil, err
 	}
 	if !pi.TLS {
-		return nil, errors.New("portitor-config serves plain HTTP here: the cluster needs its tls_cert")
+		return nil, errors.New("the GUI serves plain HTTP here: the cluster needs its tls_cert")
 	}
 	agentPort := 0
 	if u, err := url.Parse(fw.AgentURL); err == nil {
@@ -143,7 +143,7 @@ func AddSecondary(ctx context.Context, s *Server, info SecondaryInfo, externalWi
 		}
 	}
 	if own == nil {
-		return errors.New("no firewall in portitor-config")
+		return errors.New("no firewall in the configuration")
 	}
 	for _, f := range fws {
 		if f.HAPrimaryID != nil && *f.HAPrimaryID == *own {

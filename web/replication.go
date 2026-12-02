@@ -204,7 +204,7 @@ func (s *Server) reportCopy(ctx context.Context, copyErr error) {
 	if peer.URL == "" || peer.Secret == "" {
 		return
 	}
-	client, err := peerClient("the primary's portitor-config", peer.Fingerprint, 10*time.Second)
+	client, err := peerClient("the primary's GUI", peer.Fingerprint, 10*time.Second)
 	if err != nil {
 		return
 	}

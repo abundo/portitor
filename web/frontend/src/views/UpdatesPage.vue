@@ -216,7 +216,7 @@ async function install(r) {
   if (
     !(await ask({
       title: r.broken ? 'Install a broken release' : 'Update',
-      message: `${warning}${what} Portitor ${r.tag}${r.broken ? ' anyway' : ''}? The agent and portitor-config restart; the GUI is away for a moment.`,
+      message: `${warning}${what} Portitor ${r.tag}${r.broken ? ' anyway' : ''}? The agent and the GUI restart; the GUI is away for a moment.`,
     }))
   )
     return
@@ -278,15 +278,15 @@ async function reboot() {
             variant="subtle"
             icon="i-lucide-triangle-alert"
             title="Reload the page"
-            description="The update has not finished after 5 minutes, or portitor-config did not come back with a new version. Reload the page (Ctrl+R / Cmd+R) to load the GUI that is running now, and check the update's output below."
+            description="The update has not finished after 5 minutes, or the GUI did not come back with a new version. Reload the page (Ctrl+R / Cmd+R) to load the GUI that is running now, and check the update's output below."
           />
         </div>
         <div v-else class="flex items-center gap-3 text-sm">
           <UIcon name="i-lucide-loader-circle" class="size-5 animate-spin" />
           <span v-if="updating?.reloading">Reloading…</span>
           <span v-else-if="updating?.webOnFirewall"
-            >Installing; the agent and portitor-config restart. The page reloads by itself once
-            portitor-config is back.</span
+            >Installing; the agent and the GUI restart. The page reloads by itself once
+            the GUI is back.</span
           >
           <span v-else>Installing; the agent restarts.</span>
         </div>
@@ -410,7 +410,7 @@ async function reboot() {
       <div class="card">
         <div class="mb-1 text-lg font-semibold">Portitor</div>
         <div class="mb-3 space-y-0.5 text-sm text-muted">
-          <div v-if="web">portitor-config {{ web.version }} (this GUI)</div>
+          <div v-if="web">GUI {{ web.version }}</div>
           <div v-for="(v, k) in installed" :key="k">portitor-{{ k }} {{ v }} on the firewall</div>
         </div>
         <UAlert
@@ -422,7 +422,7 @@ async function reboot() {
         />
         <template v-else>
           <p v-if="sys.releases" class="mb-3 text-sm text-muted">
-            This updates the firewall: its agent and portitor-config. A portitor-manager that serves
+            This updates the firewall: its agent and its GUI. A portitor-manager that serves
             this GUI from another host is updated with
             <code class="font-mono">install.py</code> on its own host.
           </p>

@@ -223,7 +223,7 @@ func (t *tlsCert) kickIfChanged(before *uint) {
 // path, hex: what portitor-manager and the HA peer pin.
 func CertFingerprint(path string) (string, error) {
 	if path == "" {
-		return "", errors.New("no tls_cert: portitor-config serves plain HTTP, which portitor-manager reaches on this host only")
+		return "", errors.New("no tls_cert: the GUI serves plain HTTP, which portitor-manager reaches on this host only")
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

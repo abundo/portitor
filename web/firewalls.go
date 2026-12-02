@@ -52,11 +52,11 @@ func checkFirewallFields(f *models.Firewall) error {
 	f.NewAgentToken = ""
 	f.ConfigURL = strings.TrimRight(strings.TrimSpace(f.ConfigURL), "/")
 	if f.ConfigURL != "" && !strings.HasPrefix(f.ConfigURL, "https://") {
-		return bad("portitor-config URL must start with https://")
+		return bad("GUI URL must start with https://")
 	}
 	f.ConfigFingerprint = normalizeFingerprint(f.ConfigFingerprint)
 	if f.ConfigFingerprint != "" && len(f.ConfigFingerprint) != 64 {
-		return bad("portitor-config fingerprint must be 64 hex characters (SHA-256)")
+		return bad("GUI fingerprint must be 64 hex characters (SHA-256)")
 	}
 	switch f.HAWitness {
 	case "":
@@ -74,7 +74,7 @@ func checkFirewallFields(f *models.Firewall) error {
 // (Local) has its own firewall and its HA secondary alone.
 func (s *Server) prepareFirewall(v *confview.View, f, old *models.Firewall) error {
 	if old == nil && f.HAPrimaryID == nil && slices.ContainsFunc(v.Firewalls, func(o models.Firewall) bool { return o.HAPrimaryID == nil }) {
-		return bad("portitor-config deploys to its own firewall (and its cluster secondary); other firewalls are a manager's")
+		return bad("the GUI deploys to its own firewall (and its cluster secondary); other firewalls are a manager's")
 	}
 	if err := checkFirewallFields(f); err != nil {
 		return err

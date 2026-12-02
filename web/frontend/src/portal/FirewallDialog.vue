@@ -119,7 +119,7 @@ async function remove() {
       <form id="firewall-form" class="space-y-3" @submit.prevent="found ? save() : connect()">
         <template v-if="!found">
           <p class="text-sm text-muted">
-            Portitor logs in to the firewall over SSH once to read its portitor-config's address and
+            Portitor logs in to the firewall over SSH once to read its GUI's address and
             certificate fingerprint. The credentials are not kept.
           </p>
           <SshFields v-model="ssh" :host-key="hostKey" what="The firewall" />
@@ -131,7 +131,7 @@ async function remove() {
           <UFormField :ui="inlineField" label="Description">
             <UInput v-model="form.description" class="w-full" autocomplete="off" />
           </UFormField>
-          <UFormField :ui="inlineField" label="portitor-config URL" required>
+          <UFormField :ui="inlineField" label="GUI URL" required>
             <UInput v-model="form.url" class="w-full" placeholder="https://192.0.2.1:8444" />
           </UFormField>
           <UFormField

@@ -125,7 +125,7 @@ func pairSummary(names [2]string, sts [2]*agentapi.HAStatus, witness string, cp 
 
 	switch {
 	case witness != models.HAWitnessExternal:
-		add("witness", checkWarn, "the witness is the primary's portitor-config: losing the primary takes a step by hand")
+		add("witness", checkWarn, "the witness is the primary's GUI: losing the primary takes a step by hand")
 	case act >= 0 && sts[act] != nil && !recent(sts[act].WitnessSeen, now, haWitnessQuiet):
 		add("witness", checkWarn, "the witness has not voted for %s lately: a failover would take a step by hand", names[act])
 	case act >= 0:

@@ -152,7 +152,7 @@ func (s *Server) witnessString(fw *models.Firewall) (string, error) {
 	}
 	sec := *secp
 	if fw.HAWitness != models.HAWitnessExternal || fw.HAWitnessSecret == "" {
-		return "", bad("the cluster's witness is its portitor-config: set cluster witness to external first")
+		return "", bad("the cluster's witness is its own GUI: set cluster witness to external first")
 	}
 	w := WitnessPair{Pair: fw.Name, Secret: fw.HAWitnessSecret}
 	for _, h := range []models.Firewall{*fw, sec} {
