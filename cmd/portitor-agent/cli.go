@@ -404,15 +404,15 @@ func addActions(root *cobra.Command, client func() *agentclient.Client, instance
 	haActive.Flags().IntVar(&minutes, "minutes", 60, "how long")
 	haSwitchover := &cobra.Command{
 		Use:   "switchover",
-		Short: "Move the traffic to the standby (on the active firewall)",
-		Long:  "The active firewall hands over to its standby, which becomes active at once.",
+		Short: "Move the traffic to the other firewall (on the active firewall)",
+		Long:  "The active firewall hands over to the other firewall of the cluster, which becomes active at once; this one becomes the standby.",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return call(cmd, func(ctx context.Context, c *agentclient.Client) error {
 				if err := c.HASwitchover(ctx); err != nil {
 					return err
 				}
-				fmt.Fprintln(cmd.OutOrStdout(), "Handing over to the standby.")
+				fmt.Fprintln(cmd.OutOrStdout(), "Handing over to the other firewall; this one becomes the standby.")
 				return nil
 			})
 		},
