@@ -257,6 +257,8 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 			fmt.Fprintf(b, "\t\tip daddr %s %s accept %s\n", t.Remote, tunnel6in4Proto, comment("auto", Tunnel6in4Service+" "+ifc.Name))
 		}
 	}
+	// IKE and ESP to the IPsec peers.
+	writeIPsecOutput(b, in)
 	// VXLAN packets to the remote VTEPs (any, with EVPN and no remotes).
 	for _, ifc := range in.VXLANs() {
 		fmt.Fprintf(b, "\t\t%s accept %s\n", vxlanOutputMatch(ifc.VXLAN), comment("auto", VXLANService+" "+ifc.Name))
@@ -812,6 +814,8 @@ func AutoInputRules(in *fwconfig.Instance) []AutoRule {
 	}
 	// OpenVPN clients on its listen interface.
 	out = append(out, openVPNAutoRule(in)...)
+	// IKE and ESP from the IPsec peers.
+	out = append(out, ipsecAutoInput(in)...)
 	// 6in4 packets from the tunnel servers.
 	for _, ifc := range in.Interfaces {
 		if t := tunnelOf(ifc); t != nil {
@@ -1089,6 +1093,8 @@ func (r AutoRule) match(iif string) string {
 		parts = append(parts, vrrpProto)
 	case Tunnel6in4Service:
 		parts = append(parts, tunnel6in4Proto)
+	case ipsecESP:
+		parts = append(parts, "meta l4proto esp")
 	case TunnelBrokerPingService:
 		parts = append(parts, "ip daddr @"+TunnelBrokerPingSet+" icmp type echo-request")
 	case "icmp":

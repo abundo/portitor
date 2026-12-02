@@ -1780,12 +1780,84 @@ type OpenVPNClient struct {
 	Source      string    `json:"source,omitempty"`
 }
 
+// IPsecResponse is the state of the instances' IPsec tunnels (GET
+// /v1/ipsec), from each charon's VICI socket.
+type IPsecResponse struct {
+	Instances []IPsecInstance `json:"instances"`
+}
+
+// IPsecInstance is one instance's charon: its error when it can't be
+// asked, and its IKE SAs.
+type IPsecInstance struct {
+	Instance string    `json:"instance"`
+	Error    string    `json:"error,omitempty"`
+	SAs      []IPsecSA `json:"sas"`
+}
+
+// IPsecSA is an IKE SA: its tunnel (the ipsec interface, named after its
+// connection), the ends, the algorithms and its IPsec SAs. Established and
+// Rekey are seconds: since it was set up, and to its rekeying.
+type IPsecSA struct {
+	ID         string `json:"id"`
+	Interface  string `json:"interface"`
+	State      string `json:"state"`
+	LocalHost  string `json:"local_host"`
+	LocalID    string `json:"local_id"`
+	RemoteHost string `json:"remote_host"`
+	RemoteID   string `json:"remote_id"`
+	// User is a remote-access client's: who logged in (its EAP identity,
+	// or its certificate's CN), and VirtualIPs its addresses.
+	User        string         `json:"user,omitempty"`
+	VirtualIPs  []string       `json:"virtual_ips,omitempty"`
+	Algorithms  string         `json:"algorithms,omitempty"`
+	Established int64          `json:"established"`
+	Rekey       int64          `json:"rekey"`
+	Children    []IPsecChildSA `json:"children"`
+}
+
+// IPsecChildSA is an IPsec SA: its traffic selectors, algorithm and
+// traffic since it was installed.
+type IPsecChildSA struct {
+	ID         string   `json:"id"`
+	State      string   `json:"state"`
+	Algorithm  string   `json:"algorithm,omitempty"`
+	Encap      bool     `json:"encap,omitempty"`
+	LocalTS    []string `json:"local_ts"`
+	RemoteTS   []string `json:"remote_ts"`
+	BytesIn    uint64   `json:"bytes_in"`
+	BytesOut   uint64   `json:"bytes_out"`
+	PacketsIn  uint64   `json:"packets_in"`
+	PacketsOut uint64   `json:"packets_out"`
+	Installed  int64    `json:"installed"`
+}
+
 // OpenVPNCA is the CA a client of an instance's OpenVPN server trusts:
 // the root of the server certificate's chain, and the name it verifies
 // (the certificate's CN).
 type OpenVPNCA struct {
 	CA         string `json:"ca"`
 	CommonName string `json:"common_name"`
+}
+
+// IPsecCA is what a client of a remote-access IPsec tunnel needs: the
+// server's IKE identity (the name to connect to and check), and the CA of
+// its certificate's chain when it is self-signed (empty: a system CA).
+type IPsecCA struct {
+	Identity string `json:"identity"`
+	CA       string `json:"ca,omitempty"`
+}
+
+// IPsecResetRequest ends an IPsec tunnel's SAs: all of them, or a
+// remote-access user's.
+type IPsecResetRequest struct {
+	Instance  string `json:"instance"`
+	Interface string `json:"interface"`
+	User      string `json:"user,omitempty"`
+}
+
+// IPsecResetResponse says how many IKE SAs ended.
+type IPsecResetResponse struct {
+	Ended int `json:"ended"`
 }
 
 // DirectoryLoginsResponse are the OpenVPN logins, through the directory,

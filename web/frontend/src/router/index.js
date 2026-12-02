@@ -63,6 +63,7 @@ const router = createRouter({
         { path: 'dhcp', component: () => import('@/views/DhcpPage.vue') },
         { path: 'wireguard', component: () => import('@/views/WireguardPage.vue') },
         { path: 'openvpn', component: () => import('@/views/OpenvpnPage.vue') },
+        { path: 'ipsec', component: () => import('@/views/IpsecPage.vue') },
         { path: 'dns-update', redirect: '/dns' },
         { path: 'certificates', component: () => import('@/views/CertificatesPage.vue') },
         { path: 'acme-proxy', redirect: { path: '/certificates', query: { tab: 'proxy' } } },

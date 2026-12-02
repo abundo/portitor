@@ -128,6 +128,7 @@ export const api = {
     http.get('/agent/syslog', { params: { firewall_id: firewallId } }).then((r) => r.data),
   agentNat64: () => http.get('/agent/nat64').then((r) => r.data),
   agentOpenvpn: () => http.get('/agent/openvpn').then((r) => r.data),
+  agentIpsec: () => http.get('/agent/ipsec').then((r) => r.data),
   reorderDirectoryServers: (ids) => http.post('/directory/servers/reorder', { ids }),
   testDirectoryServer: (body) => http.post('/directory/servers/test', body).then((r) => r.data),
   browseDirectoryServer: (id, dn) =>

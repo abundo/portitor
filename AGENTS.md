@@ -365,7 +365,9 @@ rows (`confview`) are a view that code reads, never edits.
   their `ifb-<name>` devices (`fwconfig.IFBName`; interface names may not start
   with `ifb-`), and the VRRP macvlan devices (`fwconfig.VRRPDevices`; names may not
   start with `vrrp4-` or `vrrp6-`), the OpenVPN tun devices (an adaptive server's TCP
-  one is `fwconfig.OpenVPNTCPDevice`; names may not start with `ovt-`), and the Jool instance `fwconfig.JoolInstance` in
+  one is `fwconfig.OpenVPNTCPDevice`; names may not start with `ovt-`), the xfrm
+  devices of the ipsec interfaces and, through each instance's charon, the XFRM
+  state and policies in its namespaces, and the Jool instance `fwconfig.JoolInstance` in
   each namespace, its loop devices (`n64-*`) and the `ip rule`s with protocol 99
   (NAT64's IPv4 ones, the VRF source rules at `agent.VRFSourcePref`, the policy
   routes' at `fwconfig.PolicyRouteTable(i)` and an HA pair's at 1000-1002), the
@@ -739,6 +741,49 @@ the certificate portitor-config serves, chosen under Settings
   from `Paths.CertificateDir`; the client config's CA is the chain's root
   (`GET /v1/openvpn/<instance>/ca`). A bundle leaves the required role out (the
   roles are the installation's).
+- **IPsec** (`fwconfig/ipsec.go`, `render/ipsec.go`, `internal/agent/ipsec.go`,
+  `internal/agent/vici.go`, `builder/ipsec.go`, VPN → IPsec; design
+  `dev/design-ipsec.md`): route-based only. An interface of kind `ipsec` is an
+  xfrm device (`netstate.go`) on its `Underlay`, bound by `IfID` (the builder's: the
+  interface's entry id, so one tunnel's change never recreates another's device)
+  to its connection in the instance's `swanctl.conf`, which carries the same
+  `if_id`: only what is routed to the device is encrypted. Its settings are `vpn
+  ipsec <interface>` (`px:same-row-as`, `ipsec_*` columns; the peer's CA is a firewall
+  certificate authority by name, copied into the document as `CACert`). charon is
+  `charon-systemd` (no pid file) under `portitor-strongswan@<instance>` for every
+  instance, the default one's too (`Units.StrongSwan`; the distribution's
+  `strongswan.service` masked), with the instance's `strongswan.conf` (routes and
+  virtual addresses off: the agent's) and `swanctl.conf` (a `Secret` file: the
+  pre-shared keys), loaded by `swanctl --load-all` over the VICI socket
+  (`InstanceFiles.StrongSwanVICI`); a changed `strongswan.conf` restarts it, the SAs of
+  a tunnel taken out are ended (`endStaleIPsec`). Auto rules "ipsec <name>": UDP 500
+  and 4500 and ESP on the underlay, from and to the peer when it is an address. The
+  status is `GET /v1/ipsec` from VICI `list-sas` (`agentapi.IPsecResponse`), the
+  state's `ipsec` list. The certificates' keys are linked by the agent into
+  swanctl's `private/` beside `swanctl.conf` (`linkIPsecKeys`; swanctl's `secrets`
+  can't name a key file), and every commit loads with `--load-all --clear` (`--clear` drops the old certificate); a certificate renewed outside a commit is loaded the same way within a minute (`ipsecCertLoop`). On an HA takeover the tunnels that start always are set up at once (`ipsecTakeover`). The tunnel's action `reset` ends its SAs, or a user's (`POST /v1/ipsec/reset`, `Agent.ResetIPsec`, on the firewall and its secondary). Remote access
+  (`IPsec.Mode` `remote-access`, `IPsecServer`; one per instance): the clients get the
+  rest of the interface's prefixes (`IPsecPool`: the interface's address is the
+  first), so the connected route reaches them. Password logins are EAP-GTC, or EAP-TTLS with PAP inside
+  (`radius/ttls.go`: `crypto/tls` over the EAP fragments, TLS 1.2, the tunnel's
+  certificate, the inner user the outer identity), which
+  charon's eap-radius passes to the agent's RADIUS server (`internal/radius`, from
+  factum2; `internal/agent/ipsecradius.go`: a UDP socket on 127.0.0.1:18129 in the
+  instance's namespace, the secret `<state_dir>/ipsec-radius.secret` rendered from
+  `Options.IPsecRADIUS`, so `strongswan.conf` is then a `Secret` file), checked by
+  `vpnAuth.login` (shared with OpenVPN; the TOTP code is the password's last six
+  digits); a retransmit is answered from a cache, never checked again. Certificate
+  logins: one connection per allowed user (`<iface>-cert<n>`, `id "<user>"`,
+  `IPsecServer.CertUsers`), so charon refuses anyone else; certificates are made by
+  the tunnel's GUI action `user-certificate` (PKCS#12, or a `.sswan` or Apple profile with it; the user's name a subjectAltName and the client's identity; global admins), and password logins' client profiles by its GUI action `client-profile` (`web/ipsecprofile.go`: Windows PowerShell, `.sswan`, Apple `.mobileconfig` with MS-CHAPv2 only; the server's identity and private CA from the agent's `GET /v1/ipsec/<instance>/<interface>/ca`). A commit ends
+  the sessions of users no longer allowed (`endStaleIPsec`, `ipsecSAAllowed`).
+  EAP-MSCHAPv2 (`IPsecServer.MSCHAPv2`, for directory users; local users get GTC
+  first, a Nak picks the other) is checked at an AD domain controller over NETLOGON
+  by the directory server's computer account (`LDAPServer.MachineAccount`,
+  `ldapauth.VerifyMSCHAPv2`, `MSV1_0_ALLOW_MSVCHAPV2` set), each check in a process
+  of its own (`portitor-agent netlogon-verify`, JSON on stdin: go-msrpc keeps the
+  credential process-wide), the role by the user's groups (`ldapauth.Lookup`); the
+  Access-Accept carries the MPPE keys (RFC 3079/2548) that are IKEv2's MSK.
 - **Directory** (`web/directory.go`, `internal/ldapauth`, Admin → Directory, from
   factum2): the users, roles and the OpenLDAP/AD servers (the global list `ldap-server`
   of the tree, in its order; `directoryServers()`, a `treeResource` committed on

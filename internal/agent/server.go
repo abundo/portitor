@@ -147,6 +147,9 @@ func (a *Agent) routes() *http.ServeMux {
 	mux.HandleFunc("GET /v1/nat64", func(w http.ResponseWriter, r *http.Request) {
 		writeJSONResponse(w, http.StatusOK, a.NAT64(r.Context()))
 	})
+	mux.HandleFunc("GET /v1/ipsec", func(w http.ResponseWriter, r *http.Request) {
+		writeJSONResponse(w, http.StatusOK, a.IPsec(r.Context()))
+	})
 	mux.HandleFunc("GET /v1/openvpn", func(w http.ResponseWriter, r *http.Request) {
 		writeJSONResponse(w, http.StatusOK, a.OpenVPN(r.Context()))
 	})
@@ -156,6 +159,14 @@ func (a *Agent) routes() *http.ServeMux {
 	})
 	mux.HandleFunc("GET /v1/openvpn/{instance}/ca", func(w http.ResponseWriter, r *http.Request) {
 		ca, err := a.OpenVPNCA(r.PathValue("instance"))
+		if err != nil {
+			writeError(w, http.StatusNotFound, err)
+			return
+		}
+		writeJSONResponse(w, http.StatusOK, ca)
+	})
+	mux.HandleFunc("GET /v1/ipsec/{instance}/{interface}/ca", func(w http.ResponseWriter, r *http.Request) {
+		ca, err := a.IPsecCA(r.PathValue("instance"), r.PathValue("interface"))
 		if err != nil {
 			writeError(w, http.StatusNotFound, err)
 			return
@@ -284,6 +295,18 @@ func (a *Agent) routes() *http.ServeMux {
 		var req agentapi.DNSBlocklistRequest
 		if decode(w, r, &req) {
 			writeStarted(w, req.Name, a.RefreshDNSBlocklist(req.Instance, req.Name))
+		}
+	})
+	mux.HandleFunc("POST /v1/ipsec/reset", func(w http.ResponseWriter, r *http.Request) {
+		var req agentapi.IPsecResetRequest
+		if decode(w, r, &req) {
+			slog.Info("api: ipsec reset", "instance", req.Instance, "interface", req.Interface, "user", req.User, "remote", r.RemoteAddr)
+			n, err := a.ResetIPsec(r.Context(), req.Instance, req.Interface, req.User)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, err)
+				return
+			}
+			writeJSONResponse(w, http.StatusOK, agentapi.IPsecResetResponse{Ended: n})
 		}
 	})
 	mux.HandleFunc("POST /v1/certificates/renew", func(w http.ResponseWriter, r *http.Request) {

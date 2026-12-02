@@ -36,6 +36,18 @@ type LDAPServer struct {
 	// UserFilter finds the user, %s the escaped name.
 	UserFilter string `json:"user_filter"`
 	AttrGroups string `json:"attr_groups,omitempty"`
+	// MachineAccount, MachinePassword and MachineDomain are Active
+	// Directory's computer account, which checks MS-CHAPv2 logins at the
+	// domain controller (NETLOGON).
+	MachineAccount  string `json:"machine_account,omitempty"`
+	MachinePassword string `json:"machine_password,omitempty" secret:"true"`
+	MachineDomain   string `json:"machine_domain,omitempty"`
+}
+
+// MSCHAPv2 reports whether the server checks MS-CHAPv2 logins: an Active
+// Directory server with its computer account.
+func (l LDAPServer) MSCHAPv2() bool {
+	return l.ServerType == "ad" && l.MachineAccount != "" && l.MachinePassword != ""
 }
 
 // LDAP server types and TLS modes (internal/ldapauth's).
@@ -73,13 +85,17 @@ func CheckLDAPServer(l LDAPServer) []string {
 		}
 	}
 	for _, f := range []struct{ what, v string }{{"bind DN", l.BindDN}, {"bind password", l.BindPassword}, {"base DN", l.BaseDN},
-		{"user filter", l.UserFilter}, {"groups attribute", l.AttrGroups}} {
+		{"user filter", l.UserFilter}, {"groups attribute", l.AttrGroups},
+		{"computer account", l.MachineAccount}, {"computer account password", l.MachinePassword}, {"computer account domain", l.MachineDomain}} {
 		if !checkLDAPText(f.v) {
 			out = append(out, f.what+" must be one line of at most 1024 characters")
 		}
 	}
 	if l.BaseDN == "" {
 		out = append(out, "base DN is required")
+	}
+	if l.MachineAccount != "" && (l.ServerType != "ad" || l.MachinePassword == "") {
+		out = append(out, "a computer account is Active Directory's, with its password")
 	}
 	if !strings.HasPrefix(l.UserFilter, "(") || !strings.HasSuffix(l.UserFilter, ")") || strings.Count(l.UserFilter, "%s") != 1 || strings.Count(l.UserFilter, "%") != 1 {
 		out = append(out, "the user filter must be in parentheses and hold %s once")

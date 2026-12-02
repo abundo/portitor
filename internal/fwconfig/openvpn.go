@@ -12,8 +12,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/abundo/portitor/internal/totp"
 )
 
 // OpenVPN is an OpenVPN server on an interface of kind KindOpenVPN: remote
@@ -48,19 +46,10 @@ type OpenVPN struct {
 	// TLSCrypt is the static key (OpenVPN's format) that authenticates
 	// and encrypts the TLS handshake; clients have it too.
 	TLSCrypt string `json:"tls_crypt" secret:"true"`
-	// Users are the firewall's users. A user it doesn't have may log in
-	// through the Directory, and is then copied to the users.
-	Users []OpenVPNUser `json:"users,omitempty"`
-	// RequireRole limits the logins to a role's members: the users not
-	// Denied, and the directory users in a group mapped to the role
-	// (RoleGroups, DNs).
-	RequireRole bool     `json:"require_role,omitempty"`
-	RoleGroups  []string `json:"role_groups,omitempty"`
-	// TwoFactor asks for a TOTP code after the password (OpenVPN's static
-	// challenge, in the client config): "" not, OpenVPNTwoFactorUser of
-	// the users with two-factor login on (their TOTP), OpenVPNTwoFactorRequired
-	// of everyone, refusing a user without it.
-	TwoFactor string `json:"two_factor,omitempty"`
+	// VPNLogin is who may log in. With two-factor login the TOTP code
+	// comes after the password through OpenVPN's static challenge (in the
+	// client config).
+	VPNLogin
 	// Routes are pushed to the clients: the networks they reach through
 	// the tunnel. RedirectGateway sends all their traffic through it.
 	Routes          []string `json:"routes,omitempty"`
@@ -80,19 +69,6 @@ type OpenVPN struct {
 	Prefixes []string `json:"prefixes,omitempty"`
 }
 
-// OpenVPNUser is one of the firewall's users: a local one with the bcrypt
-// hash of their password, or a directory user (LDAP), whose password the
-// Directory checks. Denied is a user outside the required role, who has
-// no hash (a directory user may still be let in by RoleGroups). TOTP is
-// the secret of a user with two-factor login on, with TwoFactor only.
-type OpenVPNUser struct {
-	Name   string `json:"name"`
-	Hash   string `json:"hash,omitempty" secret:"true"`
-	LDAP   bool   `json:"ldap,omitempty"`
-	Denied bool   `json:"denied,omitempty"`
-	TOTP   string `json:"totp,omitempty" secret:"true"`
-}
-
 // OpenVPN modes and protocols.
 const (
 	OpenVPNAdaptive = "adaptive"
@@ -102,16 +78,6 @@ const (
 
 // OpenVPNModes are the values of OpenVPN.Mode.
 var OpenVPNModes = []string{OpenVPNAdaptive, OpenVPNUDP, OpenVPNTCP}
-
-// Values of OpenVPN.TwoFactor.
-const (
-	OpenVPNTwoFactorOff      = ""
-	OpenVPNTwoFactorUser     = "user"
-	OpenVPNTwoFactorRequired = "required"
-)
-
-// OpenVPNTwoFactors are the values of OpenVPN.TwoFactor.
-var OpenVPNTwoFactors = []string{OpenVPNTwoFactorOff, OpenVPNTwoFactorUser, OpenVPNTwoFactorRequired}
 
 // OpenVPNPort is OpenVPN's registered port, the default.
 const OpenVPNPort = 1194
@@ -282,8 +248,8 @@ var (
 	tlsCryptRe = regexp.MustCompile(`^-----BEGIN OpenVPN Static key V1-----\n(?:[0-9a-f]{32}\n){16}-----END OpenVPN Static key V1-----\n$`)
 	// The names OpenVPN passes on unchanged (it replaces other
 	// characters with '_').
-	openVPNUserRe = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
-	bcryptRe      = regexp.MustCompile(`^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$`)
+	vpnUserRe = regexp.MustCompile(`^[A-Za-z0-9._@-]{1,64}$`)
+	bcryptRe  = regexp.MustCompile(`^\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}$`)
 )
 
 // GenerateOpenVPNKey makes a static key for tls-crypt, in OpenVPN's
@@ -301,9 +267,6 @@ func GenerateOpenVPNKey() (string, error) {
 	b.WriteString("-----END OpenVPN Static key V1-----\n")
 	return b.String(), nil
 }
-
-// ValidOpenVPNUser checks a name to log in with.
-func ValidOpenVPNUser(s string) bool { return openVPNUserRe.MatchString(s) }
 
 // openVPN checks an OpenVPN device of an expanded document.
 func (v *validator) openVPN(p string, in *Instance, ifc *Interface) {
@@ -338,32 +301,8 @@ func (v *validator) openVPN(p string, in *Instance, ifc *Interface) {
 	if ifc.IPv4Mode == ModeDHCP {
 		v.addf("%s: an OpenVPN interface has static addresses", p)
 	}
-	if !slices.Contains(OpenVPNTwoFactors, o.TwoFactor) {
-		v.addf("%s: two-factor must be one of %q", p, OpenVPNTwoFactors)
-	}
 	v.openVPNTCPAddresses(p, ifc)
-	users := map[string]bool{}
-	for _, u := range o.Users {
-		if !ValidOpenVPNUser(u.Name) {
-			v.addf("%s: invalid user name %q", p, u.Name)
-		}
-		local := !u.LDAP && !u.Denied
-		if (local && !bcryptRe.MatchString(u.Hash)) || (!local && u.Hash != "") {
-			v.addf("%s: user %q: invalid password hash", p, u.Name)
-		}
-		if u.TOTP != "" && (o.TwoFactor == OpenVPNTwoFactorOff || u.Denied || !totp.ValidSecret(u.TOTP)) {
-			v.addf("%s: user %q: invalid TOTP secret", p, u.Name)
-		}
-		if users[u.Name] {
-			v.addf("%s: duplicate user %q", p, u.Name)
-		}
-		users[u.Name] = true
-	}
-	for _, g := range o.RoleGroups {
-		if g == "" || !checkLDAPText(g) {
-			v.addf("%s: invalid role group %q", p, g)
-		}
-	}
+	v.vpnLogin(p, o.VPNLogin)
 	for _, r := range o.Routes {
 		if _, err := netip.ParsePrefix(r); err != nil {
 			v.addf("%s: invalid route %q", p, r)

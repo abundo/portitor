@@ -104,6 +104,7 @@ const sections = computed(() => [
     children: [
       { label: 'WireGuard', icon: 'i-lucide-key-round', to: '/wireguard' },
       { label: 'OpenVPN', icon: 'i-lucide-shield-check', to: '/openvpn' },
+      { label: 'IPsec', icon: 'i-lucide-lock', to: '/ipsec' },
     ],
   },
   ...(tools.value.length ? [{ label: 'Tools', value: 'tools', children: tools.value }] : []),

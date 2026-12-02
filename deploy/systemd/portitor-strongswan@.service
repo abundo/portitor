@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 The Portitor contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# IPsec (strongSwan's charon) for one Portitor instance, inside the instance's
+# network namespace; the default instance's too. portitor-agent loads its
+# tunnels through the VICI socket (swanctl --load-all). Started and restarted
+# by portitor-agent; do not enable by hand. The distribution's
+# strongswan.service stays masked.
+[Unit]
+Description=IPsec (strongSwan) for Portitor instance %i
+After=portitor-agent.service
+PartOf=portitor-agent.service
+
+[Service]
+Type=notify
+NotifyAccess=all
+# charon-systemd writes no pid file, so one per instance can run.
+Environment=STRONGSWAN_CONF=/etc/portitor/strongswan/%i/strongswan.conf
+ExecStart=/usr/bin/portitor-agent netns-exec %i -- /usr/sbin/charon-systemd
+# A charon that starts (a restart, a crash, the agent's restart) loads its
+# tunnels itself; the agent loads them again when they change.
+ExecStartPost=/usr/sbin/swanctl --load-all --file /etc/portitor/strongswan/%i/swanctl.conf --uri unix:///run/portitor/strongswan/%i/charon.vici
+Restart=on-failure
+RestartSec=5
+# Multitenancy: an instance's daemon sees only its own files and processes.
+# The other instances' config and state are hidden, the rest of the system
+# is read-only, and it gets its own /tmp, IPC and PID namespaces.
+# netns-exec drops CAP_SYS_ADMIN and the like, so it can't enter another
+# instance's network namespace; charon needs CAP_NET_ADMIN (XFRM) and
+# CAP_NET_BIND_SERVICE (UDP 500).
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateIPC=yes
+PrivatePIDs=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectProc=invisible
+TemporaryFileSystem=/etc/portitor /var/lib/portitor /run/portitor
+BindReadOnlyPaths=/etc/portitor/strongswan/%i
+BindReadOnlyPaths=/var/lib/portitor/instances/%i
+# The instance's certificates (its own, for certificate authentication).
+BindReadOnlyPaths=-/var/lib/portitor/certificates/%i
+# The VICI socket, which the agent alone opens: the instance's own
+# directory, made by the agent, root's.
+BindPaths=/run/portitor/strongswan/%i

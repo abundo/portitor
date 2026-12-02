@@ -141,7 +141,7 @@ func normalizeInstance(c *Ctx, in *datastore.Node) error {
 		return errs[0]
 	}
 	// An interface deleted takes its VPN settings along.
-	for _, l := range []string{fwconfig.KindWireGuard, fwconfig.KindOpenVPN} {
+	for _, l := range []string{fwconfig.KindWireGuard, fwconfig.KindOpenVPN, fwconfig.KindIPsec} {
 		if v := in.NodeAt("vpn"); v != nil {
 			v.Lists[l] = slices.DeleteFunc(v.Lists[l], func(e *datastore.Node) bool {
 				i := in.Entry("interface", []string{e.Leaf("interface")})
@@ -236,9 +236,9 @@ func normalizeInterface(c *Ctx, i *datastore.Node) error {
 	if kind != fwconfig.KindBridge {
 		clear(i, "members")
 	}
-	// A WireGuard or OpenVPN interface's settings are its vpn entry's,
-	// made with it; another type has none.
-	for _, l := range []string{fwconfig.KindWireGuard, fwconfig.KindOpenVPN} {
+	// A WireGuard, OpenVPN or IPsec interface's settings are its vpn
+	// entry's, made with it; another type has none.
+	for _, l := range []string{fwconfig.KindWireGuard, fwconfig.KindOpenVPN, fwconfig.KindIPsec} {
 		if kind != l {
 			dropVPN(i, l)
 		}
@@ -254,8 +254,11 @@ func normalizeInterface(c *Ctx, i *datastore.Node) error {
 			set(w, "public-key", pub)
 		}
 	}
+	if kind == fwconfig.KindIPsec {
+		vpnOf(i, fwconfig.KindIPsec, true)
+	}
 	switch kind {
-	case fwconfig.KindWireGuard, fwconfig.KindLoopback, fwconfig.Kind6in4, fwconfig.KindOpenVPN:
+	case fwconfig.KindWireGuard, fwconfig.KindLoopback, fwconfig.Kind6in4, fwconfig.KindOpenVPN, fwconfig.KindIPsec:
 		clear(i, "lldp")
 	}
 	if kind == fwconfig.KindLoopback {
@@ -315,7 +318,7 @@ func checkInterface(c *Ctx, i *datastore.Node) []error {
 	}
 	if mode == fwconfig.ModeDHCP {
 		switch kind {
-		case fwconfig.KindLoopback, fwconfig.KindWireGuard, fwconfig.Kind6in4:
+		case fwconfig.KindLoopback, fwconfig.KindWireGuard, fwconfig.Kind6in4, fwconfig.KindIPsec:
 			errs = append(errs, fail("%s interfaces have static addresses", kind))
 		}
 	}
@@ -353,7 +356,7 @@ func checkInterface(c *Ctx, i *datastore.Node) []error {
 	}
 	if on(i, "dhcpv6") {
 		switch kind {
-		case fwconfig.KindWireGuard, fwconfig.KindLoopback, fwconfig.Kind6in4, fwconfig.KindOpenVPN:
+		case fwconfig.KindWireGuard, fwconfig.KindLoopback, fwconfig.Kind6in4, fwconfig.KindOpenVPN, fwconfig.KindIPsec:
 			errs = append(errs, fail("%s interfaces have no DHCPv6 client", kind))
 		}
 		if i.Leaf("ipv6-accept-ra") != "true" {

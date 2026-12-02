@@ -122,7 +122,7 @@ func openVPNClientConf(instance, iface, host string, ca *agentapi.OpenVPNCA, ifc
 	fmt.Fprintf(b, "# OpenVPN client for %s (%s), from Portitor.\n", instance, iface)
 	b.WriteString("client\ndev tun\nnobind\npersist-tun\n")
 	b.WriteString("auth-user-pass\nauth-nocache\n")
-	if ifc.OvpnTwoFactor != fwconfig.OpenVPNTwoFactorOff {
+	if ifc.OvpnTwoFactor != fwconfig.VPNTwoFactorOff {
 		b.WriteString("static-challenge \"Authenticator code\" 1\n")
 	}
 	b.WriteString("remote-cert-tls server\n")

@@ -45,6 +45,8 @@ var programs = []program{
 	{name: "suricata", purpose: "IDS and application matching (Suricata)", needed: func(in *fwconfig.Instance) bool { return in.IDS != nil || in.HasApps() }},
 	{name: "rsyslogd", purpose: "syslog servers (rsyslog)", needed: func(in *fwconfig.Instance) bool { return in.Syslog != nil && in.Default }},
 	{name: "openvpn", purpose: "OpenVPN", needed: func(in *fwconfig.Instance) bool { return len(in.OpenVPNDevices()) > 0 }},
+	{name: "charon-systemd", purpose: "IPsec (strongSwan, charon-systemd)", needed: func(in *fwconfig.Instance) bool { return len(in.IPsecTunnels()) > 0 }},
+	{name: "swanctl", purpose: "IPsec (strongSwan, strongswan-swanctl)", needed: func(in *fwconfig.Instance) bool { return len(in.IPsecTunnels()) > 0 }},
 	{name: "jool", purpose: "NAT64 (Jool)", needed: func(in *fwconfig.Instance) bool { return in.NAT64 != nil }},
 	// FRR's daemons are in /usr/lib/frr, off the PATH; vtysh comes with them.
 	{name: "vtysh", purpose: "BGP, OSPF, IS-IS, VRRP and BFD (FRR)", needed: func(in *fwconfig.Instance) bool { return in.FRRRunning() }},

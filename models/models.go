@@ -630,7 +630,7 @@ type Interface struct {
 	// (none when the role is gone). OvpnTlsCrypt is the static key, a secret
 	// generated here that clients get in their config. OvpnHost is the
 	// name clients connect to. OvpnTwoFactor asks for a TOTP code too
-	// (fwconfig.OpenVPNTwoFactors).
+	// (fwconfig.VPNTwoFactors).
 	OvpnMode            string     `json:"ovpn_mode"`
 	OvpnPort            int        `json:"ovpn_port"`
 	OvpnListen          string     `json:"ovpn_listen"`
@@ -646,6 +646,47 @@ type Interface struct {
 	OvpnClientToClient  bool       `json:"ovpn_client_to_client"`
 	OvpnHost            string     `json:"ovpn_host"`
 	OvpnTwoFactor       string     `json:"ovpn_two_factor"`
+
+	// An IPsec tunnel's (fwconfig.IPsec): the underlay interface, this
+	// end's address and identity, proposals and timers, and the peer
+	// (address, identity, authentication by IpsecPsk, a secret, or by the
+	// certificate IpsecCertificateID and the firewall CA IpsecPeerCa, by
+	// name), traffic selectors and when it starts.
+	IpsecUnderlay      string     `json:"ipsec_underlay"`
+	IpsecLocalAddress  string     `json:"ipsec_local_address"`
+	IpsecLocalId       string     `json:"ipsec_local_id"`
+	IpsecIkeProposals  StringList `json:"ipsec_ike_proposals"`
+	IpsecEspProposals  StringList `json:"ipsec_esp_proposals"`
+	IpsecIkeLifetime   int        `json:"ipsec_ike_lifetime"`
+	IpsecChildLifetime int        `json:"ipsec_child_lifetime"`
+	IpsecDpdDelay      int        `json:"ipsec_dpd_delay"`
+	IpsecForceEncap    bool       `json:"ipsec_force_encap"`
+	IpsecPeerAddress   string     `json:"ipsec_peer_address"`
+	IpsecRemoteId      string     `json:"ipsec_remote_id"`
+	IpsecAuth          string     `json:"ipsec_auth"`
+	IpsecPsk           string     `json:"-"`
+	IpsecCertificateID *uint      `json:"ipsec_certificate_id"`
+	IpsecPeerCa        string     `json:"ipsec_peer_ca"`
+	IpsecLocalTs       StringList `json:"ipsec_local_ts"`
+	IpsecRemoteTs      StringList `json:"ipsec_remote_ts"`
+	IpsecStart         string     `json:"ipsec_start"`
+	// A remote-access tunnel's (IpsecMode remote-access): the server's
+	// certificate, the logins offered (password, user certificates signed
+	// by the firewall CA IpsecRaClientCa), who may log in (as OpenVPN's
+	// Ovpn*Role and OvpnTwoFactor), and the clients' DNS and routes.
+	IpsecMode              string     `json:"ipsec_mode"`
+	IpsecRaCertificateID   *uint      `json:"ipsec_ra_certificate_id"`
+	IpsecRaPassword        bool       `json:"ipsec_ra_password"`
+	IpsecRaCertificates    bool       `json:"ipsec_ra_certificates"`
+	IpsecRaMschapv2        bool       `json:"ipsec_ra_mschapv2"`
+	IpsecRaClientCa        string     `json:"ipsec_ra_client_ca"`
+	IpsecRaRequireRole     bool       `json:"ipsec_ra_require_role"`
+	IpsecRaRoleID          *uint      `json:"ipsec_ra_role_id"`
+	IpsecRaTwoFactor       string     `json:"ipsec_ra_two_factor"`
+	IpsecRaDns             StringList `json:"ipsec_ra_dns"`
+	IpsecRaRoutes          StringList `json:"ipsec_ra_routes"`
+	IpsecRaRedirectGateway bool       `json:"ipsec_ra_redirect_gateway"`
+	IpsecRaHost            string     `json:"ipsec_ra_host"`
 }
 
 // LdapServer is an OpenLDAP or Active Directory server of the directory
@@ -678,6 +719,15 @@ type LdapServer struct {
 	AttrEmail       string `json:"attr_email"`
 	AttrDisplayName string `json:"attr_display_name"`
 	AttrGroups      string `json:"attr_groups"`
+	// MachineAccount, its password (write-only, as the bind password) and
+	// domain: Active Directory's computer account that checks MS-CHAPv2
+	// logins over NETLOGON (IPsec remote access).
+	MachineAccount       string `json:"machine_account"`
+	MachinePassword      string `json:"-"`
+	NewMachinePassword   string `gorm:"-" json:"new_machine_password,omitempty"`
+	ClearMachinePassword bool   `gorm:"-" json:"clear_machine_password,omitempty"`
+	HasMachinePassword   bool   `gorm:"-" json:"has_machine_password"`
+	MachineDomain        string `json:"machine_domain"`
 }
 
 // Server is the server as the document holds it, defaults filled in.
@@ -686,6 +736,7 @@ func (l *LdapServer) Server() fwconfig.LDAPServer {
 	return fwconfig.LDAPServer{
 		Name: l.Name, ServerType: c.ServerType, Host: c.Host, Port: c.Port, TLSMode: c.TLSMode, SkipTLSVerify: c.SkipTLSVerify,
 		CACert: c.CACert, BindDN: c.BindDN, BindPassword: c.BindPassword, BaseDN: c.BaseDN, UserFilter: c.UserFilter, AttrGroups: c.AttrGroups,
+		MachineAccount: l.MachineAccount, MachinePassword: l.MachinePassword, MachineDomain: l.MachineDomain,
 	}
 }
 

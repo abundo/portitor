@@ -57,6 +57,7 @@ install-agent: portitor-agent
 	install -D -m 0644 deploy/systemd/portitor-snmpd@.service $(DESTDIR)/etc/systemd/system/portitor-snmpd@.service
 	install -D -m 0644 deploy/systemd/portitor-suricata@.service $(DESTDIR)/etc/systemd/system/portitor-suricata@.service
 	install -D -m 0644 deploy/systemd/portitor-suricata-app@.service $(DESTDIR)/etc/systemd/system/portitor-suricata-app@.service
+	install -D -m 0644 deploy/systemd/portitor-strongswan@.service $(DESTDIR)/etc/systemd/system/portitor-strongswan@.service
 	install -D -m 0644 deploy/systemd/portitor-openvpn-udp@.service $(DESTDIR)/etc/systemd/system/portitor-openvpn-udp@.service
 	install -D -m 0644 deploy/systemd/portitor-openvpn-tcp@.service $(DESTDIR)/etc/systemd/system/portitor-openvpn-tcp@.service
 	install -D -m 0644 deploy/systemd/portitor-conntrackd@.service $(DESTDIR)/etc/systemd/system/portitor-conntrackd@.service

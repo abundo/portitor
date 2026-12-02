@@ -43,6 +43,7 @@ const kinds = [
   { label: '6in4 tunnel (Hurricane Electric)', value: '6in4' },
   { label: 'VXLAN', value: 'vxlan' },
   { label: 'OpenVPN server', value: 'openvpn' },
+  { label: 'IPsec tunnel', value: 'ipsec' },
 ]
 const is6in4 = (f) => f.type === '6in4'
 const isVxlan = (f) => f.type === 'vxlan'
@@ -198,7 +199,7 @@ const fields = [
     label: 'IPv4',
     type: 'select',
     items: (f) =>
-      f.type === 'wireguard' || f.type === 'loopback' || f.type === 'openvpn'
+      f.type === 'wireguard' || f.type === 'loopback' || f.type === 'openvpn' || f.type === 'ipsec'
         ? modes.filter((m) => m.value !== 'dhcp')
         : modes,
     show: (f) => !is6in4(f) && f.cluster_role !== 'cluster_link',
@@ -246,7 +247,7 @@ const fields = [
     key: 'dhcpv6',
     label: 'DHCPv6 client',
     type: 'switch',
-    show: (f) => !['wireguard', 'loopback', '6in4', 'openvpn'].includes(f.type),
+    show: (f) => !['wireguard', 'loopback', '6in4', 'openvpn', 'ipsec'].includes(f.type),
     hint: 'Ask a DHCPv6 server for an IPv6 address. Needs router advertisements accepted: the default route comes from them.',
   },
   {
@@ -419,6 +420,12 @@ const fields = [
     label: 'The OpenVPN server (port, certificate, logins) is set up under VPN → OpenVPN.',
     type: 'heading',
     show: (f) => f.type === 'openvpn',
+  },
+  {
+    key: 'ipsec_note',
+    label: 'The IPsec tunnel (underlay, peer, authentication) is set up under VPN → IPsec.',
+    type: 'heading',
+    show: (f) => f.type === 'ipsec',
   },
 ]
 

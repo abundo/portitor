@@ -569,6 +569,35 @@ submodule portitor-state {
           leaf source { type string; description "Where the user is from: local or a directory server."; }
         }
       }
+      list ipsec {
+        key "id";
+        description "The IPsec tunnels' IKE SAs, from charon.";
+        leaf id { type string; description "charon's unique id of the IKE SA."; }
+        leaf interface { type string; description "The ipsec interface (its connection)."; }
+        leaf state { type string; }
+        leaf local-host { type string; }
+        leaf local-id { type string; }
+        leaf remote-host { type string; }
+        leaf remote-id { type string; }
+        leaf algorithms { type string; }
+        leaf established { type int64; units "seconds"; description "Since it was set up."; }
+        leaf rekey { type int64; units "seconds"; description "To its rekeying."; }
+        list children {
+          key "id";
+          description "Its IPsec SAs.";
+          leaf id { type string; }
+          leaf state { type string; }
+          leaf algorithm { type string; }
+          leaf encap { type boolean; description "ESP in UDP."; }
+          leaf-list local-ts { type string; }
+          leaf-list remote-ts { type string; }
+          leaf bytes-in { type counter; }
+          leaf bytes-out { type counter; }
+          leaf packets-in { type counter; }
+          leaf packets-out { type counter; }
+          leaf installed { type int64; units "seconds"; }
+        }
+      }
       list rate-limits {
         key "name";
         description "Each rate limit's traffic and drops since it was last applied.";

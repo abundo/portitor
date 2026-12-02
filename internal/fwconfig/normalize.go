@@ -36,6 +36,8 @@ func DefaultMTU(kind string) int {
 		return 1420
 	case Kind6in4:
 		return 1480
+	case KindIPsec:
+		return IPsecDefaultMTU
 	}
 	return 0
 }

@@ -36,6 +36,9 @@ type data struct {
 	users        []models.User
 	roleMembers  []models.RoleMember
 	roleMappings []models.LdapRoleMapping
+	// tree is the configuration, for what has no rows (the firewall's
+	// certificate authorities).
+	tree *datastore.Tree
 }
 
 // Input is what the builder reads: the configuration tree, and the
@@ -56,7 +59,7 @@ func load(in Input) (*data, error) {
 	if err != nil {
 		return nil, err
 	}
-	d := &data{View: v}
+	d := &data{View: v, tree: in.Tree}
 	d.ldapServers = v.LdapServers // the tree's: a document is a function of its tree
 	// The users, memberships and mappings are the tree's too, in the
 	// order the rows were made.
@@ -984,6 +987,12 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 					ifc.OpenVPN = d.openVPN(&mi, &mif, &in, addf)
 				}
 			}
+			// IPsec too.
+			if ifc := &in.Interfaces[i]; ifc.Kind == fwconfig.KindIPsec {
+				if mif, ok := ifaceByName(d.Interfaces, mi.ID, ifc.Name); ok {
+					ifc.IPsec = d.ipsec(&mi, &mif, addf)
+				}
+			}
 		}
 		if mi.AcmeProxyEnabled {
 			in.ACMEProxy = d.acmeProxy(&mi, &in, func(where string, l []string) []string { return expand(where, objs.Prefixes, l) }, addf)
@@ -1094,9 +1103,14 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 		}
 		doc.Tasks = append(doc.Tasks, task)
 	}
-	// The directory, for the OpenVPN servers' logins.
+	// The directory, for the OpenVPN servers' and IPsec remote access's
+	// password logins.
 	for i := range doc.Instances {
-		if doc.Instances[i].OpenVPNServer() != nil {
+		in := &doc.Instances[i]
+		if in.OpenVPNServer() != nil || slices.ContainsFunc(in.IPsecTunnels(), func(ifc *fwconfig.Interface) bool {
+			x := ifc.IPsec.RemoteAccess()
+			return x != nil && x.Password
+		}) {
 			doc.Directory = d.directory()
 			break
 		}
@@ -1426,7 +1440,7 @@ func (d *data) openVPN(mi *models.Instance, mif *models.Interface, in *fwconfig.
 		Mode: mif.OvpnMode, Port: mif.OvpnPort, Listen: mif.OvpnListen, TLSCrypt: mif.OvpnTlsCrypt,
 		Routes: slices.Clone([]string(mif.OvpnRoutes)), RedirectGateway: mif.OvpnRedirectGateway,
 		DNS: slices.Clone([]string(mif.OvpnDns)), DNSDomain: mif.OvpnDnsDomain, ClientToClient: mif.OvpnClientToClient,
-		TwoFactor: mif.OvpnTwoFactor,
+		VPNLogin: d.vpnLogin(mif.OvpnRequireRole, mif.OvpnRoleID, mif.OvpnTwoFactor),
 	}
 	// The TCP tunnel's addresses stay in the row in another mode.
 	if o.Mode == fwconfig.OpenVPNAdaptive {
@@ -1445,14 +1459,6 @@ func (d *data) openVPN(mi *models.Instance, mif *models.Interface, in *fwconfig.
 	default:
 		o.Certificate = d.Certificates[i].Name
 	}
-	o.Users, o.RequireRole = d.openVPNUsers(mif), mif.OvpnRequireRole
-	if mif.OvpnRoleID != nil {
-		for _, m := range d.roleMappings {
-			if m.RoleID == *mif.OvpnRoleID && !slices.Contains(o.RoleGroups, m.GroupDn) {
-				o.RoleGroups = append(o.RoleGroups, m.GroupDn)
-			}
-		}
-	}
 	if len(o.DNS) == 0 && in.DNS.Enabled && mif.DnsListen {
 		for _, a := range mif.Addresses {
 			if p, err := netip.ParsePrefix(a); err == nil {
@@ -1463,37 +1469,44 @@ func (d *data) openVPN(mi *models.Instance, mif *models.Interface, in *fwconfig.
 	return o
 }
 
-// openVPNUsers are the firewall's users as an OpenVPN server's logins
-// need them (the agent's check, as web authenticateUser): a local user
-// with their hash, a directory user without; Denied without a usable
-// password, or outside a required role (all of them when the role is
-// gone). With two-factor login a user's TOTP secret, when they have one.
-func (d *data) openVPNUsers(mif *models.Interface) []fwconfig.OpenVPNUser {
+// vpnLogin is who may log in to a VPN server (OpenVPN, IPsec remote
+// access), as the agent's check needs it (as web authenticateUser): the
+// firewall's users, a local user with their hash, a directory user
+// without; Denied without a usable password, or outside a required role
+// (all of them when the role is gone). With two-factor login a user's
+// TOTP secret, when they have one. With a role, the directory groups
+// mapped to it.
+func (d *data) vpnLogin(requireRole bool, roleID *uint, twoFactor string) fwconfig.VPNLogin {
+	l := fwconfig.VPNLogin{RequireRole: requireRole, TwoFactor: twoFactor}
 	members := map[uint]bool{}
-	if mif.OvpnRequireRole && mif.OvpnRoleID != nil {
+	if roleID != nil {
 		for _, m := range d.roleMembers {
-			if m.RoleID == *mif.OvpnRoleID {
+			if requireRole && m.RoleID == *roleID {
 				members[m.UserID] = true
 			}
 		}
+		for _, m := range d.roleMappings {
+			if m.RoleID == *roleID && !slices.Contains(l.RoleGroups, m.GroupDn) {
+				l.RoleGroups = append(l.RoleGroups, m.GroupDn)
+			}
+		}
 	}
-	var out []fwconfig.OpenVPNUser
 	for _, u := range d.users {
-		if !fwconfig.ValidOpenVPNUser(u.Username) {
-			continue // OpenVPN would change the name
+		if !fwconfig.ValidVPNUser(u.Username) {
+			continue // a VPN would change the name
 		}
-		ou := fwconfig.OpenVPNUser{Name: u.Username, LDAP: u.PasswordHash == models.LDAPPassword}
-		if mif.OvpnRequireRole && !members[u.ID] || (!ou.LDAP && !strings.HasPrefix(u.PasswordHash, "$2")) {
-			ou.Denied = true
-		} else if !ou.LDAP {
-			ou.Hash = u.PasswordHash
+		vu := fwconfig.VPNUser{Name: u.Username, LDAP: u.PasswordHash == models.LDAPPassword}
+		if requireRole && !members[u.ID] || (!vu.LDAP && !strings.HasPrefix(u.PasswordHash, "$2")) {
+			vu.Denied = true
+		} else if !vu.LDAP {
+			vu.Hash = u.PasswordHash
 		}
-		if !ou.Denied && mif.OvpnTwoFactor != fwconfig.OpenVPNTwoFactorOff {
-			ou.TOTP = u.TOTPSecret
+		if !vu.Denied && twoFactor != fwconfig.VPNTwoFactorOff {
+			vu.TOTP = u.TOTPSecret
 		}
-		out = append(out, ou)
+		l.Users = append(l.Users, vu)
 	}
-	return out
+	return l
 }
 
 // directory is the document's Directory, for its OpenVPN servers: the

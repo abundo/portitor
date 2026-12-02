@@ -39,6 +39,7 @@ func (a *Agent) managedFile() string { return filepath.Join(a.cfg.Paths.StateDir
 
 // applyLocked makes the system match doc. Caller holds a.mu.
 func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
+	a.ipsecCerts = map[string]ipsecCertWatch{}
 	opt := a.renderOptions()
 	bundle, err := render.Render(doc, opt)
 	if err != nil {
@@ -152,6 +153,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	var certsWant []certItem
 	var proxiesWant []acmeProxyItem
 	var ovpnWant []openvpnItem
+	var radiusWant []ipsecRADIUSItem
 	var lldpWant []lldpKey
 	pktsWant := map[string]string{}
 	dnsqWant := map[string]queryLogItem{}
@@ -370,6 +372,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 			certsWant = append(certsWant, certItem{instance: in.Name, netns: ns, cfg: c})
 		}
 		ovpnWant = append(ovpnWant, a.openvpnItems(in, ns, doc.Directory)...)
+		radiusWant = append(radiusWant, ipsecRADIUSItems(in, ns, doc.Directory, a.cfg.Paths.CertificateDir)...)
 		if x := in.ACMEProxy; x != nil {
 			it := acmeProxyItem{instance: in.Name, netns: ns, cfg: *x}
 			for _, ifc := range in.Interfaces {
@@ -443,6 +446,9 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	a.certs.Reconcile(ctx, certsWant)
 	a.proxies.Reconcile(proxiesWant)
 	a.ovpn.Reconcile(ovpnWant)
+	if !a.cfg.DryRun {
+		a.ipsecRADIUS.Reconcile(radiusWant)
+	}
 	a.pkts.Reconcile(pktsWant)
 	a.dnsq.Reconcile(dnsqWant)
 	a.idsLog.Reconcile(a.idsWant(&exp))
@@ -900,6 +906,9 @@ func (a *Agent) applyServices(ctx context.Context, in *fwconfig.Instance, b *ren
 	}
 	if err := a.applySuricataApp(ctx, in, files, changed); err != nil {
 		return err
+	}
+	if err := a.applyIPsec(ctx, in, files, changed); err != nil {
+		return fmt.Errorf("instance %s: ipsec: %w", in.Name, err)
 	}
 	// chrony and snmpd are rendered in full (no dnsmgr2).
 	// chronyd can't reload its config; snmpd re-reads it on SIGHUP, but as

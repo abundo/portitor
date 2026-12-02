@@ -267,6 +267,8 @@ func delegate(h echo.HandlerFunc) func(s *Server, c *echo.Context, a *actionCtx)
 
 func init() {
 	registerAction("/virtual-firewall/vpn/wireguard", "rekey", wgRekey)
+	registerAction("/virtual-firewall/vpn/ipsec", "generate-psk", ipsecGeneratePSK)
+	registerAction("/virtual-firewall/vpn/ipsec", "reset", ipsecReset)
 	registerAction("/virtual-firewall/interface", "move-to", moveInterface)
 	registerAction("/virtual-firewall/vpn/wireguard", "next-free", delegateM((*Server).handleWgNextFree))
 	registerAction("/virtual-firewall/certificates/certificate", "chain", certChain)
@@ -283,6 +285,8 @@ func init() {
 
 	registerGUIAction("/virtual-firewall/vpn/wireguard/peer", "client-config", guiAction{write: true, run: delegateM((*Server).handleWgClientConfig)})
 	registerGUIAction("/virtual-firewall/vpn/openvpn", "client-config", guiAction{write: true, run: delegateM((*Server).handleOpenVPNClientConfig)})
+	registerGUIAction("/virtual-firewall/vpn/ipsec", "user-certificate", guiAction{write: true, run: ipsecUserCertificate})
+	registerGUIAction("/virtual-firewall/vpn/ipsec", "client-profile", guiAction{run: ipsecClientProfile})
 	registerGUIAction("/virtual-firewall/certificates/certificate", "download", guiAction{write: true, run: delegateM((*Server).handleCertificateDownload)})
 	registerGUIAction("/certificates/authority", "download", guiAction{run: caDownload})
 	registerGUIAction("/virtual-firewall", "bundle", guiAction{write: true, run: delegateM((*Server).handleExportBundle)})
@@ -309,6 +313,24 @@ func wgRekey(s *Server, c *echo.Context, a *actionCtx) error {
 	a.entry.Leaves["private-key"], a.entry.Leaves["public-key"] = priv, pub
 	a.changed = true
 	return c.JSON(http.StatusOK, map[string]string{"public-key": pub})
+}
+
+// ipsecGeneratePSK gives an IPsec tunnel a new random pre-shared key, and
+// the psk authentication. It is answered once, for the peer's side: a
+// secret is never read back.
+func ipsecGeneratePSK(s *Server, c *echo.Context, a *actionCtx) error {
+	in := a.entry.Parent.Parent
+	if i := in.Entry("interface", []string{a.entry.Leaf("interface")}); i == nil || i.Leaf("type") != fwconfig.KindIPsec {
+		return errJSON(c, http.StatusBadRequest, "not an IPsec interface")
+	}
+	psk, err := fwconfig.GenerateIPsecPSK()
+	if err != nil {
+		return err
+	}
+	peer := a.entry.EnsureAt("peer")
+	peer.Leaves["psk"], peer.Leaves["auth"] = psk, fwconfig.IPsecAuthPSK
+	a.changed = true
+	return c.JSON(http.StatusOK, map[string]string{"psk": psk})
 }
 
 // certChain is what an imported certificate's (or a CA's) chain says (CA

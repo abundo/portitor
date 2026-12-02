@@ -85,8 +85,9 @@ cfg POST firewall/nat/rule '{"kind":"dnat","in-interfaces":["wan"],"protocol":"t
 rule "" '{"chain":"input","in-interfaces":["trusted"],"action":"accept","enabled":true,"description":"LAN and VPN to the firewall"}'
 rule "" '{"chain":"input","in-interfaces":["iot"],"action":"reject","enabled":true,"description":"IoT to the firewall"}'
 cfg POST firewall/nat/rule '{"kind":"masquerade","out-interfaces":["wan"],"enabled":true,"description":"Internet sharing"}'
-cfg PUT vpn/wireguard=wg0/peer=phone '{"allowed-ips":["10.99.0.2/32"],"enabled":true}'
-cfg PUT vpn/wireguard=wg0/peer=laptop '{"allowed-ips":["10.99.0.3/32"],"enabled":true}'
+# Fixed public keys (dev data, no private key behind them): a peer needs one.
+cfg PUT vpn/wireguard=wg0/peer=phone '{"public-key":"DSY8/1o051UKZ02CSXBfJq0odDKWKvR/GPYGxFOLmwk=","allowed-ips":["10.99.0.2/32"],"enabled":true}'
+cfg PUT vpn/wireguard=wg0/peer=laptop '{"public-key":"Nzjuc8FdK8fMfhsLShdZUywyDKt6BCzGtPQs5b73/YI=","allowed-ips":["10.99.0.3/32"],"enabled":true}'
 
 G=virtual-firewall=guest
 cfg PUT $G '{"description":"Guest Wi-Fi, isolated","dhcp-server":{"enabled":true}}'
@@ -99,7 +100,7 @@ rule $G '{"chain":"forward","in-interfaces":["eth2"],"out-interfaces":["lk-main"
 rule $G '{"chain":"forward","in-interfaces":["eth2"],"out-interfaces":["lk-main"],"action":"accept","enabled":true}'
 rule $G '{"chain":"input","in-interfaces":["eth2"],"action":"accept","enabled":true}'
 cfg POST $G/firewall/nat/rule '{"kind":"masquerade","out-interfaces":["lk-main"],"enabled":true}'
-cfg POST $G/routing/static/route '{"destination":"default","gateway":"10.255.0.1","enabled":true}'
+cfg PUT $G/routing/static/route=default/next-hop=10.255.0.1 '{"enabled":true}'
 
 echo "seeded; deploy check:"
 req GET /deploy/check

@@ -63,3 +63,11 @@ OpenVPN server requires. The group is its DN, as the users' `memberOf` has it
 (compared without regard to case). A user's roles follow their groups at each of
 their logins: one who leaves the group leaves the role. A role no group maps to
 is left as you set it, for directory users too.
+
+## Computer account (Active Directory)
+
+An Active Directory server may have a **computer account** of the domain
+(`FW1$`), its password and the domain's NetBIOS name. With it the firewall checks
+IPsec MS-CHAPv2 logins (the clients built into Windows and Android) at the
+domain controller, which never tells the firewall the password. See
+[IPsec](ipsec.md#logins).

@@ -50,6 +50,8 @@ func (a *Agent) onTakeover() {
 				slog.Warn("ha: takeover: router advertisements", "instance", in.Name, "err", err)
 			}
 		}
+		// charon's tries behind the closed gate back off for minutes.
+		a.ipsecTakeover(ctx, in)
 		// BGP would otherwise wait for its connect retry timer.
 		if in.BGP != nil {
 			if _, err := a.vtysh(ctx, in)("clear bgp *"); err != nil {

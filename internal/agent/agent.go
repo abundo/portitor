@@ -36,11 +36,21 @@ type Agent struct {
 	certs   *certManager
 	proxies *acmeProxyManager
 	// ovpn answers the OpenVPN servers' logins.
-	ovpn  *openvpnManager
-	pkts  *packetLog
-	dnsq  *queryLog
-	lldp  *lldpManager
-	lists *ipLists
+	ovpn *openvpnManager
+	// vpnAuth checks the VPN servers' logins (OpenVPN, IPsec).
+	vpnAuth *vpnAuth
+	// ipsecRADIUS answers the IPsec remote-access password logins.
+	ipsecRADIUS *ipsecRADIUS
+	// ipsecCerts are the instances' IPsec certificates as last loaded into
+	// charon, watched by ipsecCertLoop (a.mu).
+	ipsecCerts map[string]ipsecCertWatch
+	// radiusSecret is charon's and ipsecRADIUS's shared secret.
+	radiusSecretOnce sync.Once
+	radiusSecret     string
+	pkts             *packetLog
+	dnsq             *queryLog
+	lldp             *lldpManager
+	lists            *ipLists
 	// blocklists keeps the DNS blocklists' zone files current.
 	blocklists *dnsBlocklists
 	// ids keeps the IDS ruleset current; idsLog the IDS alerts.
@@ -117,7 +127,9 @@ func New(cfg *Config) *Agent {
 	}
 	a.certs = newCertManager(cfg.DryRun, cfg.Paths, a.bg)
 	a.proxies = newACMEProxyManager(cfg.DryRun, cfg.Paths, a.certs)
-	a.ovpn = newOpenVPNManager(cfg.DryRun, a.bg)
+	a.vpnAuth = newVPNAuth()
+	a.ovpn = newOpenVPNManager(cfg.DryRun, a.bg, a.vpnAuth)
+	a.ipsecRADIUS = newIPsecRADIUS(a.vpnAuth, a.ipsecRADIUSSecret)
 	a.tbroker = newTunnelBrokerManager(cfg.DryRun, a.bg)
 	a.gate = newGate(a.bg, filepath.Join(cfg.Paths.StateDir, "gate.json"))
 	a.ha = newHAManager(a.gate, &watchdog{dry: cfg.DryRun, run: a.bg}, a.bg, filepath.Join(cfg.Paths.StateDir, "ha-term"))
@@ -157,6 +169,11 @@ func (a *Agent) Start(ctx context.Context) error {
 	go func() {
 		defer a.bgDone.Done()
 		a.ha.loop(bgCtx)
+	}()
+	a.bgDone.Add(1)
+	go func() {
+		defer a.bgDone.Done()
+		a.ipsecCertLoop(bgCtx)
 	}()
 
 	a.mu.Lock()
@@ -219,6 +236,7 @@ func (a *Agent) Stop() {
 	a.tbroker.Stop()
 	a.proxies.Stop()
 	a.ovpn.Stop()
+	a.ipsecRADIUS.Stop()
 	a.certs.Stop()
 	a.pkts.Stop()
 	a.dnsq.Stop()
@@ -234,6 +252,7 @@ func (a *Agent) renderOptions() render.Options {
 		AntiLockout: a.cfg.antiLockout(),
 		DHCPDNS:     a.dhcp.DNSServers(),
 		Delegated:   a.dhcp6.Prefixes(),
+		IPsecRADIUS: a.ipsecRADIUSSecret(),
 	}
 }
 

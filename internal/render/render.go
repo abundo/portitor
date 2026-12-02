@@ -166,6 +166,13 @@ type InstanceFiles struct {
 	// (<etc>/suricata-app/<instance>/suricata.yaml, its rules
 	// SuricataAppRulesFile beside it).
 	SuricataApp string
+	// StrongSwan and Swanctl are IPsec's charon's configs
+	// (<etc>/strongswan/<instance>/), and StrongSwanRun holds its VICI
+	// socket (StrongSwanVICI); Portitor's own unit runs it for every
+	// instance, the default one's too (portitor-strongswan@.service).
+	StrongSwan    string
+	Swanctl       string
+	StrongSwanRun string
 }
 
 // Files returns where an instance's files are: the distribution's places
@@ -173,67 +180,87 @@ type InstanceFiles struct {
 func (p Paths) Files(in *fwconfig.Instance) InstanceFiles {
 	if in.Default {
 		return InstanceFiles{
-			Nftables:     p.NftablesFile,
-			WireGuardDir: p.WireGuardDir,
-			NamedConf:    p.NamedConf,
-			NamedInclude: filepath.Join(filepath.Dir(p.NamedConf), "named.conf.dnsmgr2"),
-			DnsmgrDir:    p.EtcDir,
-			DHCPD:        filepath.Join(p.EtcDir, "dhcpd", in.Name, "dhcpd.json"),
-			DHCPDState:   filepath.Join(p.StateDir, "dhcpd", in.Name),
-			DHCPDRun:     filepath.Join(p.RunDir, "dhcpd", in.Name),
-			Chrony:       p.ChronyConf,
-			Snmpd:        p.SnmpdConf,
-			Conntrackd:   p.ConntrackdConf,
-			Rsyslog:      p.RsyslogConf,
-			ResolvConf:   p.ResolvConf,
-			OpenVPNUDP:   filepath.Join(p.OpenVPNDir, "portitor-udp.conf"),
-			OpenVPNTCP:   filepath.Join(p.OpenVPNDir, "portitor-tcp.conf"),
-			OpenVPNRun:   filepath.Join(p.RunDir, "openvpn", in.Name),
-			FRRConf:      filepath.Join(p.FRRDir, "frr.conf"),
-			FRRDaemons:   filepath.Join(p.FRRDir, "daemons"),
-			FRRVtysh:     filepath.Join(p.FRRDir, "vtysh.conf"),
-			FRRRun:       p.FRRRunDir,
-			FRRState:     p.FRRStateDir,
-			BindCache:    p.BindCacheDir,
-			BindRun:      p.BindRunDir,
-			BindZones:    p.BindZonesDir,
-			RPZDir:       filepath.Join(p.BindCacheDir, rpzDir),
-			RPZAllow:     filepath.Join(filepath.Dir(p.NamedConf), "rpz-allow.db"),
-			Suricata:     p.suricataConf(in.Name),
-			SuricataApp:  p.suricataAppConf(in.Name),
+			Nftables:      p.NftablesFile,
+			WireGuardDir:  p.WireGuardDir,
+			NamedConf:     p.NamedConf,
+			NamedInclude:  filepath.Join(filepath.Dir(p.NamedConf), "named.conf.dnsmgr2"),
+			DnsmgrDir:     p.EtcDir,
+			DHCPD:         filepath.Join(p.EtcDir, "dhcpd", in.Name, "dhcpd.json"),
+			DHCPDState:    filepath.Join(p.StateDir, "dhcpd", in.Name),
+			DHCPDRun:      filepath.Join(p.RunDir, "dhcpd", in.Name),
+			Chrony:        p.ChronyConf,
+			Snmpd:         p.SnmpdConf,
+			Conntrackd:    p.ConntrackdConf,
+			Rsyslog:       p.RsyslogConf,
+			ResolvConf:    p.ResolvConf,
+			OpenVPNUDP:    filepath.Join(p.OpenVPNDir, "portitor-udp.conf"),
+			OpenVPNTCP:    filepath.Join(p.OpenVPNDir, "portitor-tcp.conf"),
+			OpenVPNRun:    filepath.Join(p.RunDir, "openvpn", in.Name),
+			FRRConf:       filepath.Join(p.FRRDir, "frr.conf"),
+			FRRDaemons:    filepath.Join(p.FRRDir, "daemons"),
+			FRRVtysh:      filepath.Join(p.FRRDir, "vtysh.conf"),
+			FRRRun:        p.FRRRunDir,
+			FRRState:      p.FRRStateDir,
+			BindCache:     p.BindCacheDir,
+			BindRun:       p.BindRunDir,
+			BindZones:     p.BindZonesDir,
+			RPZDir:        filepath.Join(p.BindCacheDir, rpzDir),
+			RPZAllow:      filepath.Join(filepath.Dir(p.NamedConf), "rpz-allow.db"),
+			Suricata:      p.suricataConf(in.Name),
+			SuricataApp:   p.suricataAppConf(in.Name),
+			StrongSwan:    p.strongSwanFile(in.Name, "strongswan.conf"),
+			Swanctl:       p.strongSwanFile(in.Name, "swanctl.conf"),
+			StrongSwanRun: filepath.Join(p.RunDir, "strongswan", in.Name),
 		}
 	}
 	etc := p.InstanceEtc(in.Name)
 	return InstanceFiles{
-		Nftables:     filepath.Join(etc, "nftables.nft"),
-		WireGuardDir: filepath.Join(etc, "wireguard"),
-		NamedConf:    filepath.Join(etc, "named.conf"),
-		NamedInclude: filepath.Join(etc, "named.conf.dnsmgr2"),
-		DnsmgrDir:    etc,
-		DHCPD:        filepath.Join(p.EtcDir, "dhcpd", in.Name, "dhcpd.json"),
-		DHCPDState:   filepath.Join(p.StateDir, "dhcpd", in.Name),
-		DHCPDRun:     filepath.Join(p.RunDir, "dhcpd", in.Name),
-		Chrony:       filepath.Join(etc, "chrony.conf"),
-		ChronySocket: filepath.Join(p.RunDir, "chrony", in.Name, "chronyd.sock"),
-		Snmpd:        filepath.Join(etc, "snmpd.conf"),
-		Conntrackd:   filepath.Join(etc, "conntrackd.conf"),
-		OpenVPNUDP:   filepath.Join(etc, "openvpn-udp.conf"),
-		OpenVPNTCP:   filepath.Join(etc, "openvpn-tcp.conf"),
-		OpenVPNRun:   filepath.Join(p.RunDir, "openvpn", in.Name),
-		SnmpdPersist: filepath.Join(p.StateDir, "snmp", in.Name),
-		FRRConf:      filepath.Join(etc, "frr", "frr.conf"),
-		FRRDaemons:   filepath.Join(etc, "frr", "daemons"),
-		FRRVtysh:     filepath.Join(etc, "frr", "vtysh.conf"),
-		FRRRun:       filepath.Join(p.FRRRunDir, in.Name),
-		FRRState:     filepath.Join(p.FRRStateDir, in.Name),
-		BindCache:    filepath.Join(p.BindCacheDir, in.Name),
-		BindRun:      filepath.Join(p.BindRunDir, in.Name),
-		BindZones:    filepath.Join(p.BindZonesDir, in.Name),
-		RPZDir:       filepath.Join(p.BindCacheDir, in.Name, rpzDir),
-		RPZAllow:     filepath.Join(etc, "rpz-allow.db"),
-		Suricata:     p.suricataConf(in.Name),
-		SuricataApp:  p.suricataAppConf(in.Name),
+		Nftables:      filepath.Join(etc, "nftables.nft"),
+		WireGuardDir:  filepath.Join(etc, "wireguard"),
+		NamedConf:     filepath.Join(etc, "named.conf"),
+		NamedInclude:  filepath.Join(etc, "named.conf.dnsmgr2"),
+		DnsmgrDir:     etc,
+		DHCPD:         filepath.Join(p.EtcDir, "dhcpd", in.Name, "dhcpd.json"),
+		DHCPDState:    filepath.Join(p.StateDir, "dhcpd", in.Name),
+		DHCPDRun:      filepath.Join(p.RunDir, "dhcpd", in.Name),
+		Chrony:        filepath.Join(etc, "chrony.conf"),
+		ChronySocket:  filepath.Join(p.RunDir, "chrony", in.Name, "chronyd.sock"),
+		Snmpd:         filepath.Join(etc, "snmpd.conf"),
+		Conntrackd:    filepath.Join(etc, "conntrackd.conf"),
+		OpenVPNUDP:    filepath.Join(etc, "openvpn-udp.conf"),
+		OpenVPNTCP:    filepath.Join(etc, "openvpn-tcp.conf"),
+		OpenVPNRun:    filepath.Join(p.RunDir, "openvpn", in.Name),
+		SnmpdPersist:  filepath.Join(p.StateDir, "snmp", in.Name),
+		FRRConf:       filepath.Join(etc, "frr", "frr.conf"),
+		FRRDaemons:    filepath.Join(etc, "frr", "daemons"),
+		FRRVtysh:      filepath.Join(etc, "frr", "vtysh.conf"),
+		FRRRun:        filepath.Join(p.FRRRunDir, in.Name),
+		FRRState:      filepath.Join(p.FRRStateDir, in.Name),
+		BindCache:     filepath.Join(p.BindCacheDir, in.Name),
+		BindRun:       filepath.Join(p.BindRunDir, in.Name),
+		BindZones:     filepath.Join(p.BindZonesDir, in.Name),
+		RPZDir:        filepath.Join(p.BindCacheDir, in.Name, rpzDir),
+		RPZAllow:      filepath.Join(etc, "rpz-allow.db"),
+		Suricata:      p.suricataConf(in.Name),
+		SuricataApp:   p.suricataAppConf(in.Name),
+		StrongSwan:    p.strongSwanFile(in.Name, "strongswan.conf"),
+		Swanctl:       p.strongSwanFile(in.Name, "swanctl.conf"),
+		StrongSwanRun: filepath.Join(p.RunDir, "strongswan", in.Name),
 	}
+}
+
+// strongSwanFile is a file of the instance's charon's directory.
+func (p Paths) strongSwanFile(name, file string) string {
+	return filepath.Join(p.EtcDir, "strongswan", name, file)
+}
+
+// StrongSwanVICI is charon's VICI socket, which swanctl and the agent use.
+func (f InstanceFiles) StrongSwanVICI() string { return filepath.Join(f.StrongSwanRun, "charon.vici") }
+
+// IPsecCA is the PEM of the CA that an ipsec interface's peer's certificate
+// must be signed by, beside swanctl.conf.
+func (f InstanceFiles) IPsecCA(iface string) string {
+	return filepath.Join(filepath.Dir(f.Swanctl), "ca-"+iface+".pem")
 }
 
 // DHCPDSocket is the DHCP server's control socket.
@@ -330,7 +357,9 @@ type Units struct {
 	// SuricataFmt runs every instance's IDS, the default one's too.
 	SuricataFmt string `yaml:"suricata" json:"suricata"`
 	// SuricataAppFmt runs every instance's application matching.
-	SuricataAppFmt    string `yaml:"suricata_app" json:"suricata_app"`
+	SuricataAppFmt string `yaml:"suricata_app" json:"suricata_app"`
+	// StrongSwanFmt runs every instance's IPsec, the default one's too.
+	StrongSwanFmt     string `yaml:"strongswan" json:"strongswan"`
 	DefaultNamed      string `yaml:"default_named" json:"default_named"`
 	DefaultFRR        string `yaml:"default_frr" json:"default_frr"`
 	DefaultChrony     string `yaml:"default_chrony" json:"default_chrony"`
@@ -355,6 +384,7 @@ func DefaultUnits() Units {
 		OpenVPNTCPFmt:  "portitor-openvpn-tcp@%s.service",
 		SuricataFmt:    "portitor-suricata@%s.service",
 		SuricataAppFmt: "portitor-suricata-app@%s.service",
+		StrongSwanFmt:  "portitor-strongswan@%s.service",
 		// Debian/Ubuntu's names.
 		DefaultNamed: "named.service",
 		DefaultFRR:   "frr.service",
@@ -395,6 +425,9 @@ func (u Units) SuricataApp(in *fwconfig.Instance) string {
 	return fmt.Sprintf(u.SuricataAppFmt, in.Name)
 }
 
+// StrongSwan is the unit of the instance's IPsec (charon).
+func (u Units) StrongSwan(in *fwconfig.Instance) string { return fmt.Sprintf(u.StrongSwanFmt, in.Name) }
+
 // Rsyslog is the unit of the default instance's syslog servers.
 func (u Units) Rsyslog() string { return u.DefaultRsyslog }
 
@@ -408,10 +441,10 @@ func (u Units) OpenVPN(in *fwconfig.Instance, proto string) string {
 }
 
 // All lists the instance's units: named, dhcpd, FRR, chrony, snmpd,
-// conntrackd, OpenVPN's, Suricata's.
+// conntrackd, OpenVPN's, Suricata's, charon.
 func (u Units) All(in *fwconfig.Instance) []string {
 	return []string{u.Named(in), u.DHCPD(in), u.FRR(in), u.Chrony(in), u.Snmpd(in), u.Conntrackd(in),
-		u.OpenVPN(in, fwconfig.OpenVPNUDP), u.OpenVPN(in, fwconfig.OpenVPNTCP), u.Suricata(in), u.SuricataApp(in)}
+		u.OpenVPN(in, fwconfig.OpenVPNUDP), u.OpenVPN(in, fwconfig.OpenVPNTCP), u.Suricata(in), u.SuricataApp(in), u.StrongSwan(in)}
 }
 
 type Options struct {
@@ -425,6 +458,10 @@ type Options struct {
 	// the document's delegated addresses are resolved from
 	// (fwconfig.Document.ResolveDelegated).
 	Delegated fwconfig.DelegatedPrefixes
+	// IPsecRADIUS is the shared secret of charon and the
+	// agent's RADIUS server (password logins of IPsec remote access): the
+	// agent's, made once.
+	IPsecRADIUS string
 }
 
 type File struct {
@@ -509,6 +546,20 @@ func Render(doc fwconfig.Document, opt Options) (*Bundle, error) {
 		if conf, ok := ResolvConf(in, opt.DHCPDNS[in.Name]); ok && in.Default {
 			add(f.ResolvConf, conf, 0o644, false)
 		}
+		if tunnels := in.IPsecTunnels(); len(tunnels) > 0 {
+			secret := ipsecPasswordLogins(in)
+			add(f.StrongSwan, StrongSwanConf(in, f, opt.IPsecRADIUS), map[bool]os.FileMode{true: 0o600, false: 0o644}[secret], secret)
+			add(f.Swanctl, SwanctlConf(in, f, opt.Paths), 0o600, true)
+			for _, ifc := range tunnels {
+				if x := ifc.IPsec.RemoteAccess(); x != nil {
+					if x.Certificates {
+						add(f.IPsecCA(ifc.Name), x.ClientCACert, 0o644, false)
+					}
+				} else if ifc.IPsec.Peer.Auth == fwconfig.IPsecAuthCertificate {
+					add(f.IPsecCA(ifc.Name), ifc.IPsec.Peer.CACert, 0o644, false)
+				}
+			}
+		}
 		for _, ifc := range in.OpenVPNDevices() {
 			add(f.OpenVPNConf(ifc.OpenVPN.Proto), OpenVPNConf(in, ifc, opt.Paths), 0o600, true)
 		}
@@ -583,6 +634,7 @@ func (b *Bundle) Redacted() []File {
 			out[i].Content = isisPassLine.ReplaceAllString(out[i].Content, "${1}<redacted>")
 			out[i].Content = redactSnmpd(out[i].Content)
 			out[i].Content = redactOpenVPN(out[i].Content)
+			out[i].Content = swanctlSecretLine.ReplaceAllString(out[i].Content, "${1}<redacted>")
 		}
 	}
 	return out

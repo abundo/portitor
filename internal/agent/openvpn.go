@@ -24,14 +24,10 @@ import (
 	"sync"
 	"time"
 
-	"golang.org/x/crypto/bcrypt"
-
 	"github.com/abundo/portitor/internal/acme"
 	"github.com/abundo/portitor/internal/agentapi"
 	"github.com/abundo/portitor/internal/fwconfig"
-	"github.com/abundo/portitor/internal/ldapauth"
 	"github.com/abundo/portitor/internal/render"
-	"github.com/abundo/portitor/internal/totp"
 )
 
 // OpenVPN: the agent is the management client of each OpenVPN process
@@ -54,19 +50,7 @@ type openvpnItem struct {
 	dir []fwconfig.LDAPServer
 }
 
-// Errors of a login.
-var (
-	errNoSuchUser  = errors.New("no such user")
-	errBadPassword = errors.New("wrong password")
-	errNotMember   = errors.New("not a member of the group")
-	errBadCode     = errors.New("wrong or used two-factor code")
-	errNoTwoFactor = errors.New("two-factor login is not set up")
-)
-
 const (
-	// ovpnFailDelay is how long a refused login waits for its answer, to
-	// slow down guessing.
-	ovpnFailDelay = 2 * time.Second
 	// ovpnCertCheck is how often the server's certificate is looked at.
 	ovpnCertCheck = time.Minute
 )
@@ -76,25 +60,16 @@ type openvpnManager struct {
 	// run restarts OpenVPN when its certificate changes, outside an
 	// apply's log.
 	run Runner
-	// ldapAuth checks a password at a directory server
-	// (directoryAuthenticate; a fake in tests).
-	ldapAuth  func(ctx context.Context, l fwconfig.LDAPServer, user, password string) (bool, *ldapauth.UserInfo, error)
-	failDelay time.Duration
-	// logins are the directory logins of users the firewall doesn't
-	// have, for portitor-config to copy (GET /v1/directory/logins).
-	logins *ring[agentapi.DirectoryLogin]
+	// vpnAuth checks the logins, shared with IPsec.
+	*vpnAuth
 
 	mu      sync.Mutex
 	servers map[string]*ovpnServer // by unit
-	// totpStep is each user's last TOTP step let in, so a code is good
-	// once (both processes of a server, and all servers).
-	totpStep map[string]int64
-	wg       sync.WaitGroup
+	wg      sync.WaitGroup
 }
 
-func newOpenVPNManager(dryRun bool, run Runner) *openvpnManager {
-	return &openvpnManager{dryRun: dryRun, run: run, ldapAuth: directoryAuthenticate, failDelay: ovpnFailDelay, servers: map[string]*ovpnServer{},
-		totpStep: map[string]int64{}, logins: newRing(500, func(l *agentapi.DirectoryLogin) *int64 { return &l.ID })}
+func newOpenVPNManager(dryRun bool, run Runner, auth *vpnAuth) *openvpnManager {
+	return &openvpnManager{dryRun: dryRun, run: run, vpnAuth: auth, servers: map[string]*ovpnServer{}}
 }
 
 // ovpnServer is the agent's side of one OpenVPN process.
@@ -115,8 +90,6 @@ type ovpnServer struct {
 type ovpnClient struct {
 	user, source string
 }
-
-const ovpnLocal = "local"
 
 // Reconcile starts a management client for each new OpenVPN process and
 // stops removed ones. A process whose socket stays gets the new users and
@@ -192,8 +165,8 @@ func (s *ovpnServer) update(it openvpnItem) {
 // way: a local user still listed and not denied, a directory server still
 // asked.
 func (s *ovpnServer) allowedLocked(c *ovpnClient) bool {
-	if c.source == ovpnLocal {
-		return slices.ContainsFunc(s.item.cfg.Users, func(u fwconfig.OpenVPNUser) bool { return u.Name == c.user && !u.LDAP && !u.Denied })
+	if c.source == vpnLocal {
+		return slices.ContainsFunc(s.item.cfg.Users, func(u fwconfig.VPNUser) bool { return u.Name == c.user && !u.LDAP && !u.Denied })
 	}
 	return slices.ContainsFunc(s.item.dir, func(l fwconfig.LDAPServer) bool { return l.Name == c.source })
 }
@@ -267,7 +240,7 @@ func (s *ovpnServer) authorize(ctx context.Context, conn *ovpnConn, ev *ovpnEven
 		s.answer(ctx, log, conn, ev, nil)
 		return
 	}
-	source, err := s.m.check(ctx, it, user, password, code)
+	source, err := s.m.login(ctx, it.cfg.VPNLogin, it.dir, user, password, code)
 	if err != nil {
 		log.Warn("openvpn: login refused", "err", err)
 		if !sleepCtx(ctx, s.m.failDelay) {
@@ -296,79 +269,6 @@ func (s *ovpnServer) answer(ctx context.Context, log *slog.Logger, conn *ovpnCon
 	}
 }
 
-// check follows portitor-config's login path (web authenticateUser): a
-// local user's password is checked against its hash; a directory user's,
-// and a user the firewall doesn't have, at the directory's servers in
-// order, the first to accept it deciding. A user the firewall doesn't
-// have is then reported, to be copied to the users. With a required role,
-// a user must be a member, or a directory user in one of the role's
-// groups. With two-factor login, code is then checked (secondFactor). It
-// returns what checked the password.
-func (m *openvpnManager) check(ctx context.Context, it openvpnItem, user, password, code string) (string, error) {
-	if !fwconfig.ValidOpenVPNUser(user) {
-		return "", errors.New("invalid user name")
-	}
-	if password == "" || len(password) > 1024 {
-		return "", errBadPassword
-	}
-	i := slices.IndexFunc(it.cfg.Users, func(u fwconfig.OpenVPNUser) bool { return u.Name == user })
-	if i >= 0 && !it.cfg.Users[i].LDAP {
-		u := it.cfg.Users[i]
-		if u.Denied {
-			return "", errNotMember
-		}
-		if bcrypt.CompareHashAndPassword([]byte(u.Hash), []byte(password)) != nil {
-			return "", errBadPassword
-		}
-		return ovpnLocal, m.secondFactor(it.cfg.TwoFactor, user, u.TOTP, code)
-	}
-	server, info, err := m.directory(ctx, it.dir, user, password)
-	if err != nil {
-		return "", err
-	}
-	if i < 0 {
-		// Copied even when the role refuses, as a GUI login is.
-		m.logins.add(agentapi.DirectoryLogin{Time: time.Now().UTC(), User: user, Server: server,
-			DN: info.DN, Email: info.Email, DisplayName: info.DisplayName, Groups: info.Groups})
-	}
-	if it.cfg.RequireRole && (i < 0 || it.cfg.Users[i].Denied) && !ldapauth.InGroups(info.Groups, it.cfg.RoleGroups) {
-		return "", fmt.Errorf("%s: %w", server, errNotMember)
-	}
-	secret := ""
-	if i >= 0 {
-		secret = it.cfg.Users[i].TOTP
-	}
-	if err := m.secondFactor(it.cfg.TwoFactor, user, secret, code); err != nil {
-		return "", fmt.Errorf("%s: %w", server, err)
-	}
-	return server, nil
-}
-
-// secondFactor checks the TOTP code of a user whose password was right:
-// with two-factor login, a user with a secret needs a code of now not used
-// before; one without may log in only when it isn't required.
-func (m *openvpnManager) secondFactor(mode, user, secret, code string) error {
-	switch {
-	case mode == fwconfig.OpenVPNTwoFactorOff:
-		return nil
-	case secret == "" && mode == fwconfig.OpenVPNTwoFactorRequired:
-		return errNoTwoFactor
-	case secret == "":
-		return nil
-	}
-	step := totp.Match(secret, strings.ReplaceAll(code, " ", ""), time.Now())
-	if step == 0 {
-		return errBadCode
-	}
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if step <= m.totpStep[user] {
-		return errBadCode
-	}
-	m.totpStep[user] = step
-	return nil
-}
-
 // splitChallenge splits what a client with static-challenge sends as its
 // password, "SCRV1:" and the base64 of the password and of the response,
 // into the two. Another password is the password, without a code.
@@ -389,47 +289,9 @@ func splitChallenge(s string) (password, code string) {
 	return string(p), string(c)
 }
 
-// directory checks a password at each server in turn: one that is down
-// or doesn't accept it is passed over. It returns the server that did.
-func (m *openvpnManager) directory(ctx context.Context, servers []fwconfig.LDAPServer, user, password string) (string, *ldapauth.UserInfo, error) {
-	if len(servers) == 0 {
-		return "", nil, errNoSuchUser
-	}
-	var errs []error
-	for _, l := range servers {
-		lctx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		ok, info, err := m.ldapAuth(lctx, l, user, password)
-		cancel()
-		switch {
-		case err != nil:
-			errs = append(errs, fmt.Errorf("%s: %w", l.Name, err))
-		case ok:
-			return l.Name, info, nil
-		}
-	}
-	if len(errs) > 0 {
-		return "", nil, fmt.Errorf("no directory server accepted the password: %w", errors.Join(errs...))
-	}
-	return "", nil, errors.New("no directory server accepted the password")
-}
-
-// directoryAuthenticate checks a password at one directory server, from
-// the agent's namespace.
-func directoryAuthenticate(ctx context.Context, l fwconfig.LDAPServer, user, password string) (bool, *ldapauth.UserInfo, error) {
-	return ldapauth.Authenticate(ctx, LDAPConfig(l), user, password)
-}
-
-// LDAPConfig is a directory server as ldapauth takes it.
-func LDAPConfig(l fwconfig.LDAPServer) ldapauth.Config {
-	return ldapauth.Config{
-		Host: l.Host, Port: l.Port, TLSMode: l.TLSMode, SkipTLSVerify: l.SkipTLSVerify, CACert: l.CACert, ServerType: l.ServerType,
-		BindDN: l.BindDN, BindPassword: l.BindPassword, BaseDN: l.BaseDN, UserFilter: l.UserFilter, AttrGroups: l.AttrGroups,
-	}
-}
-
 // DirectoryLogins are the directory logins since after.
 func (a *Agent) DirectoryLogins(after int64) *agentapi.DirectoryLoginsResponse {
-	return &agentapi.DirectoryLoginsResponse{Logins: a.ovpn.logins.After(after)}
+	return &agentapi.DirectoryLoginsResponse{Logins: a.vpnAuth.logins.After(after)}
 }
 
 // watchCert restarts OpenVPN when the server's certificate changes on

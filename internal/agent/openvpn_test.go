@@ -93,7 +93,7 @@ func (f *fakeOpenVPN) next() string {
 
 func TestOpenVPNManager(t *testing.T) {
 	f, sock := newFakeOpenVPN(t)
-	m := newOpenVPNManager(false, &DryRunner{})
+	m := newOpenVPNManager(false, &DryRunner{}, newVPNAuth())
 	m.failDelay = 0
 	m.ldapAuth = func(_ context.Context, l fwconfig.LDAPServer, user, pass string) (bool, *ldapauth.UserInfo, error) {
 		groups := map[string][]string{"bob": {"CN=VPN,CN=Users,DC=example,DC=com"}, "dave": {"CN=VPN,CN=Users,DC=example,DC=com"}, "erin": nil}
@@ -197,9 +197,9 @@ func TestClientCA(t *testing.T) {
 	}
 }
 
-func TestOpenVPNTwoFactor(t *testing.T) {
+func TestVPNTwoFactor(t *testing.T) {
 	f, sock := newFakeOpenVPN(t)
-	m := newOpenVPNManager(false, &DryRunner{})
+	m := newOpenVPNManager(false, &DryRunner{}, newVPNAuth())
 	m.failDelay = 0
 	m.ldapAuth = func(_ context.Context, _ fwconfig.LDAPServer, user, pass string) (bool, *ldapauth.UserInfo, error) {
 		return pass == user+"pass", &ldapauth.UserInfo{Groups: []string{"CN=VPN,CN=Users,DC=example,DC=com"}}, nil
@@ -207,7 +207,7 @@ func TestOpenVPNTwoFactor(t *testing.T) {
 	doc := fwconfig.SampleDocument()
 	cfg := *doc.Instances[0].Interfaces[5].OpenVPN
 	key := []byte("12345678901234567890")
-	cfg.TwoFactor = fwconfig.OpenVPNTwoFactorUser
+	cfg.TwoFactor = fwconfig.VPNTwoFactorUser
 	cfg.Users = slices.Clone(cfg.Users)
 	cfg.Users[0].TOTP = totp.Encoding.EncodeToString(key) // alice
 	item := openvpnItem{instance: "main", iface: "ovpn0", device: "ovpn0", unit: "openvpn-server@portitor-udp.service", socket: sock,
@@ -242,7 +242,7 @@ func TestOpenVPNTwoFactor(t *testing.T) {
 	}
 
 	// Required: bob, without a secret, is refused.
-	item.cfg.TwoFactor = fwconfig.OpenVPNTwoFactorRequired
+	item.cfg.TwoFactor = fwconfig.VPNTwoFactorRequired
 	m.Reconcile([]openvpnItem{item})
 	f.connect("CONNECT", 8, "bob", scrv1("bobpass", "123456"))
 	if got := f.next(); got != `client-deny 8 1 "login refused"` {

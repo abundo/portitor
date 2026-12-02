@@ -232,6 +232,8 @@ type Interface struct {
 	// OpenVPN holds an openvpn interface's server. Its TCP device
 	// (generated, Expand) has the interface as Parent.
 	OpenVPN *OpenVPN `json:"openvpn,omitempty"`
+	// IPsec holds an ipsec interface's tunnel.
+	IPsec *IPsec `json:"ipsec,omitempty"`
 }
 
 // MaxShapeMbit bounds an interface's shaped bandwidth (Mbit/s).

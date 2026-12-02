@@ -244,6 +244,12 @@ func (c *Client) NAT64(ctx context.Context) (*agentapi.NAT64Response, error) {
 }
 
 // OpenVPN returns the OpenVPN servers and their clients.
+// IPsec is the state of the instances' IPsec tunnels.
+func (c *Client) IPsec(ctx context.Context) (*agentapi.IPsecResponse, error) {
+	var o agentapi.IPsecResponse
+	return &o, c.do(ctx, http.MethodGet, "/v1/ipsec", nil, &o)
+}
+
 func (c *Client) OpenVPN(ctx context.Context) (*agentapi.OpenVPNResponse, error) {
 	var o agentapi.OpenVPNResponse
 	return &o, c.do(ctx, http.MethodGet, "/v1/openvpn", nil, &o)
@@ -254,6 +260,19 @@ func (c *Client) OpenVPN(ctx context.Context) (*agentapi.OpenVPNResponse, error)
 func (c *Client) DirectoryLogins(ctx context.Context, after int64) (*agentapi.DirectoryLoginsResponse, error) {
 	var o agentapi.DirectoryLoginsResponse
 	return &o, c.do(ctx, http.MethodGet, "/v1/directory/logins?after="+strconv.FormatInt(after, 10), nil, &o)
+}
+
+// ResetIPsec ends an IPsec tunnel's SAs, or a user's.
+func (c *Client) ResetIPsec(ctx context.Context, req agentapi.IPsecResetRequest) (*agentapi.IPsecResetResponse, error) {
+	var o agentapi.IPsecResetResponse
+	return &o, c.do(ctx, http.MethodPost, "/v1/ipsec/reset", req, &o)
+}
+
+// IPsecCA returns what a client of an instance's remote-access tunnel
+// needs: the server's identity and its private CA.
+func (c *Client) IPsecCA(ctx context.Context, instance, iface string) (*agentapi.IPsecCA, error) {
+	var o agentapi.IPsecCA
+	return &o, c.do(ctx, http.MethodGet, "/v1/ipsec/"+url.PathEscape(instance)+"/"+url.PathEscape(iface)+"/ca", nil, &o)
 }
 
 // OpenVPNCA returns what a client of the instance's OpenVPN server trusts.

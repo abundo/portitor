@@ -40,6 +40,9 @@ iperf3
 jool-dkms
 jool-tools
 suricata
+charon-systemd
+strongswan-swanctl
+libcharon-extra-plugins
 less
 bash-completion
 openssh-client

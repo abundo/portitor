@@ -3420,6 +3420,262 @@ ptVirtualFirewallOpenvpnClientsSource OBJECT-TYPE
         "Where the user is from: local or a directory server. (/virtual-firewall/state/openvpn/clients/source)"
     ::= { ptVirtualFirewallOpenvpnClientsEntry 13 }
 
+ptVirtualFirewallIpsecTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallIpsecEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The IPsec tunnels' IKE SAs, from charon. (/virtual-firewall/state/ipsec)"
+    ::= { portitorMIB 71 }
+
+ptVirtualFirewallIpsecEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallIpsecEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /virtual-firewall/state/ipsec."
+    INDEX { ptVirtualFirewallIpsecVirtual-firewallName, ptVirtualFirewallIpsecId }
+    ::= { ptVirtualFirewallIpsecTable 1 }
+
+PtVirtualFirewallIpsecEntry ::= SEQUENCE {
+    ptVirtualFirewallIpsecVirtual-firewallName DisplayString,
+    ptVirtualFirewallIpsecId DisplayString,
+    ptVirtualFirewallIpsecInterface DisplayString,
+    ptVirtualFirewallIpsecState DisplayString,
+    ptVirtualFirewallIpsecLocalHost DisplayString,
+    ptVirtualFirewallIpsecLocalId DisplayString,
+    ptVirtualFirewallIpsecRemoteHost DisplayString,
+    ptVirtualFirewallIpsecRemoteId DisplayString,
+    ptVirtualFirewallIpsecAlgorithms DisplayString,
+    ptVirtualFirewallIpsecEstablished CounterBasedGauge64,
+    ptVirtualFirewallIpsecRekey CounterBasedGauge64
+}
+
+ptVirtualFirewallIpsecVirtual-firewallName OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallIpsecEntry 1 }
+
+ptVirtualFirewallIpsecId OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "charon's unique id of the IKE SA. (/virtual-firewall/state/ipsec/id)"
+    ::= { ptVirtualFirewallIpsecEntry 2 }
+
+ptVirtualFirewallIpsecInterface OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The ipsec interface (its connection). (/virtual-firewall/state/ipsec/interface)"
+    ::= { ptVirtualFirewallIpsecEntry 3 }
+
+ptVirtualFirewallIpsecState OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/state"
+    ::= { ptVirtualFirewallIpsecEntry 4 }
+
+ptVirtualFirewallIpsecLocalHost OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/local-host"
+    ::= { ptVirtualFirewallIpsecEntry 5 }
+
+ptVirtualFirewallIpsecLocalId OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/local-id"
+    ::= { ptVirtualFirewallIpsecEntry 6 }
+
+ptVirtualFirewallIpsecRemoteHost OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/remote-host"
+    ::= { ptVirtualFirewallIpsecEntry 7 }
+
+ptVirtualFirewallIpsecRemoteId OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/remote-id"
+    ::= { ptVirtualFirewallIpsecEntry 8 }
+
+ptVirtualFirewallIpsecAlgorithms OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/algorithms"
+    ::= { ptVirtualFirewallIpsecEntry 9 }
+
+ptVirtualFirewallIpsecEstablished OBJECT-TYPE
+    SYNTAX CounterBasedGauge64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Since it was set up. (/virtual-firewall/state/ipsec/established)"
+    ::= { ptVirtualFirewallIpsecEntry 10 }
+
+ptVirtualFirewallIpsecRekey OBJECT-TYPE
+    SYNTAX CounterBasedGauge64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "To its rekeying. (/virtual-firewall/state/ipsec/rekey)"
+    ::= { ptVirtualFirewallIpsecEntry 11 }
+
+ptVirtualFirewallIpsecChildrenTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtVirtualFirewallIpsecChildrenEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "Its IPsec SAs. (/virtual-firewall/state/ipsec/children)"
+    ::= { portitorMIB 72 }
+
+ptVirtualFirewallIpsecChildrenEntry OBJECT-TYPE
+    SYNTAX PtVirtualFirewallIpsecChildrenEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /virtual-firewall/state/ipsec/children."
+    INDEX { ptVirtualFirewallIpsecChildrenVirtual-firewallName, ptVirtualFirewallIpsecChildrenIpsecId, ptVirtualFirewallIpsecChildrenId }
+    ::= { ptVirtualFirewallIpsecChildrenTable 1 }
+
+PtVirtualFirewallIpsecChildrenEntry ::= SEQUENCE {
+    ptVirtualFirewallIpsecChildrenVirtual-firewallName DisplayString,
+    ptVirtualFirewallIpsecChildrenIpsecId DisplayString,
+    ptVirtualFirewallIpsecChildrenId DisplayString,
+    ptVirtualFirewallIpsecChildrenState DisplayString,
+    ptVirtualFirewallIpsecChildrenAlgorithm DisplayString,
+    ptVirtualFirewallIpsecChildrenEncap TruthValue,
+    ptVirtualFirewallIpsecChildrenLocalTs DisplayString,
+    ptVirtualFirewallIpsecChildrenRemoteTs DisplayString,
+    ptVirtualFirewallIpsecChildrenBytesIn Counter64,
+    ptVirtualFirewallIpsecChildrenBytesOut Counter64,
+    ptVirtualFirewallIpsecChildrenPacketsIn Counter64,
+    ptVirtualFirewallIpsecChildrenPacketsOut Counter64,
+    ptVirtualFirewallIpsecChildrenInstalled CounterBasedGauge64
+}
+
+ptVirtualFirewallIpsecChildrenVirtual-firewallName OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/name"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 1 }
+
+ptVirtualFirewallIpsecChildrenIpsecId OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "charon's unique id of the IKE SA. (/virtual-firewall/state/ipsec/id)"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 2 }
+
+ptVirtualFirewallIpsecChildrenId OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/id"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 3 }
+
+ptVirtualFirewallIpsecChildrenState OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/state"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 4 }
+
+ptVirtualFirewallIpsecChildrenAlgorithm OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/algorithm"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 5 }
+
+ptVirtualFirewallIpsecChildrenEncap OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "ESP in UDP. (/virtual-firewall/state/ipsec/children/encap)"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 6 }
+
+ptVirtualFirewallIpsecChildrenLocalTs OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/local-ts"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 7 }
+
+ptVirtualFirewallIpsecChildrenRemoteTs OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/remote-ts"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 8 }
+
+ptVirtualFirewallIpsecChildrenBytesIn OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/bytes-in"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 9 }
+
+ptVirtualFirewallIpsecChildrenBytesOut OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/bytes-out"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 10 }
+
+ptVirtualFirewallIpsecChildrenPacketsIn OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/packets-in"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 11 }
+
+ptVirtualFirewallIpsecChildrenPacketsOut OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/packets-out"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 12 }
+
+ptVirtualFirewallIpsecChildrenInstalled OBJECT-TYPE
+    SYNTAX CounterBasedGauge64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/virtual-firewall/state/ipsec/children/installed"
+    ::= { ptVirtualFirewallIpsecChildrenEntry 13 }
+
 ptVirtualFirewallRateLimitsTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtVirtualFirewallRateLimitsEntry
     MAX-ACCESS not-accessible
@@ -6568,6 +6824,244 @@ ptOpenvpnClientsSource OBJECT-TYPE
         "Where the user is from: local or a directory server. (/state/openvpn/clients/source)"
     ::= { ptOpenvpnClientsEntry 12 }
 
+ptIpsecTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtIpsecEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The IPsec tunnels' IKE SAs, from charon. (/state/ipsec)"
+    ::= { portitorMIB 73 }
+
+ptIpsecEntry OBJECT-TYPE
+    SYNTAX PtIpsecEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /state/ipsec."
+    INDEX { ptIpsecId }
+    ::= { ptIpsecTable 1 }
+
+PtIpsecEntry ::= SEQUENCE {
+    ptIpsecId DisplayString,
+    ptIpsecInterface DisplayString,
+    ptIpsecState DisplayString,
+    ptIpsecLocalHost DisplayString,
+    ptIpsecLocalId DisplayString,
+    ptIpsecRemoteHost DisplayString,
+    ptIpsecRemoteId DisplayString,
+    ptIpsecAlgorithms DisplayString,
+    ptIpsecEstablished CounterBasedGauge64,
+    ptIpsecRekey CounterBasedGauge64
+}
+
+ptIpsecId OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "charon's unique id of the IKE SA. (/state/ipsec/id)"
+    ::= { ptIpsecEntry 1 }
+
+ptIpsecInterface OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The ipsec interface (its connection). (/state/ipsec/interface)"
+    ::= { ptIpsecEntry 2 }
+
+ptIpsecState OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/state"
+    ::= { ptIpsecEntry 3 }
+
+ptIpsecLocalHost OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/local-host"
+    ::= { ptIpsecEntry 4 }
+
+ptIpsecLocalId OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/local-id"
+    ::= { ptIpsecEntry 5 }
+
+ptIpsecRemoteHost OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/remote-host"
+    ::= { ptIpsecEntry 6 }
+
+ptIpsecRemoteId OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/remote-id"
+    ::= { ptIpsecEntry 7 }
+
+ptIpsecAlgorithms OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/algorithms"
+    ::= { ptIpsecEntry 8 }
+
+ptIpsecEstablished OBJECT-TYPE
+    SYNTAX CounterBasedGauge64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Since it was set up. (/state/ipsec/established)"
+    ::= { ptIpsecEntry 9 }
+
+ptIpsecRekey OBJECT-TYPE
+    SYNTAX CounterBasedGauge64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "To its rekeying. (/state/ipsec/rekey)"
+    ::= { ptIpsecEntry 10 }
+
+ptIpsecChildrenTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtIpsecChildrenEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "Its IPsec SAs. (/state/ipsec/children)"
+    ::= { portitorMIB 74 }
+
+ptIpsecChildrenEntry OBJECT-TYPE
+    SYNTAX PtIpsecChildrenEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /state/ipsec/children."
+    INDEX { ptIpsecChildrenIpsecId, ptIpsecChildrenId }
+    ::= { ptIpsecChildrenTable 1 }
+
+PtIpsecChildrenEntry ::= SEQUENCE {
+    ptIpsecChildrenIpsecId DisplayString,
+    ptIpsecChildrenId DisplayString,
+    ptIpsecChildrenState DisplayString,
+    ptIpsecChildrenAlgorithm DisplayString,
+    ptIpsecChildrenEncap TruthValue,
+    ptIpsecChildrenLocalTs DisplayString,
+    ptIpsecChildrenRemoteTs DisplayString,
+    ptIpsecChildrenBytesIn Counter64,
+    ptIpsecChildrenBytesOut Counter64,
+    ptIpsecChildrenPacketsIn Counter64,
+    ptIpsecChildrenPacketsOut Counter64,
+    ptIpsecChildrenInstalled CounterBasedGauge64
+}
+
+ptIpsecChildrenIpsecId OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "charon's unique id of the IKE SA. (/state/ipsec/id)"
+    ::= { ptIpsecChildrenEntry 1 }
+
+ptIpsecChildrenId OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/id"
+    ::= { ptIpsecChildrenEntry 2 }
+
+ptIpsecChildrenState OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/state"
+    ::= { ptIpsecChildrenEntry 3 }
+
+ptIpsecChildrenAlgorithm OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/algorithm"
+    ::= { ptIpsecChildrenEntry 4 }
+
+ptIpsecChildrenEncap OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "ESP in UDP. (/state/ipsec/children/encap)"
+    ::= { ptIpsecChildrenEntry 5 }
+
+ptIpsecChildrenLocalTs OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/local-ts"
+    ::= { ptIpsecChildrenEntry 6 }
+
+ptIpsecChildrenRemoteTs OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/remote-ts"
+    ::= { ptIpsecChildrenEntry 7 }
+
+ptIpsecChildrenBytesIn OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/bytes-in"
+    ::= { ptIpsecChildrenEntry 8 }
+
+ptIpsecChildrenBytesOut OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/bytes-out"
+    ::= { ptIpsecChildrenEntry 9 }
+
+ptIpsecChildrenPacketsIn OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/packets-in"
+    ::= { ptIpsecChildrenEntry 10 }
+
+ptIpsecChildrenPacketsOut OBJECT-TYPE
+    SYNTAX Counter64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/packets-out"
+    ::= { ptIpsecChildrenEntry 11 }
+
+ptIpsecChildrenInstalled OBJECT-TYPE
+    SYNTAX CounterBasedGauge64
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/state/ipsec/children/installed"
+    ::= { ptIpsecChildrenEntry 12 }
+
 ptRateLimitsTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtRateLimitsEntry
     MAX-ACCESS not-accessible
@@ -6984,6 +7478,25 @@ ptStateGroup OBJECT-GROUP
         ptVirtualFirewallOpenvpnClientsSince,
         ptVirtualFirewallOpenvpnClientsCipher,
         ptVirtualFirewallOpenvpnClientsSource,
+        ptVirtualFirewallIpsecInterface,
+        ptVirtualFirewallIpsecState,
+        ptVirtualFirewallIpsecLocalHost,
+        ptVirtualFirewallIpsecLocalId,
+        ptVirtualFirewallIpsecRemoteHost,
+        ptVirtualFirewallIpsecRemoteId,
+        ptVirtualFirewallIpsecAlgorithms,
+        ptVirtualFirewallIpsecEstablished,
+        ptVirtualFirewallIpsecRekey,
+        ptVirtualFirewallIpsecChildrenState,
+        ptVirtualFirewallIpsecChildrenAlgorithm,
+        ptVirtualFirewallIpsecChildrenEncap,
+        ptVirtualFirewallIpsecChildrenLocalTs,
+        ptVirtualFirewallIpsecChildrenRemoteTs,
+        ptVirtualFirewallIpsecChildrenBytesIn,
+        ptVirtualFirewallIpsecChildrenBytesOut,
+        ptVirtualFirewallIpsecChildrenPacketsIn,
+        ptVirtualFirewallIpsecChildrenPacketsOut,
+        ptVirtualFirewallIpsecChildrenInstalled,
         ptVirtualFirewallRateLimitsOrigPackets,
         ptVirtualFirewallRateLimitsOrigBytes,
         ptVirtualFirewallRateLimitsReplyPackets,
@@ -7199,6 +7712,25 @@ ptStateGroup OBJECT-GROUP
         ptOpenvpnClientsSince,
         ptOpenvpnClientsCipher,
         ptOpenvpnClientsSource,
+        ptIpsecInterface,
+        ptIpsecState,
+        ptIpsecLocalHost,
+        ptIpsecLocalId,
+        ptIpsecRemoteHost,
+        ptIpsecRemoteId,
+        ptIpsecAlgorithms,
+        ptIpsecEstablished,
+        ptIpsecRekey,
+        ptIpsecChildrenState,
+        ptIpsecChildrenAlgorithm,
+        ptIpsecChildrenEncap,
+        ptIpsecChildrenLocalTs,
+        ptIpsecChildrenRemoteTs,
+        ptIpsecChildrenBytesIn,
+        ptIpsecChildrenBytesOut,
+        ptIpsecChildrenPacketsIn,
+        ptIpsecChildrenPacketsOut,
+        ptIpsecChildrenInstalled,
         ptRateLimitsOrigPackets,
         ptRateLimitsOrigBytes,
         ptRateLimitsReplyPackets,

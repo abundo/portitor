@@ -244,29 +244,10 @@ func Authenticate(ctx context.Context, cfg Config, username, password string) (b
 		return false, nil, nil
 	}
 	cfg = cfg.WithDefaults()
-	conn, err := connect(ctx, cfg)
-	if err != nil {
+	entry, err := find(ctx, cfg, username)
+	if err != nil || entry == nil {
 		return false, nil, err
 	}
-	defer conn.Close()
-	if err := bindService(conn, cfg); err != nil {
-		return false, nil, err
-	}
-	filter := strings.Replace(cfg.UserFilter, "%s", ldap.EscapeFilter(username), 1)
-	attrs := []string{"dn", cfg.AttrEmail, cfg.AttrDisplayName, cfg.AttrGroups}
-	// Two, so a filter that finds several is told apart from one that
-	// finds one.
-	res, err := conn.Search(ldap.NewSearchRequest(cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 2, 0, false, filter, attrs, nil))
-	if err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded) {
-		return false, nil, fmt.Errorf("ldap: user search: %w", err)
-	}
-	switch {
-	case res == nil || len(res.Entries) == 0:
-		return false, nil, nil
-	case len(res.Entries) > 1:
-		return false, nil, fmt.Errorf("ldap: the user filter %q finds more than one entry", filter)
-	}
-	entry := res.Entries[0]
 
 	userConn, err := connect(ctx, cfg)
 	if err != nil {
@@ -279,13 +260,57 @@ func Authenticate(ctx context.Context, cfg Config, username, password string) (b
 		}
 		return false, nil, fmt.Errorf("ldap: bind as the user: %w", err)
 	}
-	// AD may answer with another case of an attribute's name.
-	return true, &UserInfo{
+	return true, userInfo(cfg, entry), nil
+}
+
+// Lookup finds a user by name with the search identity alone, for a login
+// whose password something else checked (MS-CHAPv2, at a domain
+// controller): its DN, details and groups; nil when there is none.
+func Lookup(ctx context.Context, cfg Config, username string) (*UserInfo, error) {
+	cfg = cfg.WithDefaults()
+	entry, err := find(ctx, cfg, username)
+	if err != nil || entry == nil {
+		return nil, err
+	}
+	return userInfo(cfg, entry), nil
+}
+
+// find is the user's entry, nil when there is none.
+func find(ctx context.Context, cfg Config, username string) (*ldap.Entry, error) {
+	conn, err := connect(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	defer conn.Close()
+	if err := bindService(conn, cfg); err != nil {
+		return nil, err
+	}
+	filter := strings.Replace(cfg.UserFilter, "%s", ldap.EscapeFilter(username), 1)
+	attrs := []string{"dn", cfg.AttrEmail, cfg.AttrDisplayName, cfg.AttrGroups}
+	// Two, so a filter that finds several is told apart from one that
+	// finds one.
+	res, err := conn.Search(ldap.NewSearchRequest(cfg.BaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 2, 0, false, filter, attrs, nil))
+	if err != nil && !ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded) {
+		return nil, fmt.Errorf("ldap: user search: %w", err)
+	}
+	switch {
+	case res == nil || len(res.Entries) == 0:
+		return nil, nil
+	case len(res.Entries) > 1:
+		return nil, fmt.Errorf("ldap: the user filter %q finds more than one entry", filter)
+	}
+	return res.Entries[0], nil
+}
+
+// userInfo is what an entry says of its user. AD may answer with another
+// case of an attribute's name.
+func userInfo(cfg Config, entry *ldap.Entry) *UserInfo {
+	return &UserInfo{
 		DN:          entry.DN,
 		Email:       entry.GetEqualFoldAttributeValue(cfg.AttrEmail),
 		DisplayName: entry.GetEqualFoldAttributeValue(cfg.AttrDisplayName),
 		Groups:      entry.GetEqualFoldAttributeValues(cfg.AttrGroups),
-	}, nil
+	}
 }
 
 // NormalizeDN lowercases and trims a DN, to compare group DNs.

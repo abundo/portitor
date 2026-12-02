@@ -48,6 +48,8 @@ type ipLink struct {
 			Learning *bool  `json:"learning"`
 			// A vrf's routing table.
 			Table int `json:"table"`
+			// An xfrm device's if_id, in hex ("0x2a").
+			IfID string `json:"if_id"`
 		} `json:"info_data"`
 		// A bridge port's settings.
 		InfoSlaveKind string `json:"info_slave_kind"`
@@ -193,6 +195,9 @@ func virtualMatches(want fwconfig.Interface, have ipLink) bool {
 		return have.kind() == "vrf" && have.LinkInfo.InfoData.Table == want.VRFTable
 	case fwconfig.KindOpenVPN:
 		return have.kind() == "tun"
+	case fwconfig.KindIPsec:
+		return have.kind() == "xfrm" && want.IPsec != nil && have.Link == want.IPsec.Underlay &&
+			have.LinkInfo.InfoData.IfID == fmt.Sprintf("%#x", want.IPsec.IfID)
 	}
 	return true
 }
@@ -217,7 +222,7 @@ func planCreate(ns string, want []fwconfig.Interface, have map[string]ipLink) []
 		switch kind {
 		case fwconfig.KindVLAN:
 			return 1
-		case fwconfig.KindVXLAN:
+		case fwconfig.KindVXLAN, fwconfig.KindIPsec:
 			return 2
 		}
 		return 0
@@ -225,7 +230,7 @@ func planCreate(ns string, want []fwconfig.Interface, have map[string]ipLink) []
 	sort.SliceStable(order, func(i, j int) bool { return rank(order[i].Kind) < rank(order[j].Kind) })
 	for _, ifc := range order {
 		switch ifc.Kind {
-		case fwconfig.KindVLAN, fwconfig.KindBridge, fwconfig.KindWireGuard, fwconfig.KindLoopback, fwconfig.Kind6in4, fwconfig.KindVXLAN, fwconfig.KindVRF, fwconfig.KindOpenVPN:
+		case fwconfig.KindVLAN, fwconfig.KindBridge, fwconfig.KindWireGuard, fwconfig.KindLoopback, fwconfig.Kind6in4, fwconfig.KindVXLAN, fwconfig.KindVRF, fwconfig.KindOpenVPN, fwconfig.KindIPsec:
 		default:
 			continue
 		}
@@ -255,6 +260,13 @@ func planCreate(ns string, want []fwconfig.Interface, have map[string]ipLink) []
 				continue
 			}
 			cmds = append(cmds, ipCmd(ns, "link", "add", "name", ifc.Name, "type", "sit", "remote", ifc.Tunnel.Remote, "local", sitLocal(ifc.Tunnel), "ttl", "255"))
+		case fwconfig.KindIPsec:
+			// Bound to the tunnel's SAs and policies by its if_id.
+			if ifc.IPsec == nil {
+				continue
+			}
+			cmds = append(cmds, ipCmd(ns, "link", "add", "name", ifc.Name, "type", "xfrm", "dev", ifc.IPsec.Underlay,
+				"if_id", strconv.FormatUint(uint64(ifc.IPsec.IfID), 10)))
 		case fwconfig.KindVXLAN:
 			if ifc.VXLAN == nil {
 				continue
@@ -299,8 +311,13 @@ func planLinkSettings(ns string, want []fwconfig.Interface, have map[string]ipLi
 				cmds = append(cmds, ipCmd(ns, "link", "set", "dev", ifc.Name, "nomaster"))
 			}
 		}
-		if ifc.MTU > 0 && (!exists || l.MTU != ifc.MTU) {
-			cmds = append(cmds, ipCmd(ns, "link", "set", "dev", ifc.Name, "mtu", strconv.Itoa(ifc.MTU)))
+		mtu := ifc.MTU
+		if mtu == 0 && ifc.Kind == fwconfig.KindIPsec {
+			// An xfrm device starts at 1500, too much with ESP's overhead.
+			mtu = fwconfig.DefaultMTU(ifc.Kind)
+		}
+		if mtu > 0 && (!exists || l.MTU != mtu) {
+			cmds = append(cmds, ipCmd(ns, "link", "set", "dev", ifc.Name, "mtu", strconv.Itoa(mtu)))
 		}
 		// A pair's shared MAC address, set before it comes up, as not
 		// every driver changes it on a running device.

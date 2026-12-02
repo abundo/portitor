@@ -24,7 +24,8 @@ import (
 // CertRequest is a certificate MakeCertificate makes with a new key.
 type CertRequest struct {
 	CommonName string
-	// Names are the SANs: DNS names and IP addresses.
+	// Names are the SANs: DNS names and IP addresses; for a client's
+	// certificate a name with @ is an e-mail address.
 	Names []string
 	// KeyType is a fwconfig.CertKeyTypes name.
 	KeyType string
@@ -32,6 +33,8 @@ type CertRequest struct {
 	// CA makes a certificate authority, which signs server certificates
 	// but no other CA.
 	CA bool
+	// Client makes a client's certificate (a VPN user's).
+	Client bool
 	// IssuerChain and IssuerKey are the PEM certificate and key of the CA
 	// that signs it; self-signed when empty. The certificate ends no later
 	// than its CA.
@@ -67,6 +70,9 @@ func MakeCertificate(r CertRequest) (string, string, error) {
 	} else {
 		tmpl.KeyUsage = x509.KeyUsageDigitalSignature
 		tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+		if r.Client {
+			tmpl.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
+		}
 		if _, ok := key.(*rsa.PrivateKey); ok {
 			tmpl.KeyUsage |= x509.KeyUsageKeyEncipherment
 		}
@@ -74,6 +80,8 @@ func MakeCertificate(r CertRequest) (string, string, error) {
 	for _, n := range r.Names {
 		if ip, err := netip.ParseAddr(n); err == nil {
 			tmpl.IPAddresses = append(tmpl.IPAddresses, net.IP(ip.AsSlice()))
+		} else if r.Client && strings.Contains(n, "@") {
+			tmpl.EmailAddresses = append(tmpl.EmailAddresses, n)
 		} else {
 			tmpl.DNSNames = append(tmpl.DNSNames, n)
 		}

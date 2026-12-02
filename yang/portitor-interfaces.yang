@@ -33,7 +33,7 @@ submodule portitor-interfaces {
       leaf type {
         px:was "kind";
         px:column "kind";
-        type enumeration { enum "physical"; enum "vlan"; enum "bridge"; enum "wireguard"; enum "loopback"; enum "6in4"; enum "vxlan"; enum "openvpn"; }
+        type enumeration { enum "physical"; enum "vlan"; enum "bridge"; enum "wireguard"; enum "loopback"; enum "6in4"; enum "vxlan"; enum "openvpn"; enum "ipsec"; }
         default "physical";
       }
       leaf description {
@@ -256,7 +256,7 @@ submodule portitor-interfaces {
   }
 
   // The VPNs: each an interface's settings, by the interface's name (an
-  // interface of type wireguard or openvpn); IPsec later.
+  // interface of type wireguard, openvpn or ipsec).
   grouping vpn-lists {
     container vpn {
       list wireguard {
@@ -433,6 +433,211 @@ submodule portitor-interfaces {
         leaf two-factor {
           px:column "ovpn_two_factor";
           type enumeration { enum "user"; enum "required"; }
+        }
+      }
+      list ipsec {
+        key "interface";
+        px:same-row-as "interface";
+        description "An IPsec interface's tunnel: route-based IPsec (IKEv2), what is routed to the interface encrypted (fwconfig.IPsec).";
+        leaf interface {
+          type leafref { path "../../../interface/name"; }
+          description "The interface of type ipsec: these are its settings.";
+        }
+        action reset {
+          px:action "operation";
+          description "Ends the tunnel's IPsec SAs, on every firewall of the cluster: all of them (a tunnel that starts always is set up again), or a remote-access user's, who may connect again.";
+          input {
+            leaf user {
+              type string;
+              description "A remote-access user whose sessions end; empty: the whole tunnel.";
+            }
+          }
+          output {
+            leaf ended {
+              type uint32;
+              description "How many IKE SAs ended.";
+            }
+          }
+        }
+        action generate-psk {
+          px:action "change";
+          description "Gives the tunnel a new random pre-shared key (and the psk authentication); the peer needs the same key.";
+          output {
+            leaf psk {
+              type string;
+            }
+          }
+        }
+        leaf underlay {
+          px:column "ipsec_underlay";
+          type leafref { path "../../../interface/name"; }
+          description "The interface the encrypted packets leave and arrive by.";
+        }
+        leaf local-address {
+          px:column "ipsec_local_address";
+          type ip-address;
+          description "The firewall's address of the tunnel; empty: the underlay's, as the route towards the peer picks it.";
+        }
+        leaf local-id {
+          px:column "ipsec_local_id";
+          type text { length "0..255"; }
+          description "The firewall's IKE identity; empty: its address.";
+        }
+        leaf-list ike-proposals {
+          px:column "ipsec_ike_proposals";
+          type string;
+          ordered-by user;
+          description "strongSwan IKE proposals (aes256gcm16-prfsha384-ecp384); empty: modern defaults.";
+        }
+        leaf-list esp-proposals {
+          px:column "ipsec_esp_proposals";
+          type string;
+          ordered-by user;
+          description "strongSwan ESP proposals (aes256gcm16); empty: modern defaults.";
+        }
+        leaf ike-lifetime {
+          px:column "ipsec_ike_lifetime";
+          type int32 { range "0 | 300..604800"; }
+          units "seconds";
+          description "Rekeying of the IKE SA; 0: strongSwan's (4 h).";
+        }
+        leaf child-lifetime {
+          px:column "ipsec_child_lifetime";
+          type int32 { range "0 | 300..604800"; }
+          units "seconds";
+          description "Rekeying of the IPsec SAs; 0: strongSwan's (1 h).";
+        }
+        leaf dpd-delay {
+          px:column "ipsec_dpd_delay";
+          type int32 { range "0 | 5..3600"; }
+          units "seconds";
+          description "Dead peer detection interval; 0: 30 s.";
+        }
+        leaf force-encap {
+          px:column "ipsec_force_encap";
+          type boolean;
+          description "Sends ESP in UDP (port 4500) even without NAT.";
+        }
+        leaf mode {
+          px:column "ipsec_mode";
+          type enumeration { enum "site-to-site"; enum "remote-access"; }
+          default "site-to-site";
+          description "A tunnel to one peer (peer), or a server for remote users (server).";
+        }
+        container server {
+          description "A remote-access tunnel: IKEv2 clients log in with a password (as to the GUI) or a user certificate, and each gets an address of the interface's prefixes, after the interface's own (the first).";
+          leaf certificate {
+            type leafref { path "../../../../certificates/certificate/name"; }
+            px:column "ipsec_ra_certificate_id";
+            description "The server's certificate, which clients check: of the name they connect to.";
+          }
+          leaf password {
+            px:column "ipsec_ra_password";
+            type boolean;
+            default true;
+            description "Users log in with their password (EAP-GTC), and with two-factor login the code after it.";
+          }
+          leaf mschapv2 {
+            px:column "ipsec_ra_mschapv2";
+            type boolean;
+            description "Directory users of Active Directory may log in with EAP-MSCHAPv2 too (the clients built into Windows and Android), checked at the domain controller by the directory server's computer account.";
+          }
+          leaf certificates {
+            px:column "ipsec_ra_certificates";
+            type boolean;
+            description "Users log in with a certificate (subject CN=<user>) signed by client-ca.";
+          }
+          leaf client-ca {
+            px:column "ipsec_ra_client_ca";
+            type leafref { path "/certificates/authority/name"; }
+            description "The firewall's certificate authority that signs the users' certificates.";
+          }
+          leaf require-role {
+            px:column "ipsec_ra_require_role";
+            type boolean;
+          }
+          leaf role {
+            type leafref { path "/aaa/role/name"; }
+            px:column "ipsec_ra_role_id";
+            description "The role whose members may log in (with require-role); renaming the role renames this.";
+          }
+          leaf two-factor {
+            px:column "ipsec_ra_two_factor";
+            type enumeration { enum "user"; enum "required"; }
+          }
+          leaf-list dns {
+            px:column "ipsec_ra_dns";
+            type ip-address;
+            ordered-by user;
+          }
+          leaf-list routes {
+            px:column "ipsec_ra_routes";
+            type cidr;
+            ordered-by user;
+            description "The networks the clients reach through the tunnel.";
+          }
+          leaf redirect-gateway {
+            px:column "ipsec_ra_redirect_gateway";
+            type boolean;
+            description "All the clients' traffic through the tunnel.";
+          }
+          leaf host {
+            px:column "ipsec_ra_host";
+            type host-or-address;
+            description "The name clients connect to, for their profiles.";
+          }
+        }
+        container peer {
+          description "The other end of the tunnel, and how each end proves who it is.";
+          leaf address {
+            px:column "ipsec_peer_address";
+            type host-or-address;
+            description "The peer's address or DNS name.";
+          }
+          leaf remote-id {
+            px:column "ipsec_remote_id";
+            type text { length "0..255"; }
+            description "The peer's IKE identity; empty: its address.";
+          }
+          leaf auth {
+            px:column "ipsec_auth";
+            type enumeration { enum "psk"; enum "certificate"; }
+            default "psk";
+          }
+          leaf psk {
+            px:column "ipsec_psk";
+            type string;
+            px:secret;
+            description "The pre-shared key (16 or more characters), with auth psk.";
+          }
+          leaf certificate {
+            type leafref { path "../../../../certificates/certificate/name"; }
+            px:column "ipsec_certificate_id";
+            description "The firewall's certificate, with auth certificate.";
+          }
+          leaf ca {
+            px:column "ipsec_peer_ca";
+            type leafref { path "/certificates/authority/name"; }
+            description "The certificate authority the peer's certificate must be signed by, with auth certificate.";
+          }
+          leaf-list local-ts {
+            px:column "ipsec_local_ts";
+            type cidr;
+            ordered-by user;
+            description "Traffic selectors of this end; empty: everything (the routes decide what goes through).";
+          }
+          leaf-list remote-ts {
+            px:column "ipsec_remote_ts";
+            type cidr;
+            ordered-by user;
+            description "Traffic selectors of the peer's end; empty: everything.";
+          }
+          leaf start {
+            px:column "ipsec_start";
+            type enumeration { enum "always"; enum "on-demand"; enum "passive"; }
+            default "always";
+            description "Kept up from this end (always), set up when traffic is routed into it (on-demand), or only by the peer (passive).";
+          }
         }
       }
     }

@@ -163,6 +163,19 @@ submodule portitor-access {
           leaf attr-groups {
             type string;
           }
+          leaf machine-account {
+            type string;
+            description "Active Directory: the firewall's computer account (FW1$) that checks MS-CHAPv2 logins (IPsec remote access) at the domain controller over NETLOGON.";
+          }
+          leaf machine-password {
+            type string;
+            px:secret;
+            description "The computer account's password.";
+          }
+          leaf machine-domain {
+            type string;
+            description "The domain of the computer account; empty: from the base DN.";
+          }
         }
         list role-map {
           px:moved-from "ldap-role-mapping";

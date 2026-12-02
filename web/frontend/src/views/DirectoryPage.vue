@@ -328,6 +328,11 @@ function blankServer(type) {
     attr_email: '',
     attr_display_name: '',
     attr_groups: '',
+    machine_account: '',
+    new_machine_password: '',
+    clear_machine_password: false,
+    has_machine_password: false,
+    machine_domain: '',
   }
 }
 function fillServer(s) {
@@ -335,6 +340,8 @@ function fillServer(s) {
   Object.assign(serverForm, blankServer('generic'), s ?? {}, {
     new_bind_password: '',
     clear_bind_password: false,
+    new_machine_password: '',
+    clear_machine_password: false,
   })
   serverGuard.mark()
 }
@@ -363,6 +370,7 @@ async function saveServer() {
   try {
     const body = { ...serverForm }
     delete body.has_bind_password
+    delete body.has_machine_password
     const saved = body.id
       ? await directoryServers.update(body.id, body)
       : await directoryServers.create(body)
@@ -695,6 +703,50 @@ const mappingFields = computed(() => [
                     />
                   </div>
                 </UFormField>
+                <template v-if="serverForm.server_type === 'ad'">
+                  <UFormField
+                    label="Computer account"
+                    :ui="inlineField"
+                    help="For IPsec's MS-CHAPv2 logins (the clients built into Windows and Android): a computer account of the domain (FW1$) that checks them at the domain controller. Empty: no MS-CHAPv2."
+                  >
+                    <UInput
+                      v-model="serverForm.machine_account"
+                      class="w-full font-mono"
+                      placeholder="FW1$"
+                    />
+                  </UFormField>
+                  <UFormField
+                    v-if="serverForm.machine_account"
+                    label="Its password"
+                    :ui="inlineField"
+                  >
+                    <div class="flex w-full flex-wrap items-center gap-2">
+                      <UInput
+                        v-model="serverForm.new_machine_password"
+                        type="password"
+                        autocomplete="new-password"
+                        class="min-w-48 flex-1"
+                        :disabled="serverForm.clear_machine_password"
+                        :placeholder="
+                          serverForm.has_machine_password ? 'set; leave empty to keep it' : ''
+                        "
+                      />
+                      <USwitch
+                        v-if="serverForm.has_machine_password"
+                        v-model="serverForm.clear_machine_password"
+                        label="Remove"
+                      />
+                    </div>
+                  </UFormField>
+                  <UFormField
+                    v-if="serverForm.machine_account"
+                    label="Its domain"
+                    :ui="inlineField"
+                    help="The NetBIOS name (EXAMPLE); empty: from the base DN."
+                  >
+                    <UInput v-model="serverForm.machine_domain" class="w-full font-mono" />
+                  </UFormField>
+                </template>
               </div>
             </form>
           </div>

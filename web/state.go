@@ -214,6 +214,17 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 			}
 		}
 	}
+	if anyInstance(root, func(in *datastore.Node) bool { return anyEntry(in, "interface", "type", "ipsec") }) {
+		var r agentapi.IPsecResponse
+		if get("/api/agent/ipsec", &r) {
+			for _, x := range r.Instances {
+				if x.Error != "" {
+					errs = append(errs, "ipsec "+x.Instance+": "+x.Error)
+				}
+				datastore.FillList(state(x.Instance), "ipsec", x.SAs)
+			}
+		}
+	}
 	if anyInstance(root, func(in *datastore.Node) bool { return len(in.ListAt("firewall/rate-limit/rate")) > 0 }) {
 		var r agentapi.RateLimitsResponse
 		if get("/api/agent/rate-limits", &r) {

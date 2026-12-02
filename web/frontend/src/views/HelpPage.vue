@@ -72,7 +72,7 @@ const TOPICS = [
   { label: 'Firewall clusters', children: ['cluster', 'cluster-runbook'] },
   { label: 'Using Portitor', children: ['gui', 'portitor-manager', 'cli', 'directory'] },
   { label: 'Firewall', children: ['rules', 'shaping', 'crowdsec', 'blocklists', 'ids'] },
-  { label: 'VPN', children: ['openvpn', 'tunnels'] },
+  { label: 'VPN', children: ['openvpn', 'ipsec', 'tunnels'] },
   { label: 'Services', children: ['certificates', 'dns-blocklists', 'ntp', 'snmp', 'syslog'] },
   {
     label: 'Advanced networking',

@@ -1,6 +1,11 @@
 // SPDX-FileCopyrightText: 2026 The Portitor contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+// EAP-TTLS's keys (internal/radius) are TLS 1.2's exported keying
+// material, also with a client that has no extended master secret.
+//
+//go:debug tlsunsafeekm=1
+
 // portitor-agent runs on the firewall. It applies configuration pushed by
 // portitor-config and reports status. See AGENTS.md for the architecture.
 package main
@@ -199,6 +204,16 @@ func main() {
 	dhcpdCmd.Flags().StringVar(&dopt.LeaseDir, "leases", "", "the lease log's directory (default <state>/dhcpd/<instance>)")
 	dhcpdCmd.Flags().StringVar(&dopt.Socket, "socket", "", "the control socket (default <run>/dhcpd/<instance>/control.sock)")
 	root.AddCommand(dhcpdCmd)
+
+	root.AddCommand(&cobra.Command{
+		Use:    "netlogon-verify",
+		Short:  "Check one MS-CHAPv2 response at a domain controller (run by the agent; JSON on stdin)",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return agent.NetlogonVerifyMain(cmd.Context(), os.Stdin, os.Stdout)
+		},
+	})
 
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)

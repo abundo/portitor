@@ -166,6 +166,7 @@ AGENT_UNITS = (
     "portitor-openvpn-tcp@.service",
     "portitor-suricata@.service",
     "portitor-suricata-app@.service",
+    "portitor-strongswan@.service",
 )
 # The Debian packages the agent runs (iso/preseed.cfg has the same). An
 # update installs the ones missing (a release can need a new one, as 0.4.0
@@ -207,6 +208,13 @@ AGENT_PACKAGES = {
     # portitor-suricata@; the distribution's unit, which would watch the
     # host with Debian's config, stays masked.
     "suricata": ("suricata.service",),
+    # IPsec: every virtual firewall's, the default one's too, runs under
+    # portitor-strongswan@ (charon-systemd, which writes no pid file); the
+    # distribution's unit, which would run charon on the host with
+    # /etc/swanctl, stays masked. The extra plugins have EAP-RADIUS.
+    "charon-systemd": ("strongswan.service",),
+    "strongswan-swanctl": (),
+    "libcharon-extra-plugins": (),
     # Loads the portitor command's completion (CLI_COMPLETION).
     "bash-completion": (),
 }

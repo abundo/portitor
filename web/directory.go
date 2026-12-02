@@ -100,7 +100,7 @@ func directoryUserOf(info *ldapauth.UserInfo) records.DirectoryUser {
 // that is down or doesn't accept it is passed over. It returns the server
 // that accepted it and what it has of the user; no info when none did.
 func directoryLogin(ctx context.Context, s *Server, username, password string) (string, *ldapauth.UserInfo, error) {
-	if password == "" || !fwconfig.ValidOpenVPNUser(username) {
+	if password == "" || !fwconfig.ValidVPNUser(username) {
 		return "", nil, nil
 	}
 	servers, err := s.enabledDirectoryServers(ctx)
@@ -163,6 +163,17 @@ func prepareLdapServer(v *confview.View, l, old *models.LdapServer) error {
 		l.BindPassword = l.NewBindPassword
 	}
 	l.NewBindPassword, l.ClearBindPassword = "", false
+	switch {
+	case l.ClearMachinePassword:
+		l.MachinePassword = ""
+	case l.NewMachinePassword != "":
+		l.MachinePassword = l.NewMachinePassword
+	}
+	l.NewMachinePassword, l.ClearMachinePassword = "", false
+	l.MachineAccount, l.MachineDomain = strings.TrimSpace(l.MachineAccount), strings.TrimSpace(l.MachineDomain)
+	if l.MachineAccount == "" {
+		l.MachinePassword = ""
+	}
 	if l.BindDn == "" {
 		l.BindPassword = ""
 	}
@@ -190,6 +201,8 @@ func presentLdapServer(l *models.LdapServer) {
 	l.Position++ // the API counts from 1; the tree's order from 0
 	l.HasBindPassword = l.BindPassword != ""
 	l.NewBindPassword, l.ClearBindPassword = "", false
+	l.HasMachinePassword = l.MachinePassword != ""
+	l.NewMachinePassword, l.ClearMachinePassword = "", false
 }
 
 // handleReorderLdapServers sets the login order: the servers' ids in it.
@@ -401,7 +414,7 @@ func (s *Server) syncDirectoryLogins(ctx context.Context, fw *models.Firewall, a
 }
 
 func (s *Server) copyDirectoryLogin(l agentapi.DirectoryLogin) error {
-	if !fwconfig.ValidOpenVPNUser(l.User) {
+	if !fwconfig.ValidVPNUser(l.User) {
 		return nil
 	}
 	_, err := s.rec.CopyDirectoryUser(l.User, l.Server, records.DirectoryUser{DisplayName: l.DisplayName, Email: l.Email, Groups: slices.Clone(l.Groups)})

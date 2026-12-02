@@ -34,7 +34,7 @@ func TestOpenVPNExpand(t *testing.T) {
 		t.Errorf("tcp prefixes %s", got)
 	}
 	// The document itself is left alone.
-	if d.Instances[0].Interfaces[5].OpenVPN.Proto != "" || len(d.Instances[0].Interfaces) != 6 {
+	if d.Instances[0].Interfaces[5].OpenVPN.Proto != "" || len(d.Instances[0].Interfaces) != 7 {
 		t.Errorf("Expand changed the document")
 	}
 	// A rule naming the interface, or a zone holding it, matches both.
@@ -103,7 +103,7 @@ func TestValidateOpenVPN(t *testing.T) {
 		{"totp without two-factor", func(d *Document) { ovpn(d).OpenVPN.Users[0].TOTP = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" }, "invalid TOTP secret"},
 		{"totp secret", func(d *Document) {
 			o := ovpn(d).OpenVPN
-			o.TwoFactor, o.Users[0].TOTP = OpenVPNTwoFactorUser, "not base32"
+			o.TwoFactor, o.Users[0].TOTP = VPNTwoFactorUser, "not base32"
 		}, "invalid TOTP secret"},
 		{"role group", func(d *Document) { ovpn(d).OpenVPN.RoleGroups = []string{"CN=a\nx"} }, "invalid role group"},
 		{"route", func(d *Document) { ovpn(d).OpenVPN.Routes = []string{"10.0.0.1\npush x"} }, "invalid route"},
