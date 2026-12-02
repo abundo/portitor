@@ -736,7 +736,7 @@ function copy(text) {
     <UModal
       v-model:open="cfgOpen"
       :title="`${cfg.site ? 'Site' : 'Client'} config: ${cfgPeer?.name}`"
-      :ui="{ content: 'max-w-2xl' }"
+      :ui="{ content: 'sm:max-w-5xl' }"
       :dismissible="false"
     >
       <template #body>
@@ -753,11 +753,11 @@ function copy(text) {
               v-if="qr"
               :src="qr"
               alt="QR code of the client config"
-              class="rounded bg-white p-2"
+              class="shrink-0 self-start rounded bg-white p-2"
               width="280"
               height="280"
             />
-            <pre class="min-w-0 flex-1 overflow-x-auto rounded bg-elevated p-3 text-xs">{{
+            <pre class="min-w-[24rem] flex-1 overflow-x-auto whitespace-pre rounded bg-elevated p-3 text-xs">{{
               cfg.config
             }}</pre>
           </div>
