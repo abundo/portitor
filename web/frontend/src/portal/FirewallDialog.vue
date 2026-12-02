@@ -21,7 +21,7 @@ const emit = defineEmits(['saved'])
 const toast = useToast()
 const { confirmDelete } = useConfirm()
 
-const ssh = reactive({ host: '', port: 22, user: 'root', password: '', private_key: '' })
+const ssh = reactive({ host: '', port: 22, user: 'portitor', password: '', private_key: '' })
 const form = reactive({ name: '', description: '', url: '', fingerprint: '', ssh_host_key: '' })
 const hostKey = ref('')
 const found = ref(false)
@@ -31,7 +31,7 @@ const guard = useFormGuard(form, open)
 
 watch(open, (o) => {
   if (!o) return
-  Object.assign(ssh, { host: '', port: 22, user: 'root', password: '', private_key: '' })
+  Object.assign(ssh, { host: '', port: 22, user: 'portitor', password: '', private_key: '' })
   hostKey.value = ''
   const r = props.row
   Object.assign(form, {
