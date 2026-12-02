@@ -60,7 +60,7 @@ func ReadSecondaryInfo(s *Server, cfg *Config) (*SecondaryInfo, error) {
 	}
 	fw := fws[0]
 	if fw.AgentToken == "" || fw.AgentFingerprint == "" {
-		return nil, errors.New("this host's GUI has no agent yet (portitor-config set-agent)")
+		return nil, errors.New("this host's GUI has no agent yet (sudo portitor-config set-agent)")
 	}
 	pi, err := ReadPortalInfo(cfg)
 	if err != nil {

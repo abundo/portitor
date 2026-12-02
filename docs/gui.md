@@ -127,14 +127,15 @@ the console. See [Command line and NETCONF](cli.md).
 
 ## On the console
 
-On the firewall, as the user `portitor` (or with `sudo -u portitor` as another user):
+On the firewall, every command is `portitor`, run with sudo
+(`sudo portitor --help` lists them all):
 
 ```
-portitor-config createadmin <user>    # make a GUI admin, or reset a user's password
-portitor-config reset-2fa <user>      # turn off a user's two-factor login
-portitor-config fingerprint           # the GUI certificate's fingerprint
-portitor-config cli                   # the configuration CLI
-portitor-config commit --confirm 120  # commit from the console; then portitor-config confirm
+sudo portitor createadmin <user>    # make a GUI admin, or reset a user's password
+sudo portitor reset-2fa <user>      # turn off a user's two-factor login
+sudo portitor fingerprint           # the GUI certificate's fingerprint
+sudo portitor cli                   # the configuration CLI
+sudo portitor commit --confirm 120  # commit from the console; then sudo portitor confirm
 ```
 
 ## Configuration file

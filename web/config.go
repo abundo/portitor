@@ -164,7 +164,7 @@ func checkDBOwner(path string) error {
 	if u, err := user.LookupId(name); err == nil {
 		name = u.Username
 	}
-	return fmt.Errorf("%s belongs to %s: run portitor-config as that user (sudo -u %s portitor-config ...)", dir, name, name)
+	return fmt.Errorf("%s belongs to %s: run portitor-config as that user (sudo -u %s portitor-config ...), or use sudo portitor", dir, name, name)
 }
 
 // SNMPConfig is the AgentX subagent's: AgentX the master's socket (on a

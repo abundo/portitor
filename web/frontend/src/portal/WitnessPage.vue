@@ -90,7 +90,7 @@ async function remove() {
           The firewall clusters this portitor-manager is the third vote of. Pairing a cluster's
           firewalls adds its pair here; a pair made elsewhere is added by its witness string (<span
             class="font-mono"
-            >portitor-config witness-string</span
+            >sudo portitor witness-string</span
           >
           on the primary).
         </p>

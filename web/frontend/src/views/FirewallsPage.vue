@@ -231,7 +231,7 @@ const fields = [
     key: 'config_fingerprint',
     label: 'GUI fingerprint',
     show: (f) => !!f.ha_primary_id || instStore.firewalls.some((x) => x.ha_primary_id === f.id),
-    hint: 'Pins its certificate (SHA-256 of its tls_cert): portitor-config fingerprint on that host.',
+    hint: 'Pins its certificate (SHA-256 of its tls_cert): sudo portitor fingerprint on that host.',
   },
   {
     key: 'agent_token',

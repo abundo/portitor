@@ -302,13 +302,16 @@ make install-web                            # embedded frontend; portitor-config
 cp deploy/config.yaml /etc/portitor/config.yaml && $EDITOR /etc/portitor/config.yaml   # jwt_secret, tls_cert
 install -d -o portitor -g portitor -m 0700 /var/lib/portitor-config
 sudo -u portitor portitor-config migrate
-sudo -u portitor portitor-config createadmin admin
+sudo portitor createadmin admin
 cat /etc/portitor/agent.token | sudo -u portitor portitor-config set-agent --token-file - --fingerprint <agent fingerprint>
 systemctl enable --now portitor-config
 ```
 
-Run portitor-config commands as `portitor`, so the files they write in its data directory stay
-writable for the service; as root it refuses. Its session cookie needs HTTPS: set
+Day to day, every command for people is `sudo portitor ...` (`sudo portitor --help`):
+the agent's state and actions, and the configuration, users and cluster, which it hands
+to portitor-config run as the service user `portitor`, so the files written in its data
+directory stay writable for the service. `portitor-config` and `portitor-agent`
+themselves are for the services and the installer. Its session cookie needs HTTPS: set
 `tls_cert` and `tls_key` in `config.yaml` (install.py makes a self-signed one), or put a
 TLS reverse proxy in front.
 

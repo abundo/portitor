@@ -152,5 +152,5 @@ firewall while the other might still be running and connected to the traffic net
 sudo portitor show cluster                         # state of this firewall and the other
 sudo portitor request cluster switchover           # on the active firewall: hand over to the standby
 sudo portitor request cluster active --minutes N   # make this firewall active without the other or the witness
-sudo -u portitor portitor-config promote           # on the secondary: take over the configuration
+sudo portitor promote                              # on the secondary: take over the configuration
 ```

@@ -164,7 +164,7 @@ When the primary is lost for good, **promote** the secondary: its copy of the
 configuration becomes the cluster's, and it becomes the primary.
 
 - In the secondary's GUI: click the *Cluster secondary* badge in the top bar, then
-  *Promote*. Or on its console: `sudo -u portitor portitor-config promote`.
+  *Promote*. Or on its console: `sudo portitor promote`.
 - Promoting is refused while the secondary can still reach the primary. *Force*
   promotes anyway: only use it when you are sure the old primary is off.
 

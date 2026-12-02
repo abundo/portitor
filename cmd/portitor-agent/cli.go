@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
@@ -31,7 +32,7 @@ func cliCommand() *cobra.Command {
 	var asJSON bool
 	root := &cobra.Command{
 		Use:           "portitor",
-		Short:         "Show the firewall's state and act on it (configuration changes go through portitor-config)",
+		Short:         "Portitor on this firewall: its state, its configuration and actions (run with sudo)",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       buildinfo.Version,
@@ -39,6 +40,9 @@ func cliCommand() *cobra.Command {
 	root.PersistentFlags().StringVarP(&configFile, "config", "f", agent.DefaultConfigFile, "agent config file")
 	root.PersistentFlags().StringVarP(&instance, "instance", "i", "", "only this instance")
 	root.PersistentFlags().BoolVar(&asJSON, "json", false, "print JSON")
+	root.AddGroup(&cobra.Group{ID: "state", Title: "State and actions:"},
+		&cobra.Group{ID: "config", Title: "Configuration, users and cluster:"})
+	addConfigCommands(root)
 
 	client := func() *agentclient.Client {
 		runDir := render.DefaultPaths().RunDir
@@ -57,7 +61,7 @@ func cliCommand() *cobra.Command {
 		return n, nil
 	}
 
-	show := &cobra.Command{Use: "show", Short: "Show state"}
+	show := &cobra.Command{Use: "show", Short: "Show state", GroupID: "state"}
 	root.AddCommand(show)
 
 	lldp := &cobra.Command{Use: "lldp", Short: "LLDP"}
@@ -254,9 +258,12 @@ func addActions(root *cobra.Command, client func() *agentclient.Client, instance
 		return "", errors.New("no default instance applied; name one with --instance")
 	}
 
-	root.AddCommand(&cobra.Command{
+	// The agent's own confirm and rollback, for when the GUI's (portitor
+	// confirm, portitor rollback) can't answer.
+	agentReq := &cobra.Command{Use: "agent", Short: "This firewall's agent alone, without the GUI's records"}
+	agentReq.AddCommand(&cobra.Command{
 		Use:   "confirm",
-		Short: "Confirm the pending commit",
+		Short: "Confirm the agent's pending configuration",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return call(cmd, func(ctx context.Context, c *agentclient.Client) error {
@@ -275,9 +282,9 @@ func addActions(root *cobra.Command, client func() *agentclient.Client, instance
 			})
 		},
 	})
-	root.AddCommand(&cobra.Command{
+	agentReq.AddCommand(&cobra.Command{
 		Use:   "rollback",
-		Short: "Roll back to the last confirmed configuration",
+		Short: "Roll the agent back to its last confirmed configuration",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return call(cmd, func(ctx context.Context, c *agentclient.Client) error {
@@ -297,7 +304,8 @@ func addActions(root *cobra.Command, client func() *agentclient.Client, instance
 		},
 	})
 
-	request := &cobra.Command{Use: "request", Short: "Start an action"}
+	request := &cobra.Command{Use: "request", Short: "Start an action", GroupID: "state"}
+	request.AddCommand(agentReq)
 	root.AddCommand(request)
 	dhcp := &cobra.Command{Use: "dhcp", Short: "DHCP client"}
 	request.AddCommand(dhcp)
@@ -421,7 +429,7 @@ func addActions(root *cobra.Command, client func() *agentclient.Client, instance
 	haReq.AddCommand(haActive, haSwitchover)
 	request.AddCommand(haReq)
 
-	clear := &cobra.Command{Use: "clear", Short: "Clear state"}
+	clear := &cobra.Command{Use: "clear", Short: "Clear state", GroupID: "state"}
 	root.AddCommand(clear)
 	clear.AddCommand(&cobra.Command{
 		Use:   "connections",
@@ -450,7 +458,10 @@ func hint(err error) error {
 	if !errors.As(err, &op) {
 		return err
 	}
-	return fmt.Errorf("%w (is portitor-agent running, and are you root?)", err)
+	if os.Geteuid() != 0 {
+		return fmt.Errorf("%w (run it with sudo)", err)
+	}
+	return fmt.Errorf("%w (is portitor-agent running?)", err)
 }
 
 func printHA(w io.Writer, st *agentapi.HAStatus) {

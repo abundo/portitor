@@ -25,7 +25,7 @@ cleanly now. Go on only once they've chosen.
 | Path | What |
 |---|---|
 | `cmd/portitor-manager` | One binary, two programs by name: `portitor-manager` is the portal (`portal.go`: `start`, `witness`, `check`, `createadmin`, `add-firewall`, `add-witness`); run as `portitor-config` (a symlink, `main.go`) the firewall's configuration, GUI and API: `start`, `migrate`, `createadmin`, `set-agent`, `agent-url`, `bootstrap` (ISO first boot), `fingerprint`, `portal-info`, `secondary-info`, `add-secondary`, `witness-string`, `promote`, `import-vf` and the console commands (`console.go`, `cli` among them) |
-| `cmd/portitor-agent` | Agent daemon on the firewall: `start`, `init`, `render`, `netns-exec`, `early` (the boot-time policy); run as `portitor` (a symlink, `cli.go`) it is a CLI over the agent's root-only socket `<run_dir>/agent.sock`: `show ...` over the GET routes, and actions that change no configuration (`confirm`, `rollback`, `request dhcp renew`, `request iplist update`, `request blocklist update`, `request ids ruleset update`, `clear connections`) over the POST routes in `localWrites` |
+| `cmd/portitor-agent` | Agent daemon on the firewall: `start`, `init`, `render`, `netns-exec`, `early` (the boot-time policy); run as `portitor` (a symlink, `cli.go`) it is a CLI over the agent's root-only socket `<run_dir>/agent.sock`: `show ...` over the GET routes, and actions that change no configuration (`request agent confirm`, `request agent rollback`, `request dhcp renew`, `request iplist update`, `request blocklist update`, `request ids ruleset update`, `clear connections`) over the POST routes in `localWrites`; and the one command for people: portitor-config's commands for people (`configCommands` in `cliconfig.go`: `cli`, `set`, `commit`, `confirm`, `rollback`, `createadmin`, `promote`, ...) it runs by exec with `PORTITOR_VIA`, so their help names `portitor`; portitor-config run by them as root runs itself again as its data directory's owner (`runAsOwner`), and warns a person at a terminal who types them as `portitor-config` (`moved.go`, until 1.2.0) |
 | `internal/fwconfig` | The desired-state document and `Validate()`. **The contract between web and agent.** |
 | `yang` | The YANG modules: the configuration's schema (module `portitor`, a submodule per area, the state in `portitor-state`, `portitor-extensions`), embedded by `yang.go`; edited by hand |
 | `internal/schema` | The modules compiled (goyang) into the tree every frontend walks: kinds, keys, order, types and their checks, defaults, descriptions, `px:` extensions, the lists' actions (`Action`: kind `px:action`, typed input and output) |
@@ -886,7 +886,7 @@ the certificate portitor-config serves, chosen under Settings
   for Revert.
 - **Data directory:** portitor-config refuses to run as root against a data
   directory owned by another user (`CheckDataDir`); root would leave root-owned files.
-  Scripts run it as the service user (`runuser -u portitor --`).
+  Scripts run it as the service user (`runuser -u portitor --`); run as root against such a directory it runs itself again as the owner (`runAsOwner`, before `CheckDataDir`).
 - **Updates from the GUI** (`internal/agent/system.go`): the Debian upgrade and the
   Portitor update run as transient systemd units (`systemd-run`), never as children
   of the agent, because the update restarts the agent. The release tag is checked

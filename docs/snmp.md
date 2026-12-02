@@ -24,7 +24,7 @@ served by Portitor, connected to snmpd over AgentX, from a snapshot no more
 than about 10 seconds old, for every virtual firewall (the host's agent is the
 whole firewall's). A virtual firewall's own agent doesn't answer it.
 
-The MIB is generated from the YANG modules: `portitor-config mib` prints it (it is
+The MIB is generated from the YANG modules: `sudo portitor mib` prints it (it is
 also `deploy/mib/PORTITOR-MIB.txt`); load it into the management platform. A list
 is a table indexed by its keys and those of the lists around it (a virtual
 firewall's interfaces by the virtual firewall's name and the interface's name, as
@@ -34,7 +34,7 @@ leaf gets a new number.
 
 It is under `1.3.6.1.4.1.8072.9999.9999.1` (net-snmp's arc for experiments) until
 Portitor has an enterprise number; `snmp: {base_oid: ...}` in
-`/etc/portitor/config.yaml` moves it, and `portitor-config mib` follows.
+`/etc/portitor/config.yaml` moves it, and `portitor mib` follows.
 `snmp: {agentx: "off"}` turns the subagent off.
 
 ## Settings

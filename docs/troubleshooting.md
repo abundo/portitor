@@ -90,3 +90,7 @@ sudo portitor confirm                    # confirm a pending commit
 sudo portitor rollback                   # roll back a pending commit
 sudo portitor request dhcp renew <wan>   # renew the WAN's DHCP lease
 ```
+
+`sudo portitor --help` lists every command. If `portitor confirm` or `portitor
+rollback` can't reach the GUI's service, `sudo portitor request agent confirm` and
+`sudo portitor request agent rollback` act on the firewall alone.

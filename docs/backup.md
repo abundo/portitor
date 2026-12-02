@@ -49,7 +49,7 @@ restored configuration runs on the new hardware.
 
 If the firewall was managed by a portitor-manager, the replacement has a new
 certificate. In portitor-manager, open the firewall under *Firewalls* and enter its
-new *Certificate fingerprint* (`sudo -u portitor portitor-config fingerprint` on the
+new *Certificate fingerprint* (`sudo portitor fingerprint` on the
 firewall prints it), or remove the firewall there and add it again.
 
 ## A failed firewall in a cluster

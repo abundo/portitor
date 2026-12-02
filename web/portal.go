@@ -181,7 +181,7 @@ func CheckPortalFirewall(f *PortalFirewall) error {
 	case u.Scheme == "https":
 		f.Fingerprint = normalizeFingerprint(f.Fingerprint)
 		if len(f.Fingerprint) != 64 {
-			return fmt.Errorf("%s: fingerprint: the SHA-256 of its tls_cert (portitor-config fingerprint there)", f.Name)
+			return fmt.Errorf("%s: fingerprint: the SHA-256 of its tls_cert (sudo portitor fingerprint there)", f.Name)
 		}
 	case u.Scheme == "http" && isLoopback(u.Hostname()):
 		// portitor-config on this host, without TLS.

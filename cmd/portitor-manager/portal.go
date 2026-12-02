@@ -76,7 +76,7 @@ func portalCommand() *cobra.Command {
 				return err
 			}
 			if len(store.Witnesses()) == 0 {
-				return fmt.Errorf("no witness strings in %s (portitor-manager add-witness, from portitor-config witness-string on a cluster primary)", cfg.DataDir)
+				return fmt.Errorf("no witness strings in %s (portitor-manager add-witness, from sudo portitor witness-string on a cluster primary)", cfg.DataDir)
 			}
 			w, err := web.NewWitness(store.Witnesses())
 			if err != nil {
@@ -135,13 +135,13 @@ func portalCommand() *cobra.Command {
 			return store.PutFirewall(f)
 		},
 	}
-	addFW.Flags().StringVar(&addFP, "fingerprint", "", "SHA-256 of its tls_cert (portitor-config fingerprint there)")
+	addFW.Flags().StringVar(&addFP, "fingerprint", "", "SHA-256 of its tls_cert (sudo portitor fingerprint there)")
 	addFW.Flags().StringVar(&addDesc, "description", "", "description")
 	root.AddCommand(addFW)
 
 	root.AddCommand(&cobra.Command{
 		Use:   "cli",
-		Short: "portitor-manager's configuration CLI (the same as portitor-config cli); it reads commands from stdin when that is not a terminal",
+		Short: "portitor-manager's configuration CLI (the same as portitor cli on a firewall); it reads commands from stdin when that is not a terminal",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := load()
@@ -185,7 +185,7 @@ func portalCommand() *cobra.Command {
 
 	root.AddCommand(&cobra.Command{
 		Use:   "add-witness <witness string>",
-		Short: "Be the witness of a firewall cluster (portitor-config witness-string on its primary)",
+		Short: "Be the witness of a firewall cluster (sudo portitor witness-string on its primary)",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := load()

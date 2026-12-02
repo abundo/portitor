@@ -60,12 +60,15 @@ func configCommand() *cobra.Command {
 	var configFile, bind string
 	var debug bool
 	root := &cobra.Command{
-		Use:              "portitor-config",
-		Short:            "Portitor: the firewall's configuration, GUI and API",
-		SilenceUsage:     true,
-		SilenceErrors:    true,
-		Version:          buildinfo.Version,
-		PersistentPreRun: setLogging(&debug),
+		Use:           "portitor-config",
+		Short:         "Portitor: the firewall's configuration, GUI and API",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Version:       buildinfo.Version,
+		PersistentPreRun: func(cmd *cobra.Command, args []string) {
+			setLogging(&debug)(cmd, args)
+			warnMoved(cmd)
+		},
 	}
 	root.PersistentFlags().StringVarP(&configFile, "config", "f", web.DefaultLocalConfigFile, "config file")
 	root.PersistentFlags().BoolVarP(&debug, "debug", "d", false, "debug logging")
@@ -78,6 +81,9 @@ func configCommand() *cobra.Command {
 		cfg.Local = true
 		if bind != "" {
 			cfg.Bind = bind
+		}
+		if err := runAsOwner(cfg); err != nil {
+			return nil, nil, err
 		}
 		if err := web.CheckDataDir(cfg); err != nil {
 			return nil, nil, err
@@ -391,13 +397,15 @@ settings are kept unless --agent-fingerprint is given.`,
 		Short: "On a cluster primary: add the host of secondary-info's JSON (standard input; address filled in) as its secondary, and commit the cluster",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			var info web.SecondaryInfo
-			if err := json.NewDecoder(io.LimitReader(os.Stdin, 1<<16)).Decode(&info); err != nil {
-				return fmt.Errorf("standard input: %w", err)
-			}
+			// load first: it may run this again as the service user,
+			// which then reads the standard input.
 			_, srv, err := load()
 			if err != nil {
 				return err
+			}
+			var info web.SecondaryInfo
+			if err := json.NewDecoder(io.LimitReader(os.Stdin, 1<<16)).Decode(&info); err != nil {
+				return fmt.Errorf("standard input: %w", err)
 			}
 			if err := web.AddSecondary(cmd.Context(), srv, info, externalWitness); err != nil {
 				return err
@@ -476,6 +484,11 @@ Refused while this host's agent hears the primary, unless --force.`,
 	}
 	promote.Flags().BoolVar(&force, "force", false, "promote even though the agent hears the primary")
 	root.AddCommand(promote)
+	markMoved(root)
+	if os.Getenv(viaEnv) != "" {
+		// Run by portitor: its help and messages name portitor.
+		root.Use = "portitor"
+	}
 	return root
 }
 
