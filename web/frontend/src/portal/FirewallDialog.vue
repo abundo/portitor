@@ -3,7 +3,7 @@
 
 <script setup>
 // FirewallDialog: a firewall of the portal. New: the portal logs in over SSH
-// once (portitor-config portal-info) for its portitor-config's address and
+// once (portitor-config portal-info over SSH) for its GUI's address and
 // certificate fingerprint, the host key confirmed first; or they are entered
 // by hand. Edit: its description, address and fingerprint, and Delete.
 import { computed, reactive, ref, watch } from 'vue'

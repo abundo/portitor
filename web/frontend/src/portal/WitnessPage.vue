@@ -3,7 +3,7 @@
 
 <script setup>
 // The HA pairs this portal is the third vote of: their witness strings
-// (portitor-config witness-string on the primary). Pairing an HA firewall's
+// (portitor witness-string on the primary). Pairing an HA firewall's
 // hosts adds its string here when the portal is to be its witness.
 import { reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'

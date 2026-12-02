@@ -372,7 +372,7 @@ func hostTransport(f *PortalFirewall) (*http.Transport, error) {
 		ResponseHeaderTimeout: 5 * time.Minute,
 	}
 	if strings.HasPrefix(f.URL, "https:") {
-		tlsCfg, err := agentclient.PinnedTLS("portitor-config "+f.Name, f.Fingerprint)
+		tlsCfg, err := agentclient.PinnedTLS("firewall "+f.Name, f.Fingerprint)
 		if err != nil {
 			return nil, err
 		}

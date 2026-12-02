@@ -34,9 +34,15 @@ The user `portitor` can then log in to portitor-manager with the same password.
 On an existing Debian 13 machine: `./install.py --manager` from a release, then
 `sudo -u portitor portitor-manager createadmin <user>`.
 
+## The first page
+
+The first page shows a card for each firewall and firewall cluster, with its state.
+Click a card to open that firewall's GUI in a tab. Firewalls and clusters are added,
+changed and deleted under *Admin → Firewalls*.
+
 ## Adding a firewall
 
-*Firewalls*, *Add firewall*:
+*Admin → Firewalls*, *Add firewall*:
 
 1. Enter the firewall's address and an SSH login: the user `portitor` and its password
    on a firewall from the ISO.
@@ -52,13 +58,13 @@ On the manager's machine, run `sudo portitor-setup --join` and paste it.
 
 ## Adding a firewall cluster
 
-*Firewalls*, *Add firewall cluster*: give the cluster a name, then *Add* its primary
+*Admin → Firewalls*, *Add firewall cluster*: give the cluster a name, then *Add* its primary
 and its secondary as above. When both are added, portitor-manager sets up the cluster
 and becomes its witness. See [Setting up a cluster](cluster.md#setting-up-a-cluster).
 
 ## The cluster witness page
 
-*Cluster witness* lists the clusters this portitor-manager is the witness of. Clusters
+*Admin → Cluster witness* lists the clusters this portitor-manager is the witness of. Clusters
 set up from *Add firewall cluster* are added for you. For a cluster set up another
 way, copy the *Witness string* from the cluster's primary (*Admin → Firewalls*) and
 add it here.

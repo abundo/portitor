@@ -2,7 +2,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
-// The portal's firewalls and HA firewalls, as they answer now. Open shows a
+// Admin → Firewalls: the portal's firewalls and HA firewalls, added, changed
+// and deleted here (the first page shows them as cards). Open shows a
 // firewall's own GUI in a tab of the portal (/fw/<name>/; an HA firewall's from the host that is
 // primary now); Edit its form, with Delete.
 import { computed, ref } from 'vue'
@@ -104,8 +105,8 @@ function openFirewall(row) {
       <div>
         <div class="text-lg font-semibold">Firewalls</div>
         <p class="max-w-3xl text-sm text-muted">
-          Each firewall has its own configuration and login. A firewall cluster is listed once
-          and shares one login.
+          Each firewall has its own configuration and login. A firewall cluster is listed once and
+          shares one login.
         </p>
       </div>
       <div class="flex gap-2">

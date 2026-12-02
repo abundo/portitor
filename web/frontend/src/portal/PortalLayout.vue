@@ -49,8 +49,16 @@ function setFrame(name, el) {
 }
 
 const menu = [
-  { label: 'Firewalls', icon: 'i-lucide-shield', to: '/', exact: true },
-  { label: 'Cluster witness', icon: 'i-lucide-scale', to: '/witness' },
+  { label: 'Firewalls', icon: 'i-lucide-layout-grid', to: '/', exact: true },
+  {
+    label: 'Admin',
+    value: 'admin',
+    defaultOpen: true,
+    children: [
+      { label: 'Firewalls', icon: 'i-lucide-server', to: '/admin/firewalls' },
+      { label: 'Cluster witness', icon: 'i-lucide-scale', to: '/admin/witness' },
+    ],
+  },
 ]
 
 const userMenu = [

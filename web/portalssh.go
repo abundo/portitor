@@ -172,11 +172,11 @@ func RunSSHProbe(ctx context.Context, p SSHProbe) (*SSHProbeResult, error) {
 	defer c.Close()
 	out, err := c.run(configCommand(p.User, "portal-info"), nil)
 	if err != nil {
-		return nil, fmt.Errorf("portitor-config portal-info on %s: %w", p.Host, err)
+		return nil, fmt.Errorf("asking %s for its GUI address: %w", p.Host, err)
 	}
 	var info PortalInfo
 	if err := json.Unmarshal(out, &info); err != nil {
-		return nil, fmt.Errorf("portitor-config portal-info: unexpected answer: %w", err)
+		return nil, fmt.Errorf("the firewall's GUI address: unexpected answer: %w", err)
 	}
 	scheme := "https"
 	if !info.TLS {

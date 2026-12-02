@@ -171,11 +171,11 @@ func (p *Portal) AddHAHost(ctx context.Context, req HAHostRequest) (*HAHostResul
 func readPortalInfo(c *sshConn, addr, user string) (*PortalFirewall, error) {
 	out, err := c.run(configCommand(user, "portal-info"), nil)
 	if err != nil {
-		return nil, fmt.Errorf("portitor-config portal-info on %s: %w", addr, err)
+		return nil, fmt.Errorf("asking %s for its GUI address: %w", addr, err)
 	}
 	var info PortalInfo
 	if err := json.Unmarshal(out, &info); err != nil {
-		return nil, fmt.Errorf("portitor-config portal-info: unexpected answer: %w", err)
+		return nil, fmt.Errorf("the firewall's GUI address: unexpected answer: %w", err)
 	}
 	if !info.TLS {
 		return nil, errors.New("the firewall's GUI serves plain HTTP there: a firewall cluster needs its tls_cert")
@@ -245,11 +245,11 @@ func pairHosts(sec *sshConn, secUser string, pri *sshConn, priUser string, witne
 		return errInPair
 	}
 	if err != nil {
-		return fmt.Errorf("portitor-config secondary-info on %s: %w", sec.host, err)
+		return fmt.Errorf("asking %s for its cluster details: %w", sec.host, err)
 	}
 	var info SecondaryInfo
 	if err := json.Unmarshal(out, &info); err != nil {
-		return errors.New("portitor-config secondary-info: unexpected answer")
+		return errors.New("the secondary's cluster details: unexpected answer")
 	}
 	// The address the host answered on is the one the primary will use.
 	if !sec.Remote.IsValid() {
@@ -265,7 +265,7 @@ func pairHosts(sec *sshConn, secUser string, pri *sshConn, priUser string, witne
 	}
 	body, _ := json.Marshal(info)
 	if _, err := pri.run(configCommand(priUser, args...), body); err != nil {
-		return fmt.Errorf("portitor-config add-secondary on %s: %w", pri.host, err)
+		return fmt.Errorf("adding the secondary on %s: %w", pri.host, err)
 	}
 	return nil
 }

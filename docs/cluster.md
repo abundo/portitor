@@ -147,7 +147,7 @@ the active firewall. A cluster has exactly one witness.
   network. When it set up the cluster, it already is the witness. To set it up by
   hand: on the primary, set *Cluster witness* to *External* under *Admin →
   Firewalls* and commit, copy the *Witness string*, and add it in portitor-manager
-  under *Cluster witness*.
+  under *Admin → Cluster witness*.
 - **The primary itself** (the default without portitor-manager): no third machine is
   needed, but the witness goes down with the primary. When the primary fails, the
   secondary doesn't take over by itself. See the

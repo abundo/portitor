@@ -16,8 +16,14 @@ const router = createRouter({
       path: '/',
       component: PortalLayout,
       children: [
-        { path: '', name: 'firewalls', component: () => import('./FirewallsPage.vue') },
-        { path: 'witness', name: 'witness', component: () => import('./WitnessPage.vue') },
+        { path: '', name: 'firewalls', component: () => import('./FirewallCards.vue') },
+        {
+          path: 'admin/firewalls',
+          name: 'admin-firewalls',
+          component: () => import('./FirewallsPage.vue'),
+        },
+        { path: 'admin/witness', name: 'witness', component: () => import('./WitnessPage.vue') },
+        { path: 'witness', redirect: '/admin/witness' },
       ],
     },
     { path: '/:rest(.*)', redirect: '/' },

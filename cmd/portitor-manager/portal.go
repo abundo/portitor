@@ -117,7 +117,7 @@ func portalCommand() *cobra.Command {
 	var addDesc, addFP string
 	addFW := &cobra.Command{
 		Use:   "add-firewall <name> <url>",
-		Short: "Add or change a firewall by its portitor-config URL and certificate fingerprint (the GUI reads them over SSH)",
+		Short: "Add or change a firewall by its GUI URL and certificate fingerprint (the GUI reads them over SSH)",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := load()
@@ -202,7 +202,7 @@ func portalCommand() *cobra.Command {
 
 	root.AddCommand(&cobra.Command{
 		Use:   "check",
-		Short: "Check the configuration and ask each firewall's portitor-config for its version",
+		Short: "Check the configuration and ask each firewall's GUI for its version",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := load()
@@ -223,7 +223,7 @@ func portalCommand() *cobra.Command {
 					fmt.Printf("%-16s %s\n", st.Name, st.Error)
 					continue
 				}
-				fmt.Printf("%-16s portitor-config %s\n", st.Name, st.Version)
+				fmt.Printf("%-16s %s\n", st.Name, st.Version)
 			}
 			if bad > 0 {
 				return fmt.Errorf("%d firewalls do not answer", bad)
