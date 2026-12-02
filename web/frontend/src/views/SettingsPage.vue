@@ -27,19 +27,7 @@ const settings = reactive({
   web_cert: NONE,
   virtual_firewalls: false,
   totp_default: false,
-  maintenance_schedule: '',
-  maintenance_reboot: 'if-required',
-  maintenance_releases: 'patch',
 })
-const rebootItems = [
-  { label: 'When an update asks for it', value: 'if-required' },
-  { label: 'Always', value: 'always' },
-  { label: 'Never', value: 'never' },
-]
-const releaseItems = [
-  { label: 'Bug fix releases (1.4.0 → 1.4.1)', value: 'patch' },
-  { label: 'None', value: 'none' },
-]
 const settingsForm = usePageForm(settings)
 const webTLS = ref(false)
 const version = ref(null)
@@ -88,7 +76,6 @@ async function saveSettings() {
       capture_rate_kbps: Number(settings.capture_rate_kbps),
       keep_deployments: Number(settings.keep_deployments),
       keep_deployment_days: Number(settings.keep_deployment_days),
-      maintenance_schedule: settings.maintenance_schedule.trim().split(/\s+/).join(' '),
       web_certificate: certRef(web_cert),
     })
     settings.web_cert = certValue(s.web_certificate)
@@ -191,38 +178,6 @@ async function saveSettings() {
             :label="`connected to ${deploy.status.hostname}`"
           />
         </div>
-      </div>
-    </div>
-
-    <div class="card">
-      <div class="mb-1 text-lg font-semibold">Automatic updates</div>
-      <p class="mb-4 text-sm text-muted">
-        Upgrades the Debian packages on a schedule, installs Portitor's bug fix releases and
-        reboots. In a firewall cluster one firewall at a time: the standby first, then the other
-        after it has handed over. Takes effect at the next commit. Runs are started and followed
-        under
-        <RouterLink to="/updates" class="text-primary">Updates</RouterLink>.
-      </p>
-      <div class="space-y-3">
-        <UFormField
-          label="Schedule"
-          help="When, as a cron schedule in the firewall's local time: 0 3 * * 0 is Sundays at 03:00. Empty: only when started under Updates."
-        >
-          <UInput
-            v-model="settings.maintenance_schedule"
-            placeholder="0 3 * * 0"
-            class="w-60 font-mono"
-          />
-        </UFormField>
-        <UFormField label="Reboot">
-          <USelect v-model="settings.maintenance_reboot" :items="rebootItems" class="w-72" />
-        </UFormField>
-        <UFormField
-          label="Portitor releases"
-          help="A bug fix release of the installed one only; a new minor or major release is installed by hand."
-        >
-          <USelect v-model="settings.maintenance_releases" :items="releaseItems" class="w-72" />
-        </UFormField>
       </div>
     </div>
 

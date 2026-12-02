@@ -21,7 +21,7 @@ Read the release notes before you install a release: the *Dashboard* shows them.
 ## Automatic updates
 
 Portitor can upgrade the operating system, install Portitor's bug fix releases and
-reboot by itself. Set it up under *Settings → Automatic updates*, then commit:
+reboot by itself. Set it up under *Admin → Updates → Configuration*, then commit:
 
 - **Schedule**: when to run, as a cron schedule in the firewall's local time
   (`0 3 * * 0` is Sundays at 03:00). Leave it empty to run only when you start it.
