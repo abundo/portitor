@@ -73,7 +73,7 @@ you picked the interfaces the wrong way round.
 
 If a step fails, the setup shows the error with *Retry* and *Give up*. If you give
 up, the setup runs again at the next boot. You can also log in on the console as
-`portitor` and run `sudo portitor-setup`.
+`portitor` and run `sudo portitor setup`.
 
 ## What you get
 
@@ -94,7 +94,7 @@ Next: [A basic LAN/WAN firewall](first-firewall.md).
 
 ## Changing the network later
 
-Run `sudo portitor-setup` again on the console to change the LAN and WAN
+Run `sudo portitor setup` again on the console to change the LAN and WAN
 interfaces, their addresses, the LAN DHCP server, the gateway, the DNS servers, the
 time zone, the keyboard layout or the password. Your answers from last time are
 filled in. Everything else in the configuration stays as it is.

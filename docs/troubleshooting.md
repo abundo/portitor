@@ -24,7 +24,7 @@ sudo portitor rollback
 Once a change is confirmed, it stays. Use the console:
 
 1. Log in as `portitor`.
-2. Run `sudo portitor-setup`. It shows your LAN and WAN settings as they are, and
+2. Run `sudo portitor setup`. It shows your LAN and WAN settings as they are, and
    applies them again: the LAN address, and the rules that let the LAN reach the GUI
    and SSH. The rest of the configuration stays as it is.
 3. Log in to the GUI from the LAN, and fix what went wrong.

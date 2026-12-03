@@ -53,8 +53,8 @@ changed and deleted under *Admin → Firewalls*.
 4. Give the firewall a name, and add it.
 
 **From the firewall's setup:** a firewall installed as *managed* shows a **manager
-string** at the end of its setup (`sudo portitor-setup --show-join` shows it again).
-On the manager's machine, run `sudo portitor-setup --join` and paste it.
+string** at the end of its setup (`sudo portitor setup --show-join` shows it again).
+On the manager's machine, run `sudo portitor setup --join` and paste it.
 
 ## Adding a firewall cluster
 

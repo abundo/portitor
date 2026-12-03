@@ -52,6 +52,26 @@ func addConfigCommands(root *cobra.Command) {
 	}
 }
 
+// addSetupCommand adds "setup", which runs the ISO's portitor-setup in its
+// place: the LAN and WAN again, --join and --show-join. A host installed
+// without the ISO has no portitor-setup, and no setup command.
+func addSetupCommand(root *cobra.Command) {
+	path, err := exec.LookPath("portitor-setup")
+	if err != nil {
+		return
+	}
+	root.AddCommand(&cobra.Command{
+		Use:                "setup",
+		Short:              "The installation's setup: LAN and WAN again, --join adds a firewall or cluster secondary, --show-join prints this host's string",
+		GroupID:            "config",
+		DisableFlagParsing: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			err := syscall.Exec(path, append([]string{"portitor-setup"}, args...), os.Environ())
+			return fmt.Errorf("run %s: %w", path, err)
+		},
+	})
+}
+
 // execConfig replaces this process by portitor-config with args.
 func execConfig(args []string) error {
 	path := ""

@@ -53,12 +53,12 @@ of its own (no database).
          browser's address that portitor-manager there passes on (trusted_proxies:
          its address or network). It ends by showing a portal string: the
          firewall's name, GUI URL and certificate fingerprint. `sudo
-         portitor-setup --show-join` prints it again (plain text, to copy
+         portitor setup --show-join` prints it again (plain text, to copy
          over SSH).
   web    portitor-manager only, the portal. Its one interface goes in
          /etc/network/interfaces (DHCP or static), the agent is disabled, and
          the portal string of a firewall is pasted (now, or later over SSH
-         with `sudo portitor-setup --join`): that adds the firewall to
+         with `sudo portitor setup --join`): that adds the firewall to
          the portal's configuration. Log in to the portal as the GUI user, and
          then to each firewall there with its own users.
 
@@ -69,16 +69,16 @@ Firewall clusters (docs/cluster.md):
              addresses, lets the management network reach the GUI and SSH,
              points its own firewall at its management address, and commits.
              It ends by asking for the secondary string (later: `sudo
-             portitor-setup --join`), which adds the secondary and commits
+             portitor setup --join`), which adds the secondary and commits
              the pair.
   secondary  only its HA link and management: a unit gives them their
              addresses until the pair's first commit, the agent listens on
              every address, and portitor-config gets its own agent (set-agent)
              with no bootstrap: the primary's configuration replaces its
              own. It ends by showing the secondary string (again: `sudo
-             portitor-setup --show-join`), which holds the agent's token.
+             portitor setup --show-join`), which holds the agent's token.
 
-Run again (`sudo portitor-setup`) after it has finished, it changes the
+Run again (`sudo portitor setup`) after it has finished, it changes the
 network: the LAN and WAN interfaces (swapped, too) and addresses, the
 LAN's DHCP server (turned on or its range changed; off leaves it as it is),
 the default gateway, the DNS servers, the time zone and the keyboard layout, with the last answers
@@ -237,7 +237,7 @@ AGENT_PORT = 8443
 # pair's first commit gives the agent the link.
 HA_LINK_SECONDARY = "fe80::2/64"
 # A secondary string: what the primary needs to add this host as its HA
-# secondary (sudo portitor-setup --join on the primary). It holds the
+# secondary (sudo portitor setup --join on the primary). It holds the
 # agent's token.
 SECONDARY_PREFIX = "portitor-secondary:"
 # The secondary's management address and HA link until the pair's first
@@ -880,7 +880,7 @@ def step_portal_config(a: dict) -> None:
     # What it needs to start; the firewalls, witness strings and users are
     # its configuration (data_dir, changed by portitor-manager's commands).
     write(WEB_YAML, f"""# /etc/portitor/manager.yaml - written by the first-boot setup.
-# portitor-manager: the portal to the firewalls' GUIs (sudo portitor-setup --join
+# portitor-manager: the portal to the firewalls' GUIs (sudo portitor setup --join
 # adds one). Its configuration is in {WEB_DATA}.
 bind: ":{GUI_PORT}"
 tls_cert: {WEB_CERT}
@@ -895,7 +895,7 @@ def add_portal_firewall(d: dict) -> None:
     """portitor-manager only: serves the firewall of a portal string, in place of
     one of the same name (portitor-manager's configuration: a commit)."""
     run(web_config("add-firewall", d["name"], d["url"], "--fingerprint", d["fingerprint"],
-                   "--description", "Added by portitor-setup --join"))
+                   "--description", "Added by portitor setup --join"))
 
 
 def step_console_password(a: dict) -> None:
@@ -1454,13 +1454,13 @@ def join_text(a: dict) -> str:
     d = decode_portal(portal_string(a))
     ip = gui_ip(a)
     return f"""This firewall's GUI: https://{ip}/ (user {GUI_USER}). To serve it from
-portitor-manager on another host too, run sudo portitor-setup --join there (installed
+portitor-manager on another host too, run sudo portitor setup --join there (installed
 from the ISO as "web") and paste this portal string:
 
 {portal_string(a)}
 
 Easiest is to copy it over SSH (ssh {CONSOLE_USER}@{ip}, then sudo
-portitor-setup --show-join). A portitor-manager installed with install.py takes the
+portitor setup --show-join). A portitor-manager installed with install.py takes the
 same under firewalls: in {WEB_YAML}:
   - name: {d['name']}
     url: {d['url']}
@@ -1484,13 +1484,13 @@ def secondary_text(a: dict) -> str:
     """Secondary role: the string for the primary, and how to use it."""
     return f"""This host is ready to be the HA secondary. In the portal, an HA firewall
 (Add HA firewall, then its two hosts) does the rest without this string. Or, on the primary, run
-sudo portitor-setup --join and paste this secondary string (it holds this host's
+sudo portitor setup --join and paste this secondary string (it holds this host's
 agent token: keep it to yourself):
 
 {secondary_string(a)}
 
 Easiest is to copy it over SSH (ssh {CONSOLE_USER}@{a['mgmt_address'].ip}, then sudo
-portitor-setup --show-join). The primary then adds this host and commits the pair;
+portitor setup --show-join). The primary then adds this host and commits the pair;
 from then on this host's portitor-config is a read-only copy of the primary's
 (log in with the primary's users).
 
@@ -1500,7 +1500,7 @@ from then on this host's portitor-config is a read-only copy of the primary's
 def primary_text(a: dict) -> str:
     return f"""This host is the primary of an HA pair. Install the secondary from the ISO
 ("secondary"). Then add both in the portal (Add HA firewall: nothing to copy), or
-paste the string its setup shows into sudo portitor-setup --join here. For a
+paste the string its setup shows into sudo portitor setup --join here. For a
 failover by itself, give the pair an external witness (the portal's HA
 firewall does): see High availability in the GUI's Help.
 
@@ -1521,10 +1521,10 @@ def intro(role: str) -> str:
                 "addresses, the default gateway, the DNS servers, portitor-manager's address, the time "
                 "zone and the keyboard layout, and deploys at once. A new LAN address makes a new "
                 "GUI certificate: portitor-manager then needs the new manager string (sudo "
-                "portitor-setup --show-join).")
+                "portitor setup --show-join).")
     return ("The first setup has run already. This changes this host's interface and address, "
             "the DNS servers, the time zone, the keyboard layout and the password. A session "
-            "over the old address drops. sudo portitor-setup --join serves another firewall.")
+            "over the old address drops. sudo portitor setup --join serves another firewall.")
 
 
 # ---------------------------------------------------------------------------
@@ -2399,8 +2399,8 @@ class ProgressPage(LogPage):
 
     @on(Button.Pressed, "#giveup")
     def give_up(self) -> None:
-        self.app.exit(return_code=1, message="Nothing more was changed. Run sudo portitor-setup again to retry."
-                      if self.app.reconfigure else "The setup runs again at the next boot, or: sudo portitor-setup")
+        self.app.exit(return_code=1, message="Nothing more was changed. Run sudo portitor setup again to retry."
+                      if self.app.reconfigure else "The setup runs again at the next boot, or: sudo portitor setup")
 
 
 class JoinPage(LogPage):
@@ -2419,15 +2419,15 @@ class JoinPage(LogPage):
         yield Header(icon=" ")
         if self.secondary:
             yield Static("Add the cluster secondary", classes="heading")
-            yield Static("Paste the secondary string that the secondary's setup showed (sudo portitor-setup "
+            yield Static("Paste the secondary string that the secondary's setup showed (sudo portitor setup "
                          "--show-join on it shows it again). This adds it and commits the cluster."
-                         + (" Later is fine too: sudo portitor-setup --join." if self.optional else ""), classes="text")
+                         + (" Later is fine too: sudo portitor setup --join." if self.optional else ""), classes="text")
             yield Input(placeholder=SECONDARY_PREFIX + "...", id="join", password=True)
         else:
             yield Static("Serve a firewall's GUI", classes="heading")
-            yield Static("Paste the manager string that the firewall's setup showed (sudo portitor-setup "
+            yield Static("Paste the manager string that the firewall's setup showed (sudo portitor setup "
                          "--show-join on the firewall shows it again)."
-                         + (" Later is fine too: sudo portitor-setup --join." if self.optional else ""), classes="text")
+                         + (" Later is fine too: sudo portitor setup --join." if self.optional else ""), classes="text")
             yield Input(placeholder=PORTAL_PREFIX + "...", id="join")
         yield Label("", id="error")
         yield RichLog(wrap=True, id="log")
@@ -2634,7 +2634,7 @@ def unattended() -> int:
     a = read_answers()
     steps = FIRST_STEPS[a["role"]]
     if not all(run_step(a, *s) for s in steps):
-        say("The setup runs again at the next boot, or: sudo portitor-setup")
+        say("The setup runs again at the next boot, or: sudo portitor setup")
         return 1
     finish(a)
     if a["role"] == "agent":
