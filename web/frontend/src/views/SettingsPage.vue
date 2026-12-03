@@ -98,10 +98,9 @@ async function saveSettings() {
     <div class="card xl:col-span-2">
       <div class="mb-1 text-lg font-semibold">Portitor web</div>
       <p class="mb-4 text-sm text-muted">
-        The certificate the GUI serves HTTPS with, from Services → Certificates. The GUI
-        fetches it from the agent, and again when it is renewed; until it has it, and when none is
-        chosen, it serves <code class="font-mono">tls_cert</code>. Its domain must be the name you
-        browse to.
+        The certificate the GUI serves HTTPS with, from Services → Certificates. The GUI fetches it
+        from the agent, and again when it is renewed; until it has it, and when none is chosen, it
+        serves <code class="font-mono">tls_cert</code>. Its domain must be the name you browse to.
       </p>
       <div class="space-y-3">
         <UFormField label="Certificate">

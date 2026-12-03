@@ -102,8 +102,8 @@ check "nftables firewall table loaded" nft list table inet firewall
 check "boot-time policy enabled" systemctl is-enabled --quiet portitor-early.service
 check "no boot-time policy left after the apply" sh -c '! nft list table inet portitor_early >/dev/null 2>&1'
 # (The installation had no network, so apt has no lists to name the origin of
-# the installed version; ISC's builds carry ".gbp" in theirs, Debian's don't.)
-check "bind9 from ISC's repository" sh -c "dpkg-query -W -f '\${Version}' bind9 | grep -qF .gbp"
+# the installed version; ISC's builds carry ".gbp" or "+isc" in theirs, Debian's don't.)
+check "bind9 from ISC's repository" sh -c "dpkg-query -W -f '\${Version}' bind9 | grep -qE '\.gbp|\+isc'"
 check "ISC's apt source is there for updates" grep -rqF bind.debian.net/bind /etc/apt/sources.list.d
 check "jool's kernel module is built" sh -c "dkms status | grep -q jool.*installed"
 check "headers match the kernel that boots" sh -c 'test -d /lib/modules/$(uname -r)/build'

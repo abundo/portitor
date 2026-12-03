@@ -119,8 +119,8 @@ async function remove() {
       <form id="firewall-form" class="space-y-3" @submit.prevent="found ? save() : connect()">
         <template v-if="!found">
           <p class="text-sm text-muted">
-            Portitor logs in to the firewall over SSH once to read its GUI's address and
-            certificate fingerprint. The credentials are not kept.
+            Portitor logs in to the firewall over SSH once to read its GUI's address and certificate
+            fingerprint. The credentials are not kept.
           </p>
           <SshFields v-model="ssh" :host-key="hostKey" what="The firewall" />
         </template>

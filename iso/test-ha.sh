@@ -385,7 +385,7 @@ if wants durability; then
 		pconfig "$1" set host "$2" addresses=198.51.100.7 >/dev/null &&
 			pconfig "$1" api POST /api/deploy/apply '{"confirm_timeout": 0}'
 	}
-	has_host() { pconfig "$1" api GET "/api/config/running/host=$2" 2>/dev/null | grep -q 198.51.100.7; }
+	has_host() { pconfig "$1" api GET "/api/config/running/objects/host=$2" 2>/dev/null | grep -q 198.51.100.7; }
 	poweroff() { qmp "$1" quit || true; wait "${pid[$1]}" 2>/dev/null || true; }
 
 	log "durability: a commit the secondary copied, then the primary lost"

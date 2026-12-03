@@ -6,99 +6,152 @@
 The major changes in each release. A release's notes on GitHub are its section
 here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
 
-## Unreleased (1.1.0)
+## v1.1.0
+
+### New
+
+- **IPsec VPN** (VPN → IPsec), besides WireGuard and OpenVPN. Connect two sites,
+  with a shared key or certificates, or let users connect from their laptops and
+  phones with a password (two-factor codes included), their Active Directory login,
+  or a certificate of their own. The GUI makes ready-made client profiles for
+  Windows, Apple devices and the strongSwan app. An IPsec tunnel is an interface:
+  what you route to it is encrypted.
+- **Intrusion detection** (Firewall → IDS): Suricata watches the connections that
+  the rules you mark *Inspect (IDS)* let in and reports attacks it recognises in
+  the log panel. It only watches; it never blocks. Its rules (Emerging Threats Open
+  by default) are downloaded and kept up to date by a scheduled task.
+- **Rules that allow applications**, not just ports: an accept rule can name
+  applications, and a connection it lets in that turns out to be another
+  application is handed to the rules after it instead. You choose what happens to
+  connections that can't be identified, and whether they are dropped while the
+  identification isn't running. This holds for port forwards too.
+- **Automatic updates** (Admin → Updates → Configuration): on a schedule, or now with
+  *Upgrade now*, each firewall gets Debian's updates, the newest bug fix release of
+  its Portitor version, and a reboot. In a firewall cluster one firewall is updated
+  at a time, the standby first, and the active one hands over only when the cluster
+  could survive a failure.
+- **Safer updates:** before an update replaces anything, it checks that the new
+  release can read the existing configuration. It keeps the installed release, and if
+  any step fails, or the services don't come back afterwards, it puts the previous
+  release back.
+- **Protected while booting:** until the firewall's rules are loaded, the firewall
+  forwards nothing and accepts only what it needs to start and the management access
+  that keeps you from being locked out.
+- **Firewall clusters at a glance** (Admin → Firewalls): which firewall is active,
+  whether the standby could take over now, and what that depends on (the links
+  between them, the witness, the watchdogs, the copy of the configuration, DHCP).
+  *Check* compares the two firewalls; *Test switchover* hands over and back. A commit
+  waits a few seconds for the standby to copy it, and warns if it doesn't.
+- **Address management per VRF:** a VRF can have its own prefixes and addresses, and
+  its DHCP stays within them.
+- **One command, `portitor`,** on the firewall's console for everything: it now also
+  runs the configuration commands (`portitor cli`, `set`, `commit`, `confirm`,
+  `rollback`, `promote`, ...). As `portitor-config` they still work until 1.2.0, with
+  a note.
+- **CLI:** `?` on an empty line lists the configuration before the commands, long
+  help is shown a page at a time, and output can be filtered with more `grep`
+  options (`-A -B -C -E -F -w -x`) and counted with `wc`.
+- **portitor-manager:** the first page shows the firewalls as cards; adding
+  firewalls and the cluster witness is under Admin. The login has *Remember me for
+  30 days*.
+- **SNMP:** settings of your own can go in files in `snmpd.conf.d`.
+- **Installer:** the boot menu has Portitor's password recovery instead of Debian's
+  recovery mode, which couldn't be used (root has no password).
+
+### Fixed
+
+- **Firewall clusters:**
+  - The standby could pass traffic for a moment when a configuration change
+    recreated a network interface or moved it to another virtual firewall (seen on
+    kernel 6.12). The standby now blocks traffic for the whole virtual firewall, not
+    only per interface, so a new interface is blocked from the start.
+  - The standby can reach the network (for updates, DNS, time) through the
+    management gateway again.
+  - On hardware whose watchdog can't be set to the short timeout a cluster needs,
+    the active firewall kept switching on and off. Portitor now uses Linux's
+    software watchdog there.
+  - A commit could be refused with "needs a gateway", depending on the names of the
+    management interface and the cluster link.
+- **Uncommitted changes are no longer lost silently.** When the file holding them
+  was damaged (a disk problem, a crash while writing), it was replaced with the
+  running configuration. Now Portitor reports an error and keeps the file until it
+  is fixed or the changes are discarded; a discard keeps the damaged file as
+  `candidate.json.corrupt`.
+- When the GUI or a console command can't lock the configuration's files, the change
+  is refused with an error instead of written anyway, which could let two changes
+  overwrite each other.
+- A cluster's standby serves the GUI with the certificate chosen under Settings too,
+  not only the active firewall.
 
 ### Changed
 
-- **The configuration tree is grouped by function**, as SR OS and SR Linux group
-  theirs: `dns-resolver`, `dns-server` (with its `query-log`, zones and blocklists),
-  `dhcp-server`, `ntp`, `snmp`, `log`, `firewall { rules rate-limit nat nat64 }`,
-  `routing` (`vrf`, `static`, `bgp`, `ospf`, `ospf3`, `isis`, `bfd`, `vrrp`, policy
-  routes and lists), `ipam` (with `vrf <name>` for a VRF's), `vpn { wireguard openvpn }`
-  (an interface's VPN settings, by its name), `certificates { certificate acme
-  authority }`, and at the top `objects`, `aaa { user role directory }` and `system {
-  firewall }`. `instance` is `virtual-firewall`, the host's `host-name` `hostname`, an
-  interface's `kind` `type`, BGP's `asn` `autonomous-system` and `remote-as` `peer-as`.
-  BGP, OSPF and IS-IS are the main table's blocks with each VRF's inside (`routing bgp
-  vrf red`); OSPFv3 is `ospf3`. Static routes are keyed by their destination, with
-  their gateways (`next-hop`) and interfaces: of two routes of 1.0.0 to one
-  destination through one gateway the one of the lower metric is kept. A virtual
-  firewall no longer names a firewall: it runs on the configuration's. A stored
-  configuration of 1.0.0 is migrated when it is read, its entries keeping their ids.
-  Until 1.2.0 the CLI takes the paths of 1.0.0 (`instance blue rule 7`, `bgp red`,
-  `ntp-enabled true`) with a warning naming the new one; the API and NETCONF take the
-  new paths only. SNMP keeps the objects' numbers; their names follow
-  (`ptVirtualFirewall...`).
-- **portitor-web is portitor-manager**: the binary, its unit
-  (`portitor-manager.service`), its config file (`/etc/portitor/manager.yaml`) and its
-  data directory (`/var/lib/portitor-manager`). `install.py` moves an existing
-  installation over (the old unit stopped and replaced, `web.yaml` and
-  `/var/lib/portitor-web` moved). Until 1.2.0, `portitor-web` stays a symlink that runs
-  portitor-manager with a warning, `web.yaml` is still read when `manager.yaml` is
-  missing, and `install.py --web` is `--manager`. The ISO's machine type *web* is shown
-  as *manager*. portitor-config keeps its name.
-- **HA pairs are firewall clusters**, in the GUI, the messages, the CLI and the
-  configuration's names. The leaves `ha-role` (its value `ha_link`: `cluster_link`),
-  `ha-gateway`, `ha-monitor`, `ha-primary`, `ha-secret`, `ha-epoch`, `ha-witness`,
-  `ha-preempt` and `ha-witness-secret` are `cluster-*`; the state's `system ha` is
-  `system cluster` and `system ha-pair` is `system clusters`; portitor-manager's
-  `ha-firewall` list is `cluster`. A stored configuration (the candidate, kept commits,
-  backups, bundles, the replica's copy) is migrated when it is read. Until 1.2.0 the
-  old names are taken in CLI and API paths, API bodies and the CLI's `set`, with a warning
-  (the YANG extension `px:was`); NETCONF takes the new names only. SNMP keeps the objects' numbers; their names in `PORTITOR-MIB`
-  follow. `portitor show ha` and `portitor request ha ...` are `show cluster` and
-  `request cluster ...` (`ha` still works until 1.2.0), and `POST /api/ha/promote` is
-  `/api/cluster/promote` (the old route stays until 1.2.0). The agent's wire protocol
-  and the document between portitor-config and the agent are unchanged, so a cluster
-  updates one firewall at a time.
-- **The user guides are organised by task**: installing, a first LAN/WAN firewall,
-  VPNs, backup and recovery, updates, lost connectivity, firewall clusters with a
-  runbook, and portitor-manager, ahead of the feature guides. Implementation details
-  moved out of them into `dev/` (`arch-*-guide.md`, `arch-moved-from-docs.md`).
-
-- **No database.** portitor-config keeps everything in files in its data directory
-  (the directory of `db.path`, which `config.yaml` keeps naming): the configuration
-  tree, the users, roles, directory and firewalls in it, and the deployment log,
-  counters and sessions beside it. portitor-config's own SQLite database, GORM code
-  and migrations are gone; `portitor-config migrate` now only checks that it can read
-  the data directory. The old `portitor.db` is left where it is, unread.
-- **A restore no longer gives an id again** that was given after the backup was made
-  (entries' ids, and rules' ids, which mark their connections).
-- **The host's configuration is the top level of the configuration tree**, not an
-  instance: in the CLI, NETCONF and `/api/config`, `interface eth1` is the host's
-  interface and `instance guest interface eth1` a virtual firewall's, also with
-  virtual firewalls on. The host's name is the leaf `host-name`; its own DNS
-  templates are the firewall's (`dns-template` and the like at the top level),
-  which every virtual firewall may use. Old paths (`instance main interface eth1`)
-  are still taken, with a warning, until 1.2.0. SNMP: the host's state has new OIDs
-  (`PORTITOR-MIB`), under the top level's `state`.
-- **One firewall per configuration** (and its HA secondary): portitor-config refuses
-  a second firewall of its own, as it did when it ran on the firewall.
+- **The configuration is reorganised by function**, everything of one kind in one
+  place: `dns-resolver`,
+  `dns-server`, `dhcp-server`, `ntp`, `snmp`, `log`, `firewall` (rules, rate limits,
+  NAT, NAT64), `routing` (VRFs, static routes, BGP, OSPF, IS-IS, BFD, VRRP, policy
+  routes), `ipam`, `vpn` (WireGuard, OpenVPN, IPsec), `certificates`, and at the top
+  `objects`, `aaa` (users, roles, directory) and `system`. Some names changed too:
+  `instance` is `virtual-firewall`, `host-name` is `hostname`, an interface's `kind`
+  is `type`, BGP's `asn` is `autonomous-system` and `remote-as` is `peer-as`, and
+  OSPFv3 is `ospf3`. A VRF's BGP, OSPF or IS-IS is inside the main one
+  (`routing bgp vrf red`). Static routes are listed by destination, each with its
+  gateways and interfaces; where 1.0.0 had two routes to the same destination through
+  the same gateway, the one with the lower metric is kept.
+  - Your configuration, backups and exported virtual firewalls are converted
+    automatically.
+  - **Scripts:** until 1.2.0 the CLI still takes the old paths (`instance blue rule
+    7`, `bgp red`), with a warning showing the new one. **The API and NETCONF take
+    only the new paths**: update scripts that use them.
+  - SNMP: the numbers (OIDs) stay the same; the names in the MIB follow the new ones.
+- **portitor-web is now called portitor-manager**: the program, its service
+  (`portitor-manager.service`), its settings (`/etc/portitor/manager.yaml`) and its
+  data (`/var/lib/portitor-manager`). The update renames an existing installation.
+  Until 1.2.0 the old command name, `web.yaml` and `install.py --web` still work. The
+  installer calls the machine type *manager*. portitor-config keeps its name.
+- **HA pairs are now called firewall clusters**: in the GUI, messages, the CLI and the
+  configuration. The settings named `ha-*` are `cluster-*` (`cluster-role`,
+  `cluster-witness`, ...), `show ha` is `show cluster`, `request ha ...` is
+  `request cluster ...`, and the API's `/api/ha/promote` is `/api/cluster/promote`.
+  Your configuration is converted automatically. Until 1.2.0 the CLI and the API
+  still take the old names, with a warning; NETCONF takes only the new ones. A
+  cluster can still be updated one firewall at a time.
+- **The user guides are organised by task**: installing, a first firewall, VPNs,
+  backup and recovery, updates, lost connectivity, firewall clusters (with a runbook)
+  and portitor-manager come first, then the guides per feature.
+- **No database.** portitor-config keeps everything in plain files in its data
+  directory; its SQLite database is no longer used. `portitor-config migrate` now
+  only checks that the data can be read. An old `portitor.db` is left alone.
+- **Restoring a backup no longer reuses numbers** handed out after the backup was
+  made (rule numbers mark connections, so a reused one could count a new rule's
+  traffic as the old one's).
+- **The firewall's own settings are the top of the configuration**, no longer a
+  virtual firewall of its own: `interface eth1` is the firewall's interface,
+  `virtual-firewall guest interface eth1` a virtual firewall's. The firewall's DNS
+  templates can be used by every virtual firewall. Until 1.2.0 the old form
+  (`instance <hostname> interface eth1`) still works, with a warning. SNMP: the
+  firewall's own state has new numbers in the MIB.
+- **One firewall per configuration** (with its cluster standby): portitor-config
+  refuses to add a second one.
 
 ### Upgrading
 
-- **Update to 1.0.0 first.** An installation older than 1.0.0 is refused, by
-  `install.py` and the GUI's update before anything is replaced, and by
-  portitor-config at start ("update to Portitor 1.0.0 and start it once"): 1.0.0
-  moves what the database holds into files and marks the data directory
-  (`layout.json`). The path is 0.9.0, then 1.0.0, then 1.1.0.
-- An HA pair: update both hosts together, the secondary first. A 1.1.0 secondary
-  copies from a 1.0.0 primary; a primary before 1.0.0 is refused.
-- A backup made before 1.0.0 (a database file) is refused, as in 1.0.0.
-- 1.0.0's configuration (its candidate, kept commits, backups, bundles and an HA
-  primary's copy) is read and moved to the new shape: the host's entries keep their
-  ids, so rules keep their connection marks, and the firewalls get the same
-  documents. The data directory is marked layout 3 and copies are format 3, which
-  1.0.0 refuses ("update first"); so update an HA pair's secondary first.
-- Until 1.2.0, scripts and clients that name the host as `instance <host-name>` keep
-  working for paths below it and for the entry itself: the CLI and `/api/config`
-  take them with a warning, NETCONF `edit-config` takes them (without one), and a GET
-  of `instance=<host-name>` answers the host in 1.0.0's shape; a PUT of it is refused.
-  What no longer has the host: the list `instance` (a GET of it, a NETCONF subtree
-  filter on `<instance><name>…`), which holds the virtual firewalls alone. Drop the
-  `instance` step.
-- The host keeps its name (`host-name`), and is global admins' alone: a role can't
-  grant it (a grant of it of 1.0.0 gives nothing, and goes at the next commit).
+- **Update to 1.0.0 first.** 1.0.0 moves the database into files, and 1.1.0 can't
+  read the database. An older installation is refused before anything is changed,
+  by the update and by portitor-config at start. The path is 0.9.0, then 1.0.0, then
+  1.1.0.
+- **Firewall clusters: update the standby first**, then the active firewall, one
+  right after the other. A 1.1.0 standby can copy from a 1.0.0 active firewall, but
+  not the other way round.
+- Backups made before 1.0.0 can't be restored, as in 1.0.0.
+- The configuration is converted when 1.1.0 first reads it, and keeps its numbers,
+  so rule counters carry on and the firewalls get the same rules. 1.0.0 can't read
+  the converted data ("update first").
+- **Scripts that name the firewall itself as `instance <hostname>`** keep working
+  until 1.2.0 (the CLI and API with a warning). Listing `instance` (or
+  `virtual-firewall`) now gives the virtual firewalls only, without the firewall
+  itself. Drop the `instance <hostname>` part.
+- Only global admins can change the firewall's own settings: a role can no longer
+  grant them, and a 1.0.0 grant of them is dropped at the next commit.
 
 ## v1.0.0
 
@@ -200,8 +253,7 @@ here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
 - **Own DHCP server:** DHCPv4 and DHCPv6, and the IPv6 router advertisements,
   by Portitor's own `portitor-dhcpd`, replacing Kea and radvd. Leases are
   copied to an HA standby; DHCPv6 can serve a delegated prefix.
-- **Command line:** the whole configuration from the console or over SSH, in the
-  style of Nokia SR Linux: a shared candidate, `info`, `diff`, `commit confirmed`,
+- **Command line:** the whole configuration from the console or over SSH: a shared candidate, `info`, `diff`, `commit confirmed`,
   `?` help and Tab completion, all from the configuration's YANG model (`yang/`).
   `portitor-config cli` as the user `portitor` on the console; `ssh_listen` in
   `/etc/portitor/config.yaml` for SSH, with the GUI's users and two-factor login.

@@ -62,8 +62,8 @@ async function save() {
       <p class="mb-4 text-sm text-muted">
         Upgrades the Debian packages on a schedule, installs Portitor's bug fix releases and
         reboots. In a firewall cluster one firewall at a time: the standby first, then the other
-        after it has handed over. Takes effect at the next commit. Runs are started and followed
-        on the Updates tab.
+        after it has handed over. Takes effect at the next commit. Runs are started and followed on
+        the Updates tab.
       </p>
       <div class="space-y-3">
         <UFormField

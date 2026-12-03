@@ -757,9 +757,10 @@ function copy(text) {
               width="280"
               height="280"
             />
-            <pre class="min-w-[24rem] flex-1 overflow-x-auto whitespace-pre rounded bg-elevated p-3 text-xs">{{
-              cfg.config
-            }}</pre>
+            <pre
+              class="min-w-[24rem] flex-1 overflow-x-auto whitespace-pre rounded bg-elevated p-3 text-xs"
+              >{{ cfg.config }}</pre
+            >
           </div>
           <p v-if="cfg.site" class="text-xs text-muted">
             A wg-quick config for the router at the other site: it routes this virtual firewall's
