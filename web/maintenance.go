@@ -577,6 +577,18 @@ func (s *Server) startMaintenance(ctx context.Context, user, reboot, releases st
 	if s.isReplica() {
 		return nil, errMaint{"this is the cluster secondary: start the run on the primary"}
 	}
+	run, err := s.newMaintenanceRun(ctx, user, reboot, releases)
+	if err != nil {
+		return nil, err
+	}
+	// Outside maint.mu: signal takes it too.
+	s.maint.signal()
+	return run, nil
+}
+
+// newMaintenanceRun checks that a run may start and stores it, under
+// maint.mu so that two starts can't both pass the checks.
+func (s *Server) newMaintenanceRun(ctx context.Context, user, reboot, releases string) (*models.MaintenanceRun, error) {
 	s.maint.mu.Lock()
 	defer s.maint.mu.Unlock()
 	if old, err := s.rec.MaintenanceRun(); err != nil {
@@ -622,7 +634,6 @@ func (s *Server) startMaintenance(ctx context.Context, user, reboot, releases st
 	if err := s.rec.SetMaintenanceRun(run); err != nil {
 		return nil, err
 	}
-	s.maint.signal()
 	return run, nil
 }
 
