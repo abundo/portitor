@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/vishvananda/netlink"
@@ -14,13 +15,89 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// watchCarrier signals wake each time iface in the namespace gets a
-// carrier (IFF_LOWER_UP), until ctx is done: a DHCP client then asks at
-// once instead of after its backoff, at boot or when a cable is plugged
-// in. It subscribes again when the subscription fails.
-func watchCarrier(ctx context.Context, nsName, iface string, wake chan<- struct{}, log *slog.Logger) {
+// errNoCarrier is the cause of an exchange cancelled because its
+// interface lost its carrier.
+var errNoCarrier = errors.New("interface lost its carrier")
+
+// carrierGate keeps a DHCP client from sending without a carrier: the
+// client asks hasCarrier before an exchange and waits for wake when there
+// is none, and the exchange runs under exchangeCtx, which the watch
+// cancels when the carrier goes, so a carrier coming back starts a new
+// exchange at once instead of after nclient's retry timers.
+type carrierGate struct {
+	nsName, iface string
+	mu            sync.Mutex
+	lost          chan struct{} // closed when the carrier goes
+}
+
+func newCarrierGate(nsName, iface string) *carrierGate {
+	return &carrierGate{nsName: nsName, iface: iface, lost: make(chan struct{})}
+}
+
+// exchangeCtx is ctx cancelled with errNoCarrier when the carrier goes.
+// Take it before hasCarrier, so a loss in between is not missed.
+func (g *carrierGate) exchangeCtx(ctx context.Context) (context.Context, func()) {
+	g.mu.Lock()
+	lost := g.lost
+	g.mu.Unlock()
+	c, cancel := context.WithCancelCause(ctx)
+	go func() {
+		select {
+		case <-lost:
+			cancel(errNoCarrier)
+		case <-c.Done():
+		}
+	}()
+	return c, func() { cancel(nil) }
+}
+
+func (g *carrierGate) carrierLost() {
+	g.mu.Lock()
+	close(g.lost)
+	g.lost = make(chan struct{})
+	g.mu.Unlock()
+}
+
+// hasCarrier looks the interface up now: false when it is missing or has
+// no carrier; true when netlink can't tell, so the client tries anyway.
+func (g *carrierGate) hasCarrier() bool {
+	h, err := netlinkHandle(g.nsName)
+	if err != nil {
+		return true
+	}
+	defer h.Close()
+	link, err := h.LinkByName(g.iface)
+	if err != nil {
+		var nf netlink.LinkNotFoundError
+		return !errors.As(err, &nf)
+	}
+	return link.Attrs().RawFlags&unix.IFF_LOWER_UP != 0
+}
+
+// carrierRecheck is how often a client without a carrier looks again,
+// in case a link event was missed.
+const carrierRecheck = 10 * time.Second
+
+// noCarrier marks a client's lease state while it waits for a carrier;
+// a bound lease stays bound (its address stays until it expires).
+func noCarrier(l *Lease) {
+	if l.State != "bound" {
+		l.State = "no carrier"
+	}
+}
+
+// lostByCarrier reports whether ctx, from exchangeCtx, ended because the
+// carrier went.
+func lostByCarrier(ctx context.Context) bool {
+	return errors.Is(context.Cause(ctx), errNoCarrier)
+}
+
+// watch signals wake each time the interface gets a carrier
+// (IFF_LOWER_UP) and cancels the exchange in progress when it loses it,
+// until ctx is done. It subscribes again when the subscription fails.
+func (g *carrierGate) watch(ctx context.Context, wake chan<- struct{}, log *slog.Logger) {
 	for {
-		err := subscribeCarrier(ctx, nsName, iface, wake)
+		err := g.subscribe(ctx, wake)
 		if ctx.Err() != nil {
 			return
 		}
@@ -39,15 +116,21 @@ func carrierCame(known, up bool, flags uint32) bool {
 	return flags&unix.IFF_LOWER_UP != 0 && !(known && up)
 }
 
-func subscribeCarrier(ctx context.Context, nsName, iface string, wake chan<- struct{}) error {
-	h, err := netlinkHandle(nsName)
+// carrierWent reports whether a link update with flags is iface losing
+// its carrier.
+func carrierWent(known, up bool, flags uint32) bool {
+	return known && up && flags&unix.IFF_LOWER_UP == 0
+}
+
+func (g *carrierGate) subscribe(ctx context.Context, wake chan<- struct{}) error {
+	h, err := netlinkHandle(g.nsName)
 	if err != nil {
 		return err
 	}
 	defer h.Close()
 	var opts netlink.LinkSubscribeOptions
-	if nsName != "" {
-		ns, err := netns.GetFromName(nsName)
+	if g.nsName != "" {
+		ns, err := netns.GetFromName(g.nsName)
 		if err != nil {
 			return err
 		}
@@ -69,8 +152,11 @@ func subscribeCarrier(ctx context.Context, nsName, iface string, wake chan<- str
 	}()
 	// The state now, looked up after subscribing so no change is missed.
 	known, up := false, false
-	if link, err := h.LinkByName(iface); err == nil {
+	if link, err := h.LinkByName(g.iface); err == nil {
 		known, up = true, link.Attrs().RawFlags&unix.IFF_LOWER_UP != 0
+	}
+	if up {
+		notify(wake) // it may have come before the subscription
 	}
 	for {
 		select {
@@ -80,15 +166,20 @@ func subscribeCarrier(ctx context.Context, nsName, iface string, wake chan<- str
 			if !ok {
 				return errors.New("subscription closed")
 			}
-			if u.Link == nil || u.Link.Attrs().Name != iface {
+			if u.Link == nil || u.Link.Attrs().Name != g.iface {
 				continue
 			}
 			if u.Header.Type == unix.RTM_DELLINK {
+				if known && up {
+					g.carrierLost()
+				}
 				known, up = false, false
 				continue
 			}
 			if carrierCame(known, up, u.Flags) {
 				notify(wake)
+			} else if carrierWent(known, up, u.Flags) {
+				g.carrierLost()
 			}
 			known, up = true, u.Flags&unix.IFF_LOWER_UP != 0
 		}

@@ -264,7 +264,9 @@ func (m *dhcp6Manager) loop(ctx context.Context, k dhcp6Key, saved *lease6, wake
 	current := saved
 	var client *nclient6.Client
 	id := leaseID{k.instance, k.iface}
-	go watchCarrier(ctx, k.netns, k.iface, wake, log)
+	gate := newCarrierGate(k.netns, k.iface)
+	go gate.watch(ctx, wake, log)
+	waiting := false
 	defer func() {
 		if errors.Is(context.Cause(ctx), errStopping) {
 			if client != nil {
@@ -293,10 +295,27 @@ func (m *dhcp6Manager) loop(ctx context.Context, k dhcp6Key, saved *lease6, wake
 	}()
 
 	for ctx.Err() == nil {
+		// Without a carrier nothing would answer: wait for one (the watch
+		// wakes us; the timer is in case an event was missed).
+		exCtx, done := gate.exchangeCtx(ctx)
+		if !gate.hasCarrier() {
+			done()
+			if !waiting {
+				log.Info("waiting for carrier")
+				m.update(k, noCarrier)
+				waiting = true
+			}
+			if !sleepWake(ctx, carrierRecheck, wake) {
+				return
+			}
+			continue
+		}
+		waiting = false
 		if client == nil {
 			c, err := newClient6InNetns(k.netns, k.iface)
 			if err != nil {
 				m.fail(k, log, m.explainBind(ctx, k, err))
+				done()
 				if !sleepWake(ctx, backoff, wake) {
 					return
 				}
@@ -308,14 +327,22 @@ func (m *dhcp6Manager) loop(ctx context.Context, k dhcp6Key, saved *lease6, wake
 		var reply *dhcpv6.Message
 		var err error
 		if current != nil {
-			renewCtx, cancel := context.WithTimeout(ctx, renewTimeout)
+			renewCtx, cancel := context.WithTimeout(exCtx, renewTimeout)
 			reply, err = m.exchange(renewCtx, client, dhcpv6.MessageTypeRenew, current.reply)
 			cancel()
 		}
-		if current == nil || err != nil {
-			reqCtx, cancel := context.WithTimeout(ctx, requestTimeout)
+		if (current == nil || err != nil) && !lostByCarrier(exCtx) {
+			reqCtx, cancel := context.WithTimeout(exCtx, requestTimeout)
 			reply, err = m.solicit(reqCtx, client, k)
 			cancel()
+		}
+		lost := lostByCarrier(exCtx)
+		done()
+		if err != nil && lost {
+			// The carrier went: wait for it at the top, then start again.
+			client.Close()
+			client = nil
+			continue
 		}
 		var l *lease6
 		if err == nil {

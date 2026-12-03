@@ -268,7 +268,9 @@ func (m *dhcpManager) loop(ctx context.Context, k dhcpKey, saved *nclient4.Lease
 	backoff := 5 * time.Second
 	current := saved
 	var client *nclient4.Client
-	go watchCarrier(ctx, k.netns, k.iface, wake, log)
+	gate := newCarrierGate(k.netns, k.iface)
+	go gate.watch(ctx, wake, log)
+	waiting := false
 	id := leaseID{k.instance, k.iface}
 	defer func() {
 		if errors.Is(context.Cause(ctx), errStopping) {
@@ -295,10 +297,27 @@ func (m *dhcpManager) loop(ctx context.Context, k dhcpKey, saved *nclient4.Lease
 	}()
 
 	for ctx.Err() == nil {
+		// Without a carrier nothing would answer: wait for one (the watch
+		// wakes us; the timer is in case an event was missed).
+		exCtx, done := gate.exchangeCtx(ctx)
+		if !gate.hasCarrier() {
+			done()
+			if !waiting {
+				log.Info("waiting for carrier")
+				m.update(k, noCarrier)
+				waiting = true
+			}
+			if !sleepWake(ctx, carrierRecheck, wake) {
+				return
+			}
+			continue
+		}
+		waiting = false
 		if client == nil {
 			c, err := newClientInNetns(k.netns, k.iface)
 			if err != nil {
 				m.fail(k, log, err)
+				done()
 				if !sleepWake(ctx, backoff, wake) {
 					return
 				}
@@ -310,14 +329,22 @@ func (m *dhcpManager) loop(ctx context.Context, k dhcpKey, saved *nclient4.Lease
 		var lease *nclient4.Lease
 		var err error
 		if current != nil {
-			renewCtx, cancel := context.WithTimeout(ctx, renewTimeout)
+			renewCtx, cancel := context.WithTimeout(exCtx, renewTimeout)
 			lease, err = client.Renew(renewCtx, current)
 			cancel()
 		}
-		if current == nil || err != nil {
-			reqCtx, cancel := context.WithTimeout(ctx, requestTimeout)
+		if (current == nil || err != nil) && !lostByCarrier(exCtx) {
+			reqCtx, cancel := context.WithTimeout(exCtx, requestTimeout)
 			lease, err = client.Request(reqCtx)
 			cancel()
+		}
+		lost := lostByCarrier(exCtx)
+		done()
+		if err != nil && lost {
+			// The carrier went: wait for it at the top, then start again.
+			client.Close()
+			client = nil
+			continue
 		}
 		if err != nil {
 			m.fail(k, log, m.explain(ctx, k, current, err))
