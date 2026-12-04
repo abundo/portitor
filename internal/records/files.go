@@ -39,6 +39,8 @@ type fileState struct {
 	dir string
 	// maint is the maintenance run without a directory (tests).
 	maint []byte
+	// notify is the notification cursors without a directory (tests).
+	notify []byte
 	// seen are the files' stamps when they were last read or written here:
 	// another process (a console command beside the daemon) may have
 	// changed them since, and then they are read again.

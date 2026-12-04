@@ -665,6 +665,9 @@ func (s *Server) runMaintenance(ctx context.Context) {
 				if err := ops.save(run); err != nil {
 					slog.Error("maintenance: saving the run", "err", err)
 				}
+				if run.State == maintFailed {
+					s.raise("maintenance.failed", "", "The maintenance run failed: "+run.Error, nil)
+				}
 				if more {
 					continue
 				}

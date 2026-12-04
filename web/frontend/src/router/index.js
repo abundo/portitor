@@ -39,6 +39,13 @@ const router = createRouter({
         { path: 'ntp', component: () => import('@/views/NtpPage.vue') },
         { path: 'snmp', component: () => import('@/views/SnmpPage.vue') },
         { path: 'ids', component: () => import('@/views/IdsPage.vue') },
+        { path: 'notifications', component: () => import('@/views/AlarmsPage.vue') },
+        { path: 'notifications/events', component: () => import('@/views/EventsPage.vue') },
+        { path: 'notifications/logs', component: () => import('@/views/LogsPage.vue') },
+        {
+          path: 'notifications/settings',
+          component: () => import('@/views/NotificationSettingsPage.vue'),
+        },
         { path: 'syslog', component: () => import('@/views/SyslogPage.vue') },
         { path: 'hosts-prefixes', component: () => import('@/views/HostsPrefixesPage.vue') },
         { path: 'interface-zones', component: () => import('@/views/InterfaceZonesPage.vue') },

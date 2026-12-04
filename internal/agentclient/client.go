@@ -613,3 +613,27 @@ func (c *Client) stream(ctx context.Context, path string, req any) (io.ReadClose
 	}
 	return resp.Body, nil
 }
+
+// Events returns the firewall's events selected by q (GET /v1/events's
+// query: after, before, kind, instance, severity, since, until, q, limit).
+func (c *Client) Events(ctx context.Context, q url.Values) (*agentapi.EventsResponse, error) {
+	var out agentapi.EventsResponse
+	return &out, c.do(ctx, http.MethodGet, "/v1/events?"+q.Encode(), nil, &out)
+}
+
+// Alarms returns the firewall's open alarms.
+func (c *Client) Alarms(ctx context.Context) (*agentapi.AlarmsResponse, error) {
+	var out agentapi.AlarmsResponse
+	return &out, c.do(ctx, http.MethodGet, "/v1/alarms", nil, &out)
+}
+
+// PostEvent records portitor-config's own event in the firewall's journal.
+func (c *Client) PostEvent(ctx context.Context, e agentapi.EventPost) error {
+	return c.do(ctx, http.MethodPost, "/v1/events", e, nil)
+}
+
+// AlarmAction acknowledges (op ack) or clears (op clear) an alarm.
+func (c *Client) AlarmAction(ctx context.Context, op string, r agentapi.AlarmAction) (*agentapi.AlarmsResponse, error) {
+	var out agentapi.AlarmsResponse
+	return &out, c.do(ctx, http.MethodPost, "/v1/alarms/"+op, r, &out)
+}

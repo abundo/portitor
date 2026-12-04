@@ -21,6 +21,7 @@ import (
 	"github.com/abundo/portitor/internal/agentapi"
 	"github.com/abundo/portitor/internal/agentclient"
 	"github.com/abundo/portitor/internal/buildinfo"
+	"github.com/abundo/portitor/internal/events"
 	"github.com/abundo/portitor/internal/fwconfig"
 )
 
@@ -117,6 +118,8 @@ type haManager struct {
 	// syncCerts copies the peer's certificates, every haCertSync while
 	// the host is closed.
 	syncCerts func(context.Context, *fwconfig.HA)
+	// events gets the cluster's alarms (haevents.go); nil in tests.
+	events *events.Store
 }
 
 func newHAManager(g *gate, wd *watchdog, run Runner, termFile string) *haManager {
@@ -303,6 +306,11 @@ func (h *haManager) open(ctx context.Context, term int64, forced bool, why strin
 	}
 	h.wd.feed()
 	slog.Warn("cluster: active", "term", term, "why", why)
+	if h.events != nil && term > 1 {
+		// Not the pair's first active host: the cluster moved here.
+		h.events.Raise("ha.failover", "", "", "This host became the cluster's active host: "+why,
+			map[string]string{"term": strconv.FormatInt(term, 10)})
+	}
 	go h.onActive()
 	go h.onTakeover()
 }
@@ -501,6 +509,7 @@ func (h *haManager) loop(ctx context.Context) {
 	go h.watchGate(ctx)
 	go h.copyCerts(ctx)
 	go h.watchHealth(ctx)
+	go h.watchEvents(ctx)
 	for {
 		select {
 		case <-ctx.Done():

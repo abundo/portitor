@@ -219,6 +219,53 @@ func (a *Agent) routes() *http.ServeMux {
 	mux.HandleFunc("GET /v1/rate-limits", func(w http.ResponseWriter, r *http.Request) {
 		writeJSONResponse(w, http.StatusOK, a.RateLimits(r.Context()))
 	})
+	mux.HandleFunc("GET /v1/events", func(w http.ResponseWriter, r *http.Request) {
+		qs := r.URL.Query()
+		res, err := a.Events(r.Context(), eventQuery(qs.Get, func(k string) []string { return qs[k] }))
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSONResponse(w, http.StatusOK, res)
+	})
+	mux.HandleFunc("POST /v1/events", func(w http.ResponseWriter, r *http.Request) {
+		var req agentapi.EventPost
+		if !decode(w, r, &req) {
+			return
+		}
+		if err := a.PostEvent(req); err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /v1/alarms", func(w http.ResponseWriter, r *http.Request) {
+		writeJSONResponse(w, http.StatusOK, agentapi.AlarmsResponse{Alarms: a.events.Alarms()})
+	})
+	for _, act := range []struct {
+		path string
+		do   func(agentapi.AlarmAction) error
+	}{{"/v1/alarms/ack", a.AckAlarm}, {"/v1/alarms/clear", a.ClearAlarm}} {
+		mux.HandleFunc("POST "+act.path, func(w http.ResponseWriter, r *http.Request) {
+			var req agentapi.AlarmAction
+			if !decode(w, r, &req) {
+				return
+			}
+			if req.User == "" {
+				req.User = r.RemoteAddr
+			}
+			if err := act.do(req); err != nil {
+				status := http.StatusConflict
+				var nf errNotFound
+				if errors.As(err, &nf) {
+					status = http.StatusNotFound
+				}
+				writeError(w, status, err)
+				return
+			}
+			writeJSONResponse(w, http.StatusOK, agentapi.AlarmsResponse{Alarms: a.events.Alarms()})
+		})
+	}
 	mux.HandleFunc("GET /v1/logs", func(w http.ResponseWriter, r *http.Request) {
 		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
 		writeJSONResponse(w, http.StatusOK, agentapi.LogsResponse{Entries: Logs.After(after)})

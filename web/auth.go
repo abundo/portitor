@@ -7,6 +7,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/mail"
 	"slices"
@@ -19,6 +20,7 @@ import (
 	"github.com/labstack/echo/v5"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/abundo/portitor/internal/agentapi"
 	"github.com/abundo/portitor/internal/records"
 	"github.com/abundo/portitor/models"
 )
@@ -290,7 +292,9 @@ func (l *loginLimiter) blocked(ip string) bool {
 	return len(l.failures[ip]) >= loginMaxFailures
 }
 
-func (l *loginLimiter) fail(ip string) {
+// fail records a failed login from ip, and says whether that made ip
+// blocked.
+func (l *loginLimiter) fail(ip string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if l.failures == nil {
@@ -305,6 +309,7 @@ func (l *loginLimiter) fail(ip string) {
 		}
 	}
 	l.failures[ip] = append(l.failures[ip], time.Now())
+	return len(l.failures[ip]) == loginMaxFailures
 }
 
 func (l *loginLimiter) reset(ip string) {
@@ -352,7 +357,7 @@ func (s *Server) handleLogin(c *echo.Context) error {
 		return err
 	}
 	if found == nil {
-		s.limiter.fail(ip)
+		s.loginFailed(ip, req.Username, "GUI")
 		return errJSON(c, http.StatusUnauthorized, "wrong username or password")
 	}
 	u := *found
@@ -366,7 +371,7 @@ func (s *Server) handleLogin(c *echo.Context) error {
 			return err
 		}
 		if !ok {
-			s.limiter.fail(ip)
+			s.loginFailed(ip, req.Username, "GUI")
 			return c.JSON(http.StatusUnauthorized, map[string]any{"error": "wrong code", "totp_required": true})
 		}
 	}
@@ -520,4 +525,13 @@ func CreateUser(s *Server, username, password string) error {
 		return s.rec.SaveUser(u, true)
 	}
 	return s.rec.SaveUser(u, true)
+}
+
+// loginFailed counts a failed login from ip; the one that blocks ip is a
+// login.locked event.
+func (s *Server) loginFailed(ip, user, via string) {
+	if s.limiter.fail(ip) {
+		s.event(agentapi.EventPost{Kind: "login.locked", Key: ip, User: user,
+			Message: fmt.Sprintf("Logins from %s are refused for a while after %d failures (%s, last as %q)", ip, loginMaxFailures, via, user)})
+	}
 }

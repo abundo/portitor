@@ -147,6 +147,25 @@ export const api = {
   agentIdsAlerts: (after, firewall_id) =>
     http.get('/agent/ids-alerts', { params: { after, firewall_id } }).then((r) => r.data),
 
+  // The Notification Center (NotificationsPage): every firewall's open
+  // alarms, one firewall's events (params: firewall_id, after, before,
+  // kind, instance, severity, since, until, q, limit), the kinds.
+  alarms: () => http.get('/alarms').then((r) => r.data),
+  events: (params) =>
+    http.get('/events', { params, paramsSerializer: { indexes: null } }).then((r) => r.data),
+  eventKinds: () => http.get('/events/kinds').then((r) => r.data),
+  alarmAction: (op, alarm) =>
+    http
+      .post(`/alarms/${op}`, {
+        firewall: alarm.firewall,
+        kind: alarm.kind,
+        instance: alarm.instance ?? '',
+        key: alarm.key ?? '',
+      })
+      .then((r) => r.data),
+  guiError: (message, instance, page) =>
+    http.post('/events/gui-error', { message, instance, page }),
+
   // Updates of a firewall's Debian and of Portitor (UpdatesPage); null is
   // the first firewall.
   system: (firewall_id) => http.get('/system', { params: { firewall_id } }).then((r) => r.data),

@@ -2,11 +2,12 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useInstanceStore } from '@/stores/instances'
 import { useDeployStore } from '@/stores/deploy'
+import { useAlarmStore, severityColor } from '@/stores/alarms'
 import { useLogPanel } from '@/composables/useLogPanel'
 import { openConsoleWindow } from '@/composables/useConsoleWindow'
 import { openCaptureWindow } from '@/composables/useCaptureWindow'
@@ -21,6 +22,14 @@ const auth = useAuthStore()
 const instances = useInstanceStore()
 const deploy = useDeployStore()
 const router = useRouter()
+const alarms = useAlarmStore()
+onMounted(() => alarms.start())
+onUnmounted(() => alarms.stop())
+const bellTitle = computed(() => {
+  const n = alarms.unacked.length
+  if (alarms.error) return `Alarms: ${alarms.error}`
+  return n ? `${n} alarm${n === 1 ? '' : 's'} not acknowledged` : 'Notifications: no open alarms'
+})
 const { state: logPanel, toggle: toggleLog } = useLogPanel()
 
 const current = computed({
@@ -105,6 +114,22 @@ const userMenu = computed(() => [
         class="cursor-pointer"
         @click="router.push('/')"
       />
+    </UTooltip>
+    <UTooltip :text="bellTitle">
+      <UChip
+        :show="alarms.unacked.length > 0"
+        :text="alarms.unacked.length"
+        :color="severityColor(alarms.worst)"
+        size="3xl"
+      >
+        <UButton
+          icon="i-lucide-bell"
+          color="neutral"
+          variant="ghost"
+          aria-label="Notifications"
+          @click="router.push('/notifications')"
+        />
+      </UChip>
     </UTooltip>
     <UTooltip :text="logPanel.open ? 'Hide log panel' : 'Show agent log and logged packets'">
       <UButton

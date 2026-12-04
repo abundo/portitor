@@ -1057,6 +1057,7 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 	if ig != (fwconfig.Integrity{}) {
 		doc.Integrity = &ig
 	}
+	doc.Events = d.eventOverrides()
 	// The firewall's IDS ruleset (the host's settings), when one of its
 	// virtual firewalls has an IDS; set before an instance admin's
 	// partial build returns, whose instances may have the first one.

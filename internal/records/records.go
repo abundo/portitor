@@ -100,6 +100,13 @@ type History interface {
 	// neither a backup nor the replica's copy carries it.
 	MaintenanceRun() (*models.MaintenanceRun, error)
 	SetMaintenanceRun(run *models.MaintenanceRun) error
+
+	// NotifyCursors are, by firewall name, the journal cursor of the last
+	// event the notifications have looked at; SetNotifyCursors replaces
+	// them. This installation's alone, like the maintenance run: a
+	// promoted replica starts from its firewalls' newest events.
+	NotifyCursors() (map[string]string, error)
+	SetNotifyCursors(c map[string]string) error
 }
 
 // Own is what portitor-config keeps that is not configuration: the commit

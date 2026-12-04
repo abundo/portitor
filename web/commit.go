@@ -123,12 +123,16 @@ func (s *Server) deployLocked(ctx context.Context, username string, timeout *int
 		return nil, err
 	}
 	if err := s.checkAgents(ctx, p); err != nil {
+		s.commitFailed(username, err)
 		return nil, err
 	}
 	if err := s.reserveNumbers(p); err != nil {
 		return nil, err
 	}
 	res, applyErr := s.applyTargets(ctx, p, username)
+	if applyErr != nil {
+		s.commitFailed(username, applyErr)
+	}
 	s.settleTargets(ctx, p, applyErr)
 	if err := s.recordDeployments(p, res); err != nil {
 		return nil, err
@@ -1317,4 +1321,10 @@ func (s *Server) finishDeployment(ctx context.Context, dep *models.Deployment, c
 		return fw, bad(err.Error())
 	}
 	return fw, s.finishTarget(ctx, &commitTarget{fw: *fw, a: a, dep: *dep}, confirm)
+}
+
+// commitFailed records a commit that reached the agents and failed.
+func (s *Server) commitFailed(user string, err error) {
+	s.event(agentapi.EventPost{Kind: "commit.failed", Message: "A commit by " + user + " failed: " + err.Error(),
+		Action: "raise", User: user})
 }

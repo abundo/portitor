@@ -43,6 +43,9 @@ type Document struct {
 	// Integrity is how the agent checks the firewall's files
 	// (integrity.go); nil: on, with the defaults.
 	Integrity *Integrity `json:"integrity,omitempty"`
+	// Events override the kinds of events' severity and alarm mode
+	// (events.go).
+	Events []EventOverride `json:"events,omitempty"`
 }
 
 type Instance struct {

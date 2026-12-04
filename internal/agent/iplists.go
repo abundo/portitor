@@ -267,6 +267,9 @@ func (a *Agent) fetchIPList(ctx context.Context, st *ipListState) error {
 	}
 	m.mu.Unlock()
 
+	if !gone {
+		a.downloadAlarm("iplist.failed", "", cfg.Name, "IP list "+cfg.Name, err)
+	}
 	switch {
 	case gone:
 		return nil

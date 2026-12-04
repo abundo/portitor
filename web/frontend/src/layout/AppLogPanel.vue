@@ -14,6 +14,9 @@ import { logTime } from '@/utils/time'
 // takes its height out of the page (a flex item, not an overlay), so
 // nothing ends up behind it.
 const { state, close, clear, togglePause, setHeight, start, stop, setFirewall } = useLogPanel()
+// embedded: shown as a page (Notifications → Logs), filling it, without
+// the bottom panel's resize bar and close button.
+const props = defineProps({ embedded: { type: Boolean, default: false } })
 
 const tabs = [
   { value: 'log', label: 'Agent log', icon: 'i-lucide-terminal' },
@@ -35,11 +38,17 @@ const tabs = [
     icon: 'i-lucide-siren',
     title: 'What the intrusion detection matched (Firewall → IDS)',
   },
+  {
+    value: 'events',
+    label: 'Events',
+    icon: 'i-lucide-bell',
+    title: "The Notification Center's events: alarms raised, gone and acknowledged",
+  },
 ]
 
 const body = ref(null)
 // A filter per tab that has one.
-const filters = ref({ log: '', packets: '', dns: '', ids: '' })
+const filters = ref({ log: '', packets: '', dns: '', ids: '', events: '' })
 const filter = computed({
   get: () => filters.value[state.tab] ?? '',
   set: (v) => (filters.value[state.tab] = v),
@@ -49,6 +58,7 @@ const placeholders = {
   packets: 'Filter: wan tcp 443',
   dns: 'Filter: 192.168.1.10 AAAA',
   ids: 'Filter: 192.168.1.10 trojan',
+  events: 'Filter: warning link.down',
 }
 
 // Follow the tail unless paused. Watching the newest id (not the length)
@@ -171,11 +181,22 @@ const alertText = (a) =>
     .join(' ')
     .toLowerCase()
 const alerts = computed(() => filtered(idsLines.value, alertText, filters.value.ids))
+const eventLines = computed(() => ofVF(state.events.lines, (e) => e.instance))
+const eventText = (e) =>
+  [e.severity, e.kind, e.action, e.instance, e.key, e.user, e.message].join(' ').toLowerCase()
+const eventsShown = computed(() => filtered(eventLines.value, eventText, filters.value.events))
+const eventClass = (s) =>
+  ({ critical: 'text-error', error: 'text-error', warning: 'text-warning' })[s] ?? ''
+const eventAction = { raise: 'raised', clear: 'gone', ack: 'acknowledged' }
 const shown = computed(
   () =>
-    ({ log: logShown.value, packets: packets.value, dns: queries.value, ids: alerts.value })[
-      state.tab
-    ],
+    ({
+      log: logShown.value,
+      packets: packets.value,
+      dns: queries.value,
+      ids: alerts.value,
+      events: eventsShown.value,
+    })[state.tab],
 )
 const total = computed(
   () =>
@@ -184,6 +205,7 @@ const total = computed(
       packets: packetLines.value,
       dns: dnsLines.value,
       ids: idsLines.value,
+      events: eventLines.value,
     })[state.tab].length,
 )
 // Suricata's severity: its rule's class priority, 1 the highest.
@@ -233,7 +255,7 @@ function attrs(line) {
 }
 
 onMounted(() => {
-  setHeight(state.height)
+  if (!props.embedded) setHeight(state.height)
   start()
 })
 onUnmounted(stop)
@@ -241,10 +263,19 @@ onUnmounted(stop)
 
 <template>
   <section
-    class="flex w-full shrink-0 flex-col overflow-hidden border-t border-default bg-default"
-    :style="{ height: state.height + 'px' }"
+    class="flex w-full flex-col overflow-hidden bg-default"
+    :class="
+      embedded
+        ? 'h-full min-h-0 rounded-md border border-default'
+        : 'shrink-0 border-t border-default'
+    "
+    :style="embedded ? {} : { height: state.height + 'px' }"
   >
-    <div class="h-1 shrink-0 cursor-row-resize hover:bg-primary/30" @mousedown="startResize"></div>
+    <div
+      v-if="!embedded"
+      class="h-1 shrink-0 cursor-row-resize hover:bg-primary/30"
+      @mousedown="startResize"
+    ></div>
     <div class="flex shrink-0 items-center gap-2 border-b border-default px-3 py-1.5">
       <div class="flex items-center gap-1" role="tablist">
         <UButton
@@ -294,6 +325,7 @@ onUnmounted(stop)
           @click="clear"
         />
         <UButton
+          v-if="!embedded"
           icon="i-lucide-x"
           variant="ghost"
           color="neutral"
@@ -445,6 +477,39 @@ onUnmounted(stop)
                   ? 'No alerts match the filter'
                   : 'No IDS alerts yet. Turn on the IDS under Firewall → IDS and deploy.'
               }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div
+      v-else-if="state.tab === 'events'"
+      ref="body"
+      class="min-h-0 flex-1 overflow-auto font-mono text-xs [overflow-anchor:none]"
+    >
+      <table class="packet-log w-full">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Severity</th>
+            <th>Kind</th>
+            <th>Alarm</th>
+            <th>VF</th>
+            <th>Message</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="e in eventsShown" :key="e.id">
+            <td class="text-muted">{{ logTime(e.time) }}</td>
+            <td :class="eventClass(e.severity)">{{ e.severity }}</td>
+            <td>{{ e.kind }}</td>
+            <td>{{ eventAction[e.action] ?? '' }}</td>
+            <td>{{ e.instance }}</td>
+            <td class="break-all">{{ e.message }}</td>
+          </tr>
+          <tr v-if="!eventsShown.length">
+            <td colspan="6" class="text-muted">
+              {{ eventLines.length ? 'No events match the filter' : 'No events yet' }}
             </td>
           </tr>
         </tbody>

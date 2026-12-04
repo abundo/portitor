@@ -1,0 +1,162 @@
+<!-- SPDX-FileCopyrightText: 2026 The Portitor contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+# Notification Center
+
+Everything a firewall has to tell you is in one place, under
+**Notifications** in the menu:
+
+- **Alarms**: what needs attention now. Examples: an interface without a
+  carrier, a BGP session that is down, a certificate that couldn't be renewed,
+  a cluster that failed over.
+- **Events**: everything that happened, newest first: each alarm raised, gone
+  and acknowledged, and events that need no answer.
+- **Logs**: the logs that are also in the log panel at the bottom of the
+  screen: the agent's log, logged packets, DNS queries, IDS alerts and the
+  events.
+- **Settings**: how each kind of event is kept.
+
+The bell in the top bar shows how many alarms are not acknowledged yet. Its
+colour is that of the worst one. Click it to go to the alarms.
+
+## Alarms
+
+An alarm is about one thing: an interface, a file, a certificate, a peer. If
+the same thing goes wrong again while its alarm is open, no second alarm is
+raised: the first one counts up, and shows when it was last raised.
+
+How an alarm closes depends on its kind:
+
+| Kept as | Closes |
+|---|---|
+| Alarm until gone | When the condition is gone: the interface is up again. |
+| Alarm until acknowledged | When someone acknowledges it: a failover happened, and someone should know. |
+| Alarm until gone and acknowledged | When both have happened, in either order: a changed file was put back, and someone has seen that it was changed. |
+| No alarm | Never opens: the event is only in the history. |
+
+**Acknowledge** says that you have seen the alarm. **Clear** closes it as if its
+condition were gone. Use Clear for an alarm about something you have
+removed in a way Portitor couldn't tell.
+
+A global admin acknowledges and clears every alarm. The admin of a virtual
+firewall can do it for that virtual firewall's alarms. A user who sees only
+some virtual firewalls sees only their alarms and events, and none of the
+firewall's own.
+
+Conditions are checked every minute. An alarm is raised only when its
+condition holds at two checks in a row, so a cable moved for a few seconds
+raises nothing. On a cluster's standby, its interfaces, DHCP leases and
+routing sessions are not checked: they belong to the active host.
+
+## The kinds of events
+
+| Kind | What it means | Kept as (default) |
+|---|---|---|
+| `integrity.changed` | A file that should not change has changed ([File integrity](integrity.md)) | gone and acknowledged |
+| `ha.failover` | The cluster changed its active host | acknowledged |
+| `ha.fenced` | This host is fenced from the cluster | gone |
+| `ha.peer-lost` | The cluster's other host is not heard | gone |
+| `ha.witness-lost` | The cluster's witness is not heard: failover is by hand only | gone |
+| `apply.failed` | A configuration could not be applied | acknowledged |
+| `apply.rolled-back` | A commit was not confirmed in time and was rolled back | acknowledged |
+| `acme.renew-failed` | A certificate could not be issued or renewed | gone |
+| `dhcp-client.no-lease` | An interface's DHCP client has no lease | gone |
+| `link.down` | An enabled interface has no carrier | gone |
+| `ipsec.down` | An IPsec tunnel that starts always is down | gone |
+| `bgp.down` | A BGP session is not established | gone |
+| `ospf.down` | An OSPF neighbour is lost | gone |
+| `iplist.failed` | An IP list could not be downloaded | gone |
+| `dnsblocklist.failed` | A DNS blocklist could not be downloaded | gone |
+| `ids-ruleset.failed` | The IDS ruleset could not be downloaded | gone |
+| `disk.full` | A filesystem is 90 % full | gone |
+| `commit.failed` | A commit failed | acknowledged |
+| `replica.not-copied` | The cluster's secondary has not copied the configuration | gone |
+| `maintenance.failed` | A maintenance run failed ([Updates](updates.md)) | acknowledged |
+| `login.locked` | Logins from an address are refused after too many failures | no alarm |
+| `gui.error` | An error the GUI showed someone | no alarm |
+| `notify.failed` | Notifications could not be sent to a target | gone |
+
+Under **Notifications → Settings** a global admin changes a kind's severity,
+and whether it is an alarm and how it closes. Then commit, as for any other
+change. To change them in the CLI, in candidate mode:
+
+```
+set / notifications event link.down alarm none
+set / notifications event disk.full severity critical
+commit now
+```
+
+## Events and the journal
+
+Every event is a line in the firewall's journal. The firewall keeps the
+journal on disk, so events survive a reboot. Old ones go as the journal
+fills. Each line has the syslog identifier `portitor-event` and these
+fields:
+
+| Field | |
+|---|---|
+| `PORTITOR_EVENT` | The kind |
+| `PORTITOR_SEVERITY` | info, warning, error or critical (also the line's priority) |
+| `PORTITOR_INSTANCE` | The virtual firewall; absent for the firewall itself |
+| `PORTITOR_KEY` | What it is about |
+| `PORTITOR_ACTION` | raise, clear or ack, for an alarm |
+| `PORTITOR_USER` | Who acknowledged or cleared it, or whose action it was |
+| `PORTITOR_DETAILS` | More, as JSON |
+
+The [syslog servers](syslog.md) get these lines with the rest of the journal,
+so a SIEM can alert on `portitor-event`. On the firewall,
+`journalctl SYSLOG_IDENTIFIER=portitor-event` shows them.
+
+The state shows the open alarms, `info from state / system alarms` in the
+CLI, in the API, NETCONF and SNMP's PORTITOR-MIB. The firewall's
+`acknowledge-alarm` and `clear-alarm` actions acknowledge and clear them:
+
+```
+tools system firewall fw1 acknowledge-alarm kind ha.failover
+```
+
+## Sending notifications
+
+Portitor can send events to people, by email for now. Signal, Telegram and
+WhatsApp come later. Set it up under **Notifications → Settings**, as a
+global admin, and commit:
+
+1. **Mail servers**: the SMTP server to send through: its name or
+   address, its port, the security (STARTTLS on port 587, TLS on 465, or none
+   for a relay on the local network), a login if it needs one, and the sender
+   address.
+2. **Targets**: where messages go: a mail server and the addresses to send
+   to. **Test** sends a message now, with the target as saved, so you can
+   try it before you commit.
+3. **Rules**: which events go to which targets:
+   - the least severity;
+   - the kinds (empty: every kind);
+   - the virtual firewalls (empty: every one; the host's name for the
+     firewall's own events);
+   - whether to send when an alarm is gone too.
+
+   An event goes to the targets of every rule it matches. Acknowledgements
+   are never sent.
+
+A target's events are gathered for 30 seconds into one message, so a burst
+(a cluster failing over, an interface going up and down) is one mail. When a
+target can't be reached, its messages wait and are tried again, at longer
+and longer intervals up to every 30 minutes. A `notify.failed` alarm is raised
+while it fails. That alarm goes to the other targets, never to the one that
+failed. At most 1,000 events wait per target; beyond that the oldest go, and
+the next message says how many.
+
+Only events from after a rule exists are sent: nothing from before. The
+firewall cluster's active portitor-config sends; the secondary sends nothing
+while it is a copy.
+
+In the CLI, in candidate mode:
+
+```
+set / notifications mail-server relay server smtp.example.org from fw@example.org
+set / notifications target ops email mail-server relay
+set / notifications target ops email to [ ops@example.org ]
+set / notifications rule warnings target [ ops ]
+commit now
+tools notifications target ops test
+```

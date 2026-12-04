@@ -48,6 +48,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	doc = doc.ResolveDelegated(opt.Delegated)
 	exp := doc.Expand()
 	a.log.Infof("applying generation %d", doc.Generation)
+	a.setEventOverrides(&doc)
 
 	// Preflight: the programs it needs are installed and every ruleset
 	// parses, before anything changes.

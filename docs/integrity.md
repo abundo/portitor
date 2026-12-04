@@ -45,10 +45,13 @@ The check is made so that it doesn't raise false alarms:
   nothing to tell. The eye button shows how the file differs: the lines
   changed, or, for a file holding a key or password, only that its content is
   different.
-- **The journal**: each finding, change and resolution is one line with the
-  syslog identifier `portitor-integrity` (a warning; a resolution is a notice).
-  Send the journal to your SIEM under [Syslog](syslog.md) and alert on that
-  identifier.
+- **Alarms**: each finding is an alarm of kind `integrity.changed`, named by
+  its file, open until it is both resolved and acknowledged. Every finding,
+  change and resolution is also one line in the journal with the syslog
+  identifier `portitor-event` and the field `PORTITOR_EVENT=integrity.changed`
+  (a warning; a resolution is a notice). Send the journal to your SIEM under
+  [Syslog](syslog.md) and alert on that identifier. (Releases before this one
+  used the identifier `portitor-integrity`.)
 - **The state**: `system integrity` in the CLI (`info from state / system
   integrity`), the API and NETCONF, and in SNMP's PORTITOR-MIB.
 

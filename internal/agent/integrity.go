@@ -7,12 +7,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net"
 	"os"
 	"path/filepath"
 	"sort"
@@ -31,14 +29,10 @@ import (
 // named.conf update after a DHCP change) wrote, by checksum and mode, so
 // a difference is a change made by something else, never a new release
 // rendering differently. A finding is reported once when it appears or
-// changes and once when it is resolved, in the journal under its own
-// identifier (IntegritySyslogIdentifier, forwarded by rsyslog like the
-// rest) and in GET /v1/integrity. Nothing is ever written back on its own:
+// changes and once when it is resolved, as an alarm of the Notification
+// Center (integrity.changed, by path: in the journal as an event,
+// forwarded by rsyslog like the rest) and in GET /v1/integrity. Nothing is ever written back on its own:
 // that is the reapply action's (POST /v1/integrity/reapply).
-
-// IntegritySyslogIdentifier is the journal's SYSLOG_IDENTIFIER of the
-// integrity alerts.
-const IntegritySyslogIdentifier = "portitor-integrity"
 
 // integrityEvents is how many events GET /v1/integrity keeps.
 const integrityEvents = 100
@@ -102,7 +96,8 @@ type integrity struct {
 	events   []agentapi.IntegrityEvent
 	last     time.Time
 	interval time.Duration
-	// alert sends an event to the journal (journalAlert; a fake in tests).
+	// alert raises and clears the findings' alarms (Agent.integrityEvent;
+	// a fake in tests).
 	alert func(ev agentapi.IntegrityEvent, detail string)
 	now   func() time.Time
 
@@ -139,7 +134,7 @@ type integrity struct {
 // package checks' baseline from baseFile.
 func newIntegrity(file, baseFile string, dry bool) *integrity {
 	in := &integrity{file: file, dry: dry, expected: map[string]expectedFile{},
-		findings: map[string]agentapi.IntegrityFinding{}, alert: journalAlert, now: time.Now,
+		findings: map[string]agentapi.IntegrityFinding{}, now: time.Now,
 		interval:    fwconfig.DefaultIntegrityRenderedMinutes * time.Minute,
 		baseFile:    baseFile,
 		pkgInterval: fwconfig.DefaultIntegrityPackageHours * time.Hour,
@@ -431,49 +426,6 @@ func (a *Agent) ReapplyIntegrity(ctx context.Context) error {
 		a.lastError = err.Error()
 	}
 	a.log.Take()
-	return err
-}
-
-// journalAlert sends an integrity event to the journal under
-// IntegritySyslogIdentifier, as one line of JSON (warning; resolved
-// notice). Without a journal it goes to the agent's log.
-func journalAlert(ev agentapi.IntegrityEvent, detail string) {
-	msg := struct {
-		agentapi.IntegrityEvent
-		Detail string `json:"detail,omitempty"`
-	}{ev, detail}
-	if len(msg.Detail) > 4000 {
-		msg.Detail = msg.Detail[:4000] + "\n..."
-	}
-	line, _ := json.Marshal(msg)
-	prio := "4"
-	if ev.Event == "resolved" {
-		prio = "5"
-	}
-	if err := journalSend(map[string]string{"SYSLOG_IDENTIFIER": IntegritySyslogIdentifier, "PRIORITY": prio,
-		"MESSAGE": "integrity: " + ev.Event + " " + ev.Path + " " + string(line)}); err != nil {
-		slog.Warn("integrity", "event", ev.Event, "path", ev.Path, "kind", ev.Kind)
-	}
-}
-
-// journalSend writes one entry to the journal by its native protocol.
-// Values must be one line (JSON escapes its newlines).
-func journalSend(fields map[string]string) error {
-	conn, err := net.Dial("unixgram", "/run/systemd/journal/socket")
-	if err != nil {
-		return err
-	}
-	defer conn.Close()
-	keys := make([]string, 0, len(fields))
-	for k := range fields {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	for _, k := range keys {
-		b.WriteString(k + "=" + strings.ReplaceAll(fields[k], "\n", " ") + "\n")
-	}
-	_, err = conn.Write([]byte(b.String()))
 	return err
 }
 

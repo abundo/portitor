@@ -279,7 +279,9 @@ func (a *Agent) fetchIDSRuleset(ctx context.Context) error {
 	if err != nil {
 		m.status.State, m.status.LastError = "error", err.Error()
 		log.Warn("IDS ruleset download failed", "err", err)
-	} else {
+	}
+	a.downloadAlarm("ids-ruleset.failed", "", "", "The IDS ruleset", err)
+	if err == nil {
 		m.status.State, m.status.LastError = "ok", ""
 	}
 	if m.again && m.cfg != nil && m.ctx.Err() == nil {

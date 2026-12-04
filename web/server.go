@@ -18,6 +18,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -56,6 +57,9 @@ type agentAPI interface {
 	Syslog(ctx context.Context) (*agentapi.SyslogStatus, error)
 	Integrity(ctx context.Context) (*agentapi.IntegrityResponse, error)
 	ReapplyIntegrity(ctx context.Context) (*agentapi.IntegrityResponse, error)
+	Events(ctx context.Context, q url.Values) (*agentapi.EventsResponse, error)
+	Alarms(ctx context.Context) (*agentapi.AlarmsResponse, error)
+	AlarmAction(ctx context.Context, op string, r agentapi.AlarmAction) (*agentapi.AlarmsResponse, error)
 	AcknowledgeIntegrity(ctx context.Context, req agentapi.IntegrityAcknowledge) (*agentapi.IntegrityResponse, error)
 	NAT64(ctx context.Context) (*agentapi.NAT64Response, error)
 	OpenVPN(ctx context.Context) (*agentapi.OpenVPNResponse, error)
@@ -278,6 +282,7 @@ func (s *Server) Echo() *echo.Echo {
 	g.GET("/agent/ntp", s.handleAgentNTP)
 	g.GET("/agent/syslog", s.handleAgentSyslog)
 	g.GET("/agent/integrity", s.handleAgentIntegrity)
+	s.registerNotifications(g)
 	g.GET("/agent/nat64", s.handleAgentNAT64)
 	g.GET("/agent/openvpn", s.handleAgentOpenVPN)
 	g.GET("/agent/ipsec", s.handleAgentIPsec)
@@ -383,6 +388,8 @@ func (s *Server) Serve(ctx context.Context) error {
 	go s.runWitness(ctx)
 	go s.runDirectorySync(ctx)
 	go s.runMaintenance(ctx)
+	go s.runEventChecks(ctx)
+	go s.runNotify(ctx)
 	go s.runSSH(ctx)
 	go s.runSNMP(ctx)
 	sc := echo.StartConfig{Address: s.cfg.Bind, HideBanner: true}

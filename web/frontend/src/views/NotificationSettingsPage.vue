@@ -1,0 +1,391 @@
+<!-- SPDX-FileCopyrightText: 2026 The Portitor contributors -->
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+
+<!-- Notifications → Settings: each kind of event's severity and alarm mode
+     (the configuration's notifications event list), and where events are
+     sent: mail servers, targets and rules (notifications mail-server,
+     target, rule). Committed like the rest; global admins change them,
+     viewers see them. -->
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useToast } from '@nuxt/ui/composables'
+import CrudPage from '@/components/CrudPage.vue'
+import FormHeader from '@/components/FormHeader.vue'
+import SearchInput from '@/components/SearchInput.vue'
+import { api } from '@/api'
+import { config, toEntry, treeApi } from '@/api/config'
+import { errMsg } from '@/api/http'
+import { usePageForm } from '@/composables/useFormGuard'
+import { useAuthStore } from '@/stores/auth'
+import { useInstanceStore } from '@/stores/instances'
+import { useSearch, valuesText } from '@/utils/search'
+
+const toast = useToast()
+const auth = useAuthStore()
+const instStore = useInstanceStore()
+const route = useRoute()
+const router = useRouter()
+const readOnly = computed(() => !auth.isAdmin || auth.replica)
+
+const tabs = [
+  { label: 'Event kinds', value: 'kinds', slot: 'kinds', icon: 'i-lucide-list' },
+  { label: 'Rules', value: 'rules', slot: 'rules', icon: 'i-lucide-route' },
+  { label: 'Targets', value: 'targets', slot: 'targets', icon: 'i-lucide-send' },
+  { label: 'Mail servers', value: 'mail', slot: 'mail', icon: 'i-lucide-mail' },
+]
+const tab = computed({
+  get: () => (tabs.some((t) => t.value === route.query.tab) ? route.query.tab : 'kinds'),
+  set: (v) => router.replace({ query: { ...route.query, tab: v === 'kinds' ? undefined : v } }),
+})
+
+// ----- Mail servers.
+const mailServers = treeApi(() => 'notifications/mail-server')
+const securityItems = [
+  { label: 'STARTTLS (port 587)', value: 'starttls' },
+  { label: 'TLS (port 465)', value: 'tls' },
+  { label: 'None: a local relay only', value: 'none' },
+]
+const mailColumns = [
+  { key: 'name', label: 'Name' },
+  { key: 'server', label: 'Server', class: 'font-mono', format: (m) => `${m.server}:${m.port}` },
+  { key: 'security', label: 'Security' },
+  { key: 'from', label: 'Sender' },
+]
+const mailFields = [
+  { key: 'name', label: 'Name', required: true, disabled: (f) => !!f.id },
+  { key: 'server', label: 'Server', required: true, placeholder: 'smtp.example.org' },
+  { key: 'port', label: 'Port', type: 'number' },
+  { key: 'security', label: 'Security', type: 'select', items: securityItems },
+  { key: 'username', label: 'Username', hint: 'Empty: no login.' },
+  {
+    key: 'new_password',
+    label: 'Password',
+    type: 'password',
+    hint: 'Stored on the server, never shown again; leave empty to keep the stored one.',
+  },
+  { key: 'from', label: 'Sender address', required: true, placeholder: 'firewall@example.org' },
+]
+const mailDefaults = {
+  name: '',
+  server: '',
+  port: 587,
+  security: 'starttls',
+  username: '',
+  from: '',
+}
+
+// ----- Targets. The email container's leaves are the form's email_*.
+const targetTree = treeApi(() => 'notifications/target')
+const flat = (t) => ({
+  ...t,
+  email_mail_server: t.email?.mail_server ?? '',
+  email_to: t.email?.to ?? [],
+})
+const nested = (r) => {
+  const { email_mail_server, email_to, ...rest } = r
+  return { ...rest, email: { mail_server: email_mail_server, to: email_to } }
+}
+const targets = {
+  ...targetTree,
+  list: async () => (await targetTree.list()).map(flat),
+  get: async (id) => flat(await targetTree.get(id)),
+  create: async (r) => flat(await targetTree.create(nested(r))),
+  update: async (id, r) => flat(await targetTree.update(id, nested(r))),
+}
+const mailServerNames = ref([])
+async function loadNames() {
+  try {
+    mailServerNames.value = (await mailServers.list()).map((m) => m.name)
+    targetNames.value = (await targetTree.list()).map((t) => t.name)
+  } catch {
+    // The selects are empty.
+  }
+}
+const targetColumns = [
+  { key: 'name', label: 'Name' },
+  { key: 'enabled', label: 'Enabled' },
+  { key: 'email_to', label: 'Email to', format: (t) => (t.email_to ?? []).join(', ') },
+  { key: 'email_mail_server', label: 'Mail server' },
+  { key: 'description', label: 'Description' },
+]
+const targetFields = [
+  { key: 'name', label: 'Name', required: true, disabled: (f) => !!f.id },
+  { key: 'enabled', label: 'Enabled', type: 'switch' },
+  { key: 'description', label: 'Description' },
+  {
+    key: 'email_mail_server',
+    label: 'Mail server',
+    type: 'select',
+    required: true,
+    items: () => mailServerNames.value.map((n) => ({ label: n, value: n })),
+  },
+  { key: 'email_to', label: 'Email to', type: 'tags', placeholder: 'ops@example.org' },
+]
+const targetDefaults = {
+  name: '',
+  enabled: true,
+  description: '',
+  email_mail_server: '',
+  email_to: [],
+}
+const testing = ref('')
+async function testTarget(t) {
+  testing.value = t.name
+  try {
+    await config.action(`notifications/target=${encodeURIComponent(t.name)}`, 'test')
+    toast.add({ title: `A test was sent to ${t.name}`, color: 'success' })
+  } catch (err) {
+    toast.add({ title: `The test of ${t.name} failed`, description: errMsg(err), color: 'error' })
+  }
+  testing.value = ''
+}
+
+// ----- Rules.
+const rules = treeApi(() => 'notifications/rule')
+const targetNames = ref([])
+const severityChoice = ['info', 'warning', 'error', 'critical'].map((s) => ({
+  label: s === 'info' ? 'Every severity' : `${s} and worse`,
+  value: s,
+}))
+const ruleColumns = [
+  { key: 'name', label: 'Name' },
+  { key: 'enabled', label: 'Enabled' },
+  { key: 'severity', label: 'Severity', format: (r) => `${r.severity} and worse` },
+  {
+    key: 'kind',
+    label: 'Kinds',
+    format: (r) => (r.kind?.length ? r.kind.join(', ') : 'every kind'),
+  },
+  {
+    key: 'virtual_firewall',
+    label: 'VFs',
+    format: (r) => (r.virtual_firewall?.length ? r.virtual_firewall.join(', ') : 'every one'),
+  },
+  { key: 'target', label: 'Targets', format: (r) => (r.target ?? []).join(', ') },
+]
+const ruleFields = [
+  { key: 'name', label: 'Name', required: true, disabled: (f) => !!f.id },
+  { key: 'enabled', label: 'Enabled', type: 'switch' },
+  { key: 'description', label: 'Description' },
+  { key: 'severity', label: 'Severity', type: 'select', items: severityChoice },
+  {
+    key: 'kind',
+    label: 'Kinds',
+    type: 'multiselect',
+    placeholder: 'Every kind',
+    items: () =>
+      kinds.value.map((k) => ({ label: k.name, value: k.name, description: k.description })),
+  },
+  {
+    key: 'virtual_firewall',
+    label: 'Virtual firewalls',
+    type: 'multiselect',
+    placeholder: 'Every one',
+    hint: "The host's name is the firewall's own events.",
+    items: () => instStore.list.map((v) => ({ label: v.name, value: v.name })),
+  },
+  {
+    key: 'cleared',
+    label: 'When gone too',
+    type: 'switch',
+    hint: 'Also send when an alarm is gone.',
+  },
+  {
+    key: 'target',
+    label: 'Targets',
+    type: 'multiselect',
+    required: true,
+    items: () => targetNames.value.map((n) => ({ label: n, value: n })),
+  },
+]
+const ruleDefaults = {
+  name: '',
+  enabled: true,
+  description: '',
+  severity: 'warning',
+  kind: [],
+  virtual_firewall: [],
+  cleared: true,
+  target: [],
+}
+
+const kinds = ref([])
+// The overrides by kind: { severity, alarm }, DEF the kind's default (a
+// select's item can't have the value '').
+const DEF = 'default'
+const form = reactive({})
+const pageForm = usePageForm(form)
+const saving = ref(false)
+
+const modeLabels = {
+  none: 'No alarm: an event',
+  clear: 'Alarm until gone',
+  ack: 'Alarm until acknowledged',
+  'ack-and-clear': 'Alarm until gone and acknowledged',
+}
+
+async function load() {
+  try {
+    const r = await api.eventKinds()
+    kinds.value = r.kinds ?? []
+    for (const k of kinds.value) {
+      form[k.name] = {
+        severity: k.severity === k.default_severity ? DEF : k.severity,
+        alarm: k.mode === k.default_mode ? DEF : k.mode,
+      }
+    }
+    pageForm.mark()
+  } catch (err) {
+    toast.add({
+      title: 'Could not read the kinds of events',
+      description: errMsg(err),
+      color: 'error',
+    })
+  }
+}
+onMounted(() => {
+  load()
+  loadNames()
+})
+
+const severityItems = (k) => [
+  { label: `Default (${k.default_severity})`, value: DEF },
+  ...['info', 'warning', 'error', 'critical'].map((s) => ({ label: s, value: s })),
+]
+const modeItems = (k) => [
+  { label: `Default (${modeLabels[k.default_mode]})`, value: DEF },
+  ...Object.entries(modeLabels).map(([value, label]) => ({ label, value })),
+]
+
+const { search, filtered } = useSearch(kinds, (k) => valuesText(k.name, k.description))
+const columns = [
+  { accessorKey: 'name', header: 'Kind' },
+  { accessorKey: 'description', header: 'What it is' },
+  { id: 'severity', header: 'Severity' },
+  { id: 'alarm', header: 'Kept as' },
+]
+
+async function save() {
+  saving.value = true
+  try {
+    const entries = kinds.value
+      .map((k) => ({ kind: k.name, ...form[k.name] }))
+      .filter((e) => e.severity !== DEF || e.alarm !== DEF)
+      .map((e) => {
+        const out = { kind: e.kind }
+        if (e.severity !== DEF) out.severity = e.severity
+        if (e.alarm !== DEF) out.alarm = e.alarm
+        return toEntry(out)
+      })
+    await config.put('notifications/event', entries)
+    pageForm.mark()
+    toast.add({ title: 'Saved: commit to apply it', color: 'success' })
+  } catch (err) {
+    toast.add({ title: 'Could not save', description: errMsg(err), color: 'error' })
+  }
+  saving.value = false
+}
+</script>
+
+<template>
+  <UTabs v-model="tab" :items="tabs">
+    <template #kinds>
+      <form id="notification-settings" class="card" @submit.prevent="save">
+        <FormHeader title="Notification settings">
+          <UButton v-if="!readOnly" type="submit" :loading="saving">Save</UButton>
+        </FormHeader>
+        <p class="mb-4 max-w-3xl text-sm text-muted">
+          How each kind of event is kept. An alarm stays on the Alarms page until its condition is
+          gone, it is acknowledged, or both; an event without an alarm is only in the history. The
+          severity is the journal's priority, and what the syslog servers get. A change takes effect
+          when it is committed.
+        </p>
+        <div class="mb-2">
+          <SearchInput v-model="search" />
+        </div>
+        <UTable :data="filtered" :columns="columns">
+          <template #name-cell="{ row }">
+            <span class="font-mono text-xs">{{ row.original.name }}</span>
+          </template>
+          <template #severity-cell="{ row }">
+            <USelect
+              v-if="form[row.original.name]"
+              v-model="form[row.original.name].severity"
+              :items="severityItems(row.original)"
+              :disabled="readOnly"
+              class="w-40"
+            />
+          </template>
+          <template #alarm-cell="{ row }">
+            <USelect
+              v-if="form[row.original.name]"
+              v-model="form[row.original.name].alarm"
+              :items="modeItems(row.original)"
+              :disabled="readOnly"
+              class="w-72"
+            />
+          </template>
+        </UTable>
+      </form>
+    </template>
+    <template #rules>
+      <CrudPage
+        title="Rules"
+        description="Which events go to which targets. An event goes to the targets of every rule it matches; an acknowledgement is never sent. A target's events are gathered for 30 seconds into one message. Commit to apply a change."
+        :api="rules"
+        :columns="ruleColumns"
+        :fields="ruleFields"
+        :defaults="ruleDefaults"
+        shared
+        reorder="yes"
+        noun="rule"
+        new-label="Add rule"
+        :item-name="(r) => `rule ${r.name}`"
+        @changed="loadNames"
+      />
+    </template>
+    <template #targets>
+      <CrudPage
+        title="Targets"
+        description="Where notifications go: email now, Signal, Telegram and WhatsApp later. Test sends a message now, with the settings as saved (before a commit too)."
+        :api="targets"
+        :columns="targetColumns"
+        :fields="targetFields"
+        :defaults="targetDefaults"
+        shared
+        noun="target"
+        new-label="Add target"
+        :item-name="(t) => `target ${t.name}`"
+        :actions-width="140"
+        @changed="loadNames"
+      >
+        <template v-if="!readOnly" #row-actions="{ row }">
+          <UButton
+            size="sm"
+            variant="ghost"
+            icon="i-lucide-send"
+            label="Test"
+            :loading="testing === row.name"
+            @click="testTarget(row)"
+          />
+        </template>
+      </CrudPage>
+    </template>
+    <template #mail>
+      <CrudPage
+        title="Mail servers"
+        description="The SMTP servers email targets send through."
+        :api="mailServers"
+        :columns="mailColumns"
+        :fields="mailFields"
+        :defaults="mailDefaults"
+        shared
+        noun="mail server"
+        new-label="Add mail server"
+        :item-name="(m) => `mail server ${m.name}`"
+        @changed="loadNames"
+      />
+    </template>
+  </UTabs>
+</template>

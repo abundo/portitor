@@ -4250,6 +4250,143 @@ ptSystemIntegrityAcknowledgedComment OBJECT-TYPE
         "/system/integrity-acknowledged/comment"
     ::= { ptSystemIntegrityAcknowledgedEntry 6 }
 
+ptSystemAlarmsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtSystemAlarmsEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The firewalls' open alarms (the Notification Center): raised, and not yet cleared or acknowledged as their kind's alarm mode asks. A tenant sees their virtual firewalls' alone. (/system/alarms)"
+    ::= { portitorMIB 77 }
+
+ptSystemAlarmsEntry OBJECT-TYPE
+    SYNTAX PtSystemAlarmsEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /system/alarms."
+    INDEX { ptSystemAlarmsFirewall, ptSystemAlarmsKind, ptSystemAlarmsInstance, ptSystemAlarmsKey }
+    ::= { ptSystemAlarmsTable 1 }
+
+PtSystemAlarmsEntry ::= SEQUENCE {
+    ptSystemAlarmsFirewall DisplayString,
+    ptSystemAlarmsKind DisplayString,
+    ptSystemAlarmsInstance DisplayString,
+    ptSystemAlarmsKey DisplayString,
+    ptSystemAlarmsSeverity DisplayString,
+    ptSystemAlarmsMode DisplayString,
+    ptSystemAlarmsMessage DisplayString,
+    ptSystemAlarmsFirst DisplayString,
+    ptSystemAlarmsLast DisplayString,
+    ptSystemAlarmsCount Integer32,
+    ptSystemAlarmsCleared DisplayString,
+    ptSystemAlarmsAcked DisplayString,
+    ptSystemAlarmsAckedBy DisplayString
+}
+
+ptSystemAlarmsFirewall OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/alarms/firewall"
+    ::= { ptSystemAlarmsEntry 1 }
+
+ptSystemAlarmsKind OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/alarms/kind"
+    ::= { ptSystemAlarmsEntry 2 }
+
+ptSystemAlarmsInstance OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The virtual firewall; empty for the firewall's own. (/system/alarms/instance)"
+    ::= { ptSystemAlarmsEntry 3 }
+
+ptSystemAlarmsKey OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "What it is about: a file, an interface, a certificate, a peer. (/system/alarms/key)"
+    ::= { ptSystemAlarmsEntry 4 }
+
+ptSystemAlarmsSeverity OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "info, warning, error or critical. (/system/alarms/severity)"
+    ::= { ptSystemAlarmsEntry 5 }
+
+ptSystemAlarmsMode OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "clear, ack or ack-and-clear: what closes it. (/system/alarms/mode)"
+    ::= { ptSystemAlarmsEntry 6 }
+
+ptSystemAlarmsMessage OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/system/alarms/message"
+    ::= { ptSystemAlarmsEntry 7 }
+
+ptSystemAlarmsFirst OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "When it was first raised. (/system/alarms/first)"
+    ::= { ptSystemAlarmsEntry 8 }
+
+ptSystemAlarmsLast OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "When it was last raised. (/system/alarms/last)"
+    ::= { ptSystemAlarmsEntry 9 }
+
+ptSystemAlarmsCount OBJECT-TYPE
+    SYNTAX Integer32
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "How many times it was raised while open. (/system/alarms/count)"
+    ::= { ptSystemAlarmsEntry 10 }
+
+ptSystemAlarmsCleared OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "When its condition went; empty while it holds. (/system/alarms/cleared)"
+    ::= { ptSystemAlarmsEntry 11 }
+
+ptSystemAlarmsAcked OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "When it was acknowledged; empty if not. (/system/alarms/acked)"
+    ::= { ptSystemAlarmsEntry 12 }
+
+ptSystemAlarmsAckedBy OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/system/alarms/acked-by"
+    ::= { ptSystemAlarmsEntry 13 }
+
 ptInterfacesTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtInterfacesEntry
     MAX-ACCESS not-accessible
@@ -7677,6 +7814,15 @@ ptStateGroup OBJECT-GROUP
         ptSystemIntegrityAcknowledgedUser,
         ptSystemIntegrityAcknowledgedTime,
         ptSystemIntegrityAcknowledgedComment,
+        ptSystemAlarmsSeverity,
+        ptSystemAlarmsMode,
+        ptSystemAlarmsMessage,
+        ptSystemAlarmsFirst,
+        ptSystemAlarmsLast,
+        ptSystemAlarmsCount,
+        ptSystemAlarmsCleared,
+        ptSystemAlarmsAcked,
+        ptSystemAlarmsAckedBy,
         ptInterfacesKind,
         ptInterfacesState,
         ptInterfacesMtu,

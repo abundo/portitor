@@ -36,6 +36,7 @@
     "/state/wireguard": 40,
     "/state/wireguard/peers": 41,
     "/system": 2,
+    "/system/alarms": 77,
     "/system/cluster/dhcp": 36,
     "/system/clusters": 69,
     "/system/clusters/checks": 70,
@@ -461,6 +462,21 @@
     "/system/pending/deadline": 8,
     "/system/pending/generation": 7,
     "/system/version": 2
+  },
+  "/system/alarms": {
+    "/system/alarms/acked": 12,
+    "/system/alarms/acked-by": 13,
+    "/system/alarms/cleared": 11,
+    "/system/alarms/count": 10,
+    "/system/alarms/firewall": 1,
+    "/system/alarms/first": 8,
+    "/system/alarms/instance": 3,
+    "/system/alarms/key": 4,
+    "/system/alarms/kind": 2,
+    "/system/alarms/last": 9,
+    "/system/alarms/message": 7,
+    "/system/alarms/mode": 6,
+    "/system/alarms/severity": 5
   },
   "/system/cluster/dhcp": {
     "/system/cluster/dhcp/error": 4,

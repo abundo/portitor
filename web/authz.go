@@ -63,6 +63,7 @@ var routePolicy = map[string]routeLevel{
 	"POST /api/me/totp/disable":        anyUser,
 	"POST /api/me/totp/recovery-codes": anyUser,
 	"POST /api/deploy/preview":         anyUser,
+	"POST /api/events/gui-error":       anyUser,
 
 	// Writes an instance admin makes too.
 	"POST /api/wg/import":               instanceAdmin,
@@ -75,6 +76,8 @@ var routePolicy = map[string]routeLevel{
 	"POST /api/agent/connections/flush": instanceAdmin,
 	"POST /api/agent/dhcp/renew":        instanceAdmin,
 	"POST /api/deploy/apply":            instanceAdmin,
+	"POST /api/alarms/ack":              instanceAdmin,
+	"POST /api/alarms/clear":            instanceAdmin,
 	"POST /api/deploy/confirm":          instanceAdmin,
 	"POST /api/deploy/rollback":         instanceAdmin,
 	"PUT /api/config/*":                 instanceAdmin,

@@ -151,6 +151,30 @@ submodule portitor-state {
             leaf findings { type int32; description "The findings left."; }
           }
         }
+        action acknowledge-alarm {
+          px:action "operation";
+          description "Acknowledges an open alarm of the firewall (system alarms): it closes when its mode is met. Global admins, or an admin of the alarm's virtual firewall.";
+          input {
+            leaf kind { type event-kind; mandatory true; }
+            leaf instance { type string; description "The alarm's virtual firewall; empty for the firewall's own."; }
+            leaf key { type string; description "What the alarm is about, as system alarms shows it."; }
+          }
+          output {
+            leaf alarms { type int32; description "The open alarms left that the user sees."; }
+          }
+        }
+        action clear-alarm {
+          px:action "operation";
+          description "Clears an open alarm of the firewall by hand, as if its condition were gone. Global admins, or an admin of the alarm's virtual firewall.";
+          input {
+            leaf kind { type event-kind; mandatory true; }
+            leaf instance { type string; }
+            leaf key { type string; }
+          }
+          output {
+            leaf alarms { type int32; }
+          }
+        }
         action upgrade-status {
           px:action "view";
           description "The latest maintenance run: its state, each firewall's step and its log.";
@@ -274,6 +298,23 @@ submodule portitor-state {
         leaf user { type string; description "Who accepted it; update for an update's end."; }
         leaf time { type string; }
         leaf comment { type string; }
+      }
+      list alarms { config false;
+        key "firewall kind instance key";
+        description "The firewalls' open alarms (the Notification Center): raised, and not yet cleared or acknowledged as their kind's alarm mode asks. A tenant sees their virtual firewalls' alone.";
+        leaf firewall { type string; }
+        leaf kind { type string; }
+        leaf instance { type string; description "The virtual firewall; empty for the firewall's own."; }
+        leaf key { type string; description "What it is about: a file, an interface, a certificate, a peer."; }
+        leaf severity { type string; description "info, warning, error or critical."; }
+        leaf mode { type string; description "clear, ack or ack-and-clear: what closes it."; }
+        leaf message { type string; }
+        leaf first { type string; description "When it was first raised."; }
+        leaf last { type string; description "When it was last raised."; }
+        leaf count { type int32; description "How many times it was raised while open."; }
+        leaf cleared { type string; description "When its condition went; empty while it holds."; }
+        leaf acked { type string; description "When it was acknowledged; empty if not."; }
+        leaf acked-by { type string; }
       }
       leaf-list errors { config false; type string; description "What could not be read just now (an agent that doesn't answer)."; }
     }

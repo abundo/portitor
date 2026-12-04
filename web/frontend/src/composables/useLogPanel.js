@@ -39,13 +39,14 @@ const feed = () => ({ lines: [], after: 0 })
 const state = reactive({
   open: load('logPanel.open', false),
   height: load('logPanel.height', 240),
-  tab: ['packets', 'dns', 'ids'].includes(load('logPanel.tab', 'log'))
+  tab: ['packets', 'dns', 'ids', 'events'].includes(load('logPanel.tab', 'log'))
     ? load('logPanel.tab', 'log')
     : 'log',
   log: feed(),
   packets: feed(),
   dns: feed(),
   ids: feed(),
+  events: feed(),
   error: null,
   paused: false,
   // The firewall whose logs show; null is the first.
@@ -61,10 +62,21 @@ const fetchers = {
   packets: (after) => api.agentPacketLog(after, state.firewallId),
   dns: (after) => api.agentDnsQueryLog(after, state.firewallId),
   ids: (after) => api.agentIdsAlerts(after, state.firewallId),
+  // The Notification Center's events: by journal cursor, oldest first
+  // after one; the newest 200 to start with.
+  events: async (after) => {
+    const params = { firewall_id: state.firewallId ?? undefined }
+    if (after) return { entries: (await api.events({ ...params, after })).events ?? [] }
+    const r = await api.events({ ...params, limit: 200 })
+    return { entries: (r.events ?? []).reverse() }
+  },
 }
 
 let timer = null
 let running = false
+// users counts the panels shown (the bottom one, Notifications → Logs):
+// polling stops when the last one goes.
+let users = 0
 let polling = 0 // generation, so a tab switch drops an answer in flight
 
 watch(
@@ -145,6 +157,7 @@ export function useLogPanel() {
       state.packets = feed()
       state.dns = feed()
       state.ids = feed()
+      state.events = feed()
       polling++
       if (running) {
         clearTimeout(timer)
@@ -157,11 +170,14 @@ export function useLogPanel() {
       if (persist) save('logPanel.height', state.height)
     },
     start() {
+      users++
       if (running) return
       running = true
       poll()
     },
     stop() {
+      users = Math.max(0, users - 1)
+      if (users > 0) return
       running = false
       clearTimeout(timer)
       timer = null

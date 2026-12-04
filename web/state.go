@@ -112,6 +112,21 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 			}
 		}
 	}
+	var alarms alarmsAnswer
+	if get("/api/alarms", &alarms) {
+		sys := root.AddContainer(root.S.Child("system"))
+		ts := func(t *time.Time) string {
+			if t == nil {
+				return ""
+			}
+			return t.UTC().Format(time.RFC3339)
+		}
+		for _, a := range alarms.Alarms {
+			datastore.FillList(sys, "alarms", []map[string]any{{"firewall": a.Firewall, "kind": a.Kind, "instance": a.Instance,
+				"key": a.Key, "severity": a.Severity, "mode": a.Mode, "message": a.Message, "first": ts(&a.First), "last": ts(&a.Last),
+				"count": a.Count, "cleared": ts(a.Cleared), "acked": ts(a.Acked), "acked_by": a.AckedBy}})
+		}
+	}
 	var leases agentapi.LeasesResponse
 	if get("/api/agent/leases", &leases) {
 		for _, l := range leases.Client {

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abundo/portitor/internal/events"
 	"github.com/abundo/portitor/internal/fwconfig"
 )
 
@@ -155,5 +156,28 @@ func TestApplications(t *testing.T) {
 	want := append(slices.Clone(fwconfig.Applications), fwconfig.AppUnknown)
 	if !slices.Equal(app.Type.Enums, want) {
 		t.Errorf("YANG applications %v, fwconfig %v", app.Type.Enums, want)
+	}
+}
+
+func TestEventKinds(t *testing.T) {
+	root, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	k := root.Find("notifications/event/kind")
+	if k == nil || k.Type == nil {
+		t.Fatal("no notifications event kind leaf")
+	}
+	var want []string
+	for _, e := range events.Kinds {
+		want = append(want, e.Name)
+	}
+	if !slices.Equal(k.Type.Enums, want) {
+		t.Errorf("YANG event kinds %v, events.Kinds %v", k.Type.Enums, want)
+	}
+	for leaf, vals := range map[string][]string{"severity": events.Severities, "alarm": events.Modes} {
+		if n := root.Find("notifications/event/" + leaf); n == nil || !slices.Equal(n.Type.Enums, vals) {
+			t.Errorf("notifications event %s: not %v", leaf, vals)
+		}
 	}
 }

@@ -38,6 +38,20 @@ setWarningsHandler((warnings) =>
   toast.add({ title: 'The commit would refuse', description: warnings, color: 'warning' }),
 )
 
+// An error toast is also a gui.error event of the Notification Center
+// (decision N6: errors alone), at most one a second, so a loop of failures
+// can't flood the journal. One that can't be sent is left: it is a toast.
+let lastReport = 0
+function reportError(t) {
+  if (t.color !== 'error' || Date.now() - lastReport < 1000) return
+  const message = [t.title, t.description].filter(Boolean).join(': ')
+  if (!message) return
+  lastReport = Date.now()
+  api
+    .guiError(message, instances.currentName ?? '', location.hash || location.pathname)
+    .catch(() => {})
+}
+
 // Every toast also goes into the log panel's Agent log tab, which keeps it.
 const seenToasts = new Set()
 watch(
@@ -47,6 +61,7 @@ watch(
       if (seenToasts.has(t.id)) continue
       seenToasts.add(t.id)
       note(t)
+      reportError(t)
     }
   },
   { immediate: true },

@@ -425,6 +425,131 @@ submodule portitor-system {
       uses certificates-common;
       uses ca-lists;
     }
+    container notifications {
+      description "The firewall's Notification Center: how its kinds of events are kept (dev/design-notifications.md). Global admins only.";
+      list event {
+        key "kind";
+        description "A kind of event's severity and alarm mode, overriding its defaults.";
+        leaf kind {
+          type event-kind;
+        }
+        leaf severity {
+          type event-severity;
+          description "Unset: the kind's default.";
+        }
+        leaf alarm {
+          type alarm-mode;
+          description "Unset: the kind's default.";
+        }
+      }
+      list mail-server {
+        key "name";
+        description "A mail server (SMTP) email targets send through.";
+        leaf name {
+          type name;
+        }
+        leaf server {
+          type host-or-address;
+          mandatory true;
+          description "The server's name or address.";
+        }
+        leaf port {
+          type uint16;
+          default 587;
+        }
+        leaf security {
+          type enumeration {
+            enum "starttls";
+            enum "tls";
+            enum "none";
+          }
+          default "starttls";
+          description "starttls upgrades the connection (port 587), tls is TLS from the start (port 465), none sends in the clear (a local relay only).";
+        }
+        leaf username {
+          type string;
+          description "Empty: no login.";
+        }
+        leaf password {
+          type string;
+          px:secret;
+        }
+        leaf from {
+          type email;
+          description "The sender address.";
+        }
+      }
+      list target {
+        key "name";
+        description "Where notifications go. Phase 2 has email; Signal, Telegram and WhatsApp come later.";
+        leaf name {
+          type name;
+        }
+        leaf enabled {
+          type boolean;
+          default true;
+        }
+        leaf description {
+          type text;
+        }
+        container email {
+          leaf mail-server {
+            type leafref { path "../../../mail-server/name"; }
+            description "The mail server it sends through.";
+          }
+          leaf-list to {
+            type email;
+            ordered-by user;
+            description "The addresses the target's mails go to.";
+          }
+        }
+        action test {
+          px:action "operation";
+          description "Sends a test notification to the target now.";
+          output {
+            leaf result { type string; }
+          }
+        }
+      }
+      list rule {
+        key "name";
+        ordered-by user;
+        description "Which events go to which targets: an event goes to the targets of every rule it matches.";
+        leaf name {
+          type name;
+        }
+        leaf enabled {
+          type boolean;
+          default true;
+        }
+        leaf description {
+          type text;
+        }
+        leaf severity {
+          type event-severity;
+          default "warning";
+          description "The least severity of the events it sends.";
+        }
+        leaf-list kind {
+          type event-kind;
+          description "The kinds it sends; empty: every kind.";
+        }
+        leaf-list virtual-firewall {
+          type string;
+          description "The virtual firewalls whose events it sends, by name, the host's name for the firewall's own; empty: every one.";
+        }
+        leaf cleared {
+          type boolean;
+          default true;
+          description "Also send when an alarm is gone (never when one is acknowledged).";
+        }
+        leaf-list target {
+          type leafref { path "../../target/name"; }
+          ordered-by user;
+          description "The targets it sends to.";
+        }
+      }
+    }
   }
 
   // What the host and each virtual firewall have alike, grouped by

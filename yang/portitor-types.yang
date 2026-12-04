@@ -139,6 +139,52 @@ submodule portitor-types {
     description "A name kept in lower case: a service's or a port's.";
   }
 
+  typedef event-kind {
+    description "The kinds of events of the Notification Center: internal/events Kinds, in its order (TestEventKinds).";
+    type enumeration {
+      enum "integrity.changed";
+      enum "ha.failover";
+      enum "ha.fenced";
+      enum "ha.peer-lost";
+      enum "ha.witness-lost";
+      enum "apply.failed";
+      enum "apply.rolled-back";
+      enum "acme.renew-failed";
+      enum "dhcp-client.no-lease";
+      enum "link.down";
+      enum "ipsec.down";
+      enum "bgp.down";
+      enum "ospf.down";
+      enum "iplist.failed";
+      enum "dnsblocklist.failed";
+      enum "ids-ruleset.failed";
+      enum "disk.full";
+      enum "commit.failed";
+      enum "replica.not-copied";
+      enum "maintenance.failed";
+      enum "directory.sync-failed";
+      enum "login.locked";
+      enum "gui.error";
+      enum "notify.failed";
+    }
+  }
+  typedef event-severity {
+    type enumeration {
+      enum "info";
+      enum "warning";
+      enum "error";
+      enum "critical";
+    }
+  }
+  typedef alarm-mode {
+    description "How an event of a kind is kept: none a plain event; clear an alarm until its condition is gone; ack until acknowledged; ack-and-clear until both.";
+    type enumeration {
+      enum "none";
+      enum "clear";
+      enum "ack";
+      enum "ack-and-clear";
+    }
+  }
   typedef application {
     type enumeration {
       enum "tls";

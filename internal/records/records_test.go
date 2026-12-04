@@ -578,3 +578,17 @@ func TestMaintenanceRun(t *testing.T) {
 		}
 	})
 }
+
+func TestNotifyCursors(t *testing.T) {
+	each(t, func(t *testing.T, h harness) {
+		if c, err := h.store.NotifyCursors(); err != nil || len(c) != 0 {
+			t.Fatalf("before any: %v, %v", c, err)
+		}
+		if err := h.store.SetNotifyCursors(map[string]string{"fw1": "s=abc"}); err != nil {
+			t.Fatal(err)
+		}
+		if c, err := h.store.NotifyCursors(); err != nil || c["fw1"] != "s=abc" {
+			t.Errorf("read back %v, %v", c, err)
+		}
+	})
+}

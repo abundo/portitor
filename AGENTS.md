@@ -51,6 +51,8 @@ cleanly now. Go on only once they've chosen.
 | `internal/wgimport` | wg-quick config file → the interface's keys, port, addresses and MTU, and its peers (`Parse`, pure); written by `web/wgimport.go` |
 | `internal/buildinfo` | Version, commit and date, set at link time (Makefile `LDFLAGS`, `.goreleaser.yaml`) |
 | `internal/totp` | TOTP codes (RFC 6238), shared by portitor-config's two-factor login and the agent's OpenVPN logins |
+| `internal/events` | The Notification Center's model (design `dev/design-notifications.md`): the kinds of events (`Kinds`, append only, their default severity and alarm mode, overridden by `fwconfig.Document.Events`), their journal entries (`SYSLOG_IDENTIFIER=portitor-event`, `PORTITOR_*` fields, written by journald's native protocol, read by `journalctl -o json`, the cursor the event's id), and the open alarms (`Alarms.Apply`, pure; `Store`, `<state_dir>/alarms.json`); the agent's `events.go` serves `/v1/events` and `/v1/alarms` |
+| `internal/notify` | Sending the Notification Center's events to people (phase 2): rules, messages, email (SMTP), batching and retries; fed by `web/notify.go` |
 | `internal/cron` | crontab(5) schedule parser for tasks (shared by web and agent) |
 | `internal/agentapi` | Agent API wire types (shared by agent and client) |
 | `internal/agentclient` | portitor-config's HTTPS client for the agent, with certificate pinning (`PinnedTLS`, which the portal and the replica use too) |
@@ -932,14 +934,44 @@ the certificate portitor-config serves, chosen under Settings
 - **Data directory:** portitor-config refuses to run as root against a data
   directory owned by another user (`CheckDataDir`); root would leave root-owned files.
   Scripts run it as the service user (`runuser -u portitor --`); run as root against such a directory it runs itself again as the owner (`runAsOwner`, before `CheckDataDir`).
+- **Events and alarms** (`internal/events`, `internal/agent/events.go`; design
+  `dev/design-notifications.md`): whatever happens that a person should see is an
+  event of a registered kind, raised through the agent's `events` store (`Event`,
+  `Raise`, `Clear`), never a journal line or log message of its own. History is the
+  journal; the open alarms are `alarms.json`, the state, since the journal may rotate
+  a raise away. A kind's mode (none, clear, ack, ack-and-clear) decides when an
+  alarm closes; a clear of an alarm not open records nothing, so a condition
+  checked on a timer can clear on every check. A new kind is appended to
+  `events.Kinds` and the YANG typedef `event-kind` (`TestEventKinds`).
+  portitor-config's own events go through its agent (`web/events.go`,
+  `Server.event`), never a journal of its own. The overrides are the global
+  admins' `notifications event` list, built into `Document.Events`. The API
+  (`web/notifications.go`): `/api/alarms` (every firewall's), `/api/events`
+  (one firewall's, by journal cursor), `/api/alarms/ack` and `/clear` (an
+  instance admin's for their VFs), `/api/events/gui-error` (the GUI's error
+  toasts, `gui.error`); a tenant sees their VFs' events alone, none of the
+  firewall's (instance ""). The state's `system alarms` and the firewall's
+  `acknowledge-alarm`/`clear-alarm` actions are the same. GUI: Notifications
+  (`AlarmsPage`, `EventsPage`, `LogsPage`: the log panel `embedded`,
+  `NotificationSettingsPage`), the top bar's bell (`stores/alarms.js`), the
+  log panel's Events tab. journald is made persistent by install.py
+  (`install_journald`, `deploy/journald/`).
+  Sending (phase 2): `internal/notify` (rules' routing, messages,
+  `SendMail` over net/smtp, the `Dispatcher` batching a target's events for
+  `BatchWait` and retrying up to `RetryMax`), fed by `web/notify.go`
+  (`runNotify`: each firewall's journal from its cursor, records'
+  `NotifyCursors` in `notify.json`, not in copies; the running tree's
+  `notifications mail-server`, `target`, `rule`; never on a replica; a
+  failing target is `notify.failed`, never sent to itself). A new kind of
+  target is a container in `target` and a case in `notify.Send`.
 - **File integrity** (`internal/agent/integrity.go`, `web/integrity.go`; design
   `dev/design-integrity.md`): every file the agent writes through `writeFile` is
   recorded by checksum and mode (`<state_dir>/integrity-rendered.json`) and
   checked against that, never against a fresh render, so a new release that
   renders differently raises nothing. A rendered file written outside
   `writeFile` would be reported as changed; a file a daemon rewrites itself
-  must not be in the `Bundle`. Findings are alerted once, in the journal as
-  `portitor-integrity`; nothing is written back but by the firewall's
+  must not be in the `Bundle`. Findings are alarms of the Notification Center (`integrity.changed`, by path;
+  `Agent.integrityEvent`, see Events); nothing is written back but by the firewall's
   `reapply` action or a commit. The package checks (`integrity_pkg.go`, every
   `integrity-package-hours`): `dpkg --verify` (the rendered files left out),
   Portitor's own files (`portitorGlobs`) and `dpkg-query -W`, against

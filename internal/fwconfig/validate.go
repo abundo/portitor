@@ -76,6 +76,7 @@ func (d *Document) Validate() error {
 	v.haInterfaces(d)
 	v.idsRuleset(d.IDSRuleset)
 	v.integrity(d.Integrity)
+	v.events(d.Events)
 	if d.IDSRuleset == nil && slices.ContainsFunc(d.Instances, func(in Instance) bool { return in.IDS != nil }) {
 		v.addf("ids: no ruleset")
 	}

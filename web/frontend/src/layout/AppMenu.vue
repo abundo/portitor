@@ -85,6 +85,18 @@ const sections = computed(() => [
     ],
   },
   {
+    label: 'Notifications',
+    value: 'notifications',
+    children: [
+      { label: 'Alarms', icon: 'i-lucide-bell', to: '/notifications', exact: true },
+      { label: 'Events', icon: 'i-lucide-history', to: '/notifications/events' },
+      { label: 'Logs', icon: 'i-lucide-scroll-text', to: '/notifications/logs' },
+      ...(auth.readsAll
+        ? [{ label: 'Settings', icon: 'i-lucide-bell-cog', to: '/notifications/settings' }]
+        : []),
+    ],
+  },
+  {
     label: 'Services',
     value: 'services',
     children: [

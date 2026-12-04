@@ -14,9 +14,12 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
+	"github.com/abundo/portitor/internal/events"
 	"github.com/abundo/portitor/internal/fwconfig"
 	"github.com/abundo/portitor/internal/render"
 )
@@ -58,10 +61,15 @@ type Agent struct {
 	idsLog *idsAlerts
 	// integ checks the rendered files against what was written (integrity.go).
 	integ *integrity
-	tasks *scheduler
-	sys   *systemManager
-	ha    *haManager
-	gate  *gate
+	// events are the firewall's events and open alarms (events.go).
+	events *events.Store
+	// defaultName is the applied document's default instance (a string),
+	// read without a lock by eventInstance.
+	defaultName atomic.Value
+	tasks       *scheduler
+	sys         *systemManager
+	ha          *haManager
+	gate        *gate
 	// ddnsWant and tbWant are the applied DNS update clients and tunnel
 	// broker accounts, which run on the active HA host only
 	// (reconcileActive).
@@ -129,9 +137,12 @@ func New(cfg *Config) *Agent {
 		a.sys = newSystemManager(&ExecRunner{})
 		a.bg = &ExecRunner{}
 	}
+	a.events = newEvents(cfg)
+	a.integ.alert = a.integrityEvent
 	a.integ.updateJob = a.sys.upgradeJob
 	a.sys.beforeUpgrade = a.integ.preUpdateCheck
 	a.certs = newCertManager(cfg.DryRun, cfg.Paths, a.bg)
+	a.certs.events, a.certs.eventInstance = a.events, a.eventInstance
 	a.proxies = newACMEProxyManager(cfg.DryRun, cfg.Paths, a.certs)
 	a.vpnAuth = newVPNAuth()
 	a.ovpn = newOpenVPNManager(cfg.DryRun, a.bg, a.vpnAuth)
@@ -139,6 +150,7 @@ func New(cfg *Config) *Agent {
 	a.tbroker = newTunnelBrokerManager(cfg.DryRun, a.bg)
 	a.gate = newGate(a.bg, filepath.Join(cfg.Paths.StateDir, "gate.json"))
 	a.ha = newHAManager(a.gate, &watchdog{dry: cfg.DryRun, run: a.bg}, a.bg, filepath.Join(cfg.Paths.StateDir, "ha-term"))
+	a.ha.events = a.events
 	a.ha.onActive = a.onActiveChange
 	a.ha.onTakeover = a.onTakeover
 	a.ha.onLoose = a.onGateLoose
@@ -184,6 +196,11 @@ func (a *Agent) Start(ctx context.Context) error {
 	a.bgDone.Add(1)
 	go func() {
 		defer a.bgDone.Done()
+		a.conditionLoop(bgCtx)
+	}()
+	a.bgDone.Add(1)
+	go func() {
+		defer a.bgDone.Done()
 		a.integrityLoop(bgCtx)
 	}()
 
@@ -200,6 +217,7 @@ func (a *Agent) Start(ctx context.Context) error {
 			// failed restore is tried again at the next start.
 			if err := a.applyLocked(ctx, *pending.Previous); err != nil {
 				a.lastError = "startup rollback: " + err.Error()
+				a.applyFailed(pending.Previous.Generation, "restoring it at start", err)
 				return fmt.Errorf("startup rollback: %w", err)
 			}
 			a.log.Take()
@@ -225,6 +243,7 @@ func (a *Agent) Start(ctx context.Context) error {
 	slog.Info("re-applying last configuration", "generation", doc.Generation)
 	if err := a.applyLocked(ctx, doc); err != nil {
 		a.lastError = err.Error()
+		a.applyFailed(doc.Generation, "applying it at start", err)
 		return err
 	}
 	a.log.Take()
@@ -325,6 +344,7 @@ func (a *Agent) Apply(ctx context.Context, doc fwconfig.Document, confirmTimeout
 	err := a.applyLocked(ctx, doc)
 	if err != nil {
 		a.lastError = err.Error()
+		a.applyFailed(doc.Generation, "", err)
 		if previous == nil {
 			// Nothing to go back to; no rollback file was written.
 			res.Log = a.log.Take()
@@ -414,6 +434,10 @@ func (a *Agent) confirmTimeout(generation int64) {
 	slog.Warn("change not confirmed in time; rolling back", "generation", generation)
 	if _, err := a.rollbackLocked(context.Background()); err != nil {
 		slog.Error("rollback failed", "err", err)
+		a.applyFailed(a.pending.Previous.Generation, "rolling back to it", err)
+	} else {
+		a.events.Raise("apply.rolled-back", "", "", fmt.Sprintf("Generation %d was not confirmed in time and was rolled back", generation),
+			map[string]string{"generation": strconv.FormatInt(generation, 10)})
 	}
 }
 
@@ -511,6 +535,7 @@ func (a *Agent) onPDChange(instance string) {
 	if err := a.applyLocked(ctx, *a.applied); err != nil {
 		slog.Error("apply after delegated prefix change", "instance", instance, "err", err)
 		a.lastError = err.Error()
+		a.applyFailed(a.applied.Generation, "applying it again after a new delegated prefix", err)
 	}
 	a.log.Take()
 }
@@ -530,8 +555,19 @@ func (a *Agent) onGateLoose() {
 	if err := a.applyLocked(ctx, *a.applied); err != nil {
 		slog.Error("apply after the gate lost interfaces", "err", err)
 		a.lastError = err.Error()
+		a.applyFailed(a.applied.Generation, "applying it again after the gate lost interfaces", err)
 	}
 	a.log.Take()
+}
+
+// applyFailed raises apply.failed for generation; doing says what the
+// apply was for ("" a new configuration).
+func (a *Agent) applyFailed(generation int64, doing string, err error) {
+	msg := fmt.Sprintf("Generation %d could not be applied: %v", generation, err)
+	if doing != "" {
+		msg = fmt.Sprintf("Generation %d failed %s: %v", generation, doing, err)
+	}
+	a.events.Raise("apply.failed", "", "", msg, map[string]string{"generation": strconv.FormatInt(generation, 10)})
 }
 
 func readJSON(path string, v any) error {

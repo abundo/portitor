@@ -331,7 +331,9 @@ func (a *Agent) fetchDNSBlocklist(ctx context.Context, st *dnsBlocklistState) {
 		st.status.State, st.status.LastError = "error", err.Error()
 		next = min(next, dnsBlocklistRetry)
 		log.Warn("dns blocklist download failed", "err", err)
-	} else {
+	}
+	a.downloadAlarm("dnsblocklist.failed", a.eventInstance(st.instance), cfg.Name, "DNS blocklist "+cfg.Name, err)
+	if err == nil {
 		st.status.State, st.status.LastError = "ok", ""
 	}
 	if st.again {

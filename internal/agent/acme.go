@@ -22,6 +22,7 @@ import (
 	"github.com/abundo/portitor/internal/agentapi"
 	"github.com/abundo/portitor/internal/agentclient"
 	"github.com/abundo/portitor/internal/dyndns"
+	"github.com/abundo/portitor/internal/events"
 	"github.com/abundo/portitor/internal/fwconfig"
 	"github.com/abundo/portitor/internal/render"
 )
@@ -69,6 +70,11 @@ type certManager struct {
 	wg   sync.WaitGroup
 
 	order chan struct{} // one order at a time
+
+	// events gets acme.renew-failed by instance and certificate.
+	events *events.Store
+	// eventInstance names an instance in its events (Agent.eventInstance).
+	eventInstance func(string) string
 }
 
 type certRun struct {
@@ -117,6 +123,14 @@ func (m *certManager) Reconcile(ctx context.Context, want []certItem) {
 			delete(m.certs, k)
 		}
 	}
+	m.events.ClearGone("acme.renew-failed", func(instance, name string) bool {
+		for k := range keep {
+			if m.evInst(k.instance) == instance && k.name == name {
+				return true
+			}
+		}
+		return false
+	})
 	for ns, n := range m.open {
 		if n > 0 {
 			m.setPort(ctx, ns, true)
@@ -198,10 +212,16 @@ func (m *certManager) loop(ctx context.Context, r *certRun) {
 			}
 			if err == nil {
 				log.Info("certificate saved", "not_after", st.NotAfter)
+				m.events.Clear("acme.renew-failed", m.evInst(r.item.instance), r.item.cfg.Name, "Certificate "+r.item.cfg.Name+" was issued", "")
 				retry = certRetryMin
 				continue
 			}
 			log.Error("certificate order failed", "err", err, "retry_in", retry)
+			if inst := m.evInst(r.item.instance); !m.events.Open("acme.renew-failed", inst, r.item.cfg.Name) {
+				m.events.Raise("acme.renew-failed", inst, r.item.cfg.Name,
+					fmt.Sprintf("Certificate %s could not be issued: %v", r.item.cfg.Name, err),
+					map[string]string{"domains": strings.Join(req.Domains, " ")})
+			}
 			m.update(r, func() { r.state, r.err = "error", err.Error() })
 			wait = retry
 			retry = min(retry*2, certRetryMax)
@@ -487,4 +507,12 @@ func (a *Agent) syncCertificates(ctx context.Context, cfg *fwconfig.HA) {
 		return
 	}
 	a.certs.adopt(certs)
+}
+
+// evInst is an instance's name in its events.
+func (m *certManager) evInst(name string) string {
+	if m.eventInstance == nil {
+		return name
+	}
+	return m.eventInstance(name)
 }

@@ -562,7 +562,7 @@ func (s *Server) cliLogin(ctx context.Context, addr net.Addr, username, password
 		return nil, false, err
 	}
 	if u == nil {
-		s.limiter.fail(ip)
+		s.loginFailed(ip, username, "SSH")
 		return nil, false, errors.New("wrong username or password")
 	}
 	if u.TOTPSecret != "" {
@@ -574,7 +574,7 @@ func (s *Server) cliLogin(ctx context.Context, addr net.Addr, username, password
 			return nil, false, err
 		}
 		if !ok {
-			s.limiter.fail(ip)
+			s.loginFailed(ip, username, "SSH")
 			return nil, false, errors.New("wrong code")
 		}
 	} else if u.TOTPRequired {

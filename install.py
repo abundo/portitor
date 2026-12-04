@@ -639,6 +639,7 @@ def install_agent(host: Host, binary: Path, deploy: Path, version: str, assume_y
     host.systemctl("daemon-reload")
     install_apparmor(host, deploy)
     install_hardening(host, deploy)
+    install_journald(host, deploy)
     if new_config:
         on = "" if host.local else f" (on {host.name})"
         log(f"==> portitor-agent is installed but not started. Next steps{on}:")
@@ -1095,6 +1096,26 @@ def install_hardening(host: Host, deploy: Path) -> None:
     host.run("[ ! -d /etc/sudoers.d ] || chmod 0750 /etc/sudoers.d; "
              "[ ! -f /etc/ssh/sshd_config ] || chmod 0600 /etc/ssh/sshd_config",
              desc="chmod 0750 /etc/sudoers.d, 0600 /etc/ssh/sshd_config", check=False)
+
+
+JOURNALD_DROPIN = "/etc/systemd/journald.conf.d/90-portitor.conf"
+
+
+def install_journald(host: Host, deploy: Path) -> None:
+    """Install journald's drop-in: a persistent journal (the Notification
+    Center's events stay over a reboot; a plain Debian keeps it in memory)
+    and a rate limit a burst of events doesn't reach. journald is restarted
+    only when the drop-in changed, and not in a chroot (the installer ISO)."""
+    src = deploy / "journald" / "90-portitor.conf"
+    if not src.is_file():
+        return
+    if host.read(JOURNALD_DROPIN, root=True) == src.read_text(encoding="utf-8"):
+        return
+    host.run("mkdir -p /etc/systemd/journald.conf.d /var/log/journal", desc="mkdir journald.conf.d, /var/log/journal")
+    host.put(src, JOURNALD_DROPIN, "0644")
+    host.run("[ \"$(stat -c %d:%i /)\" != \"$(stat -c %d:%i /proc/1/root/.)\" ] || "
+             "{ systemd-tmpfiles --create --prefix /var/log/journal; systemctl restart systemd-journald; }",
+             desc="systemctl restart systemd-journald", check=False)
 
 
 def install_web(host: Host, binary: Path, deploy: Path, version: str, assume_yes: bool) -> None:
