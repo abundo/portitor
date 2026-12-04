@@ -7,6 +7,7 @@ import (
 	"net/mail"
 
 	"github.com/abundo/portitor/internal/datastore"
+	"github.com/abundo/portitor/internal/notify"
 )
 
 // The notifications' mail servers, targets and rules
@@ -32,8 +33,16 @@ func checkMailServer(c *Ctx, e *datastore.Node) []error {
 }
 
 func checkNotifyTarget(c *Ctx, e *datastore.Node) []error {
-	var errs []error
 	ms, to := e.LeafAt("email/mail-server"), e.LeafListAt("email/to")
+	u, n, rs := e.LeafAt("signal/url"), e.LeafAt("signal/number"), e.LeafListAt("signal/recipients")
+	email, signal := ms != "" || len(to) > 0, u != "" || n != "" || len(rs) > 0
+	switch {
+	case email && signal:
+		return []error{fail("a target sends by email or by Signal, not both")}
+	case signal:
+		return checkSignalTarget(u, n, rs)
+	}
+	var errs []error
 	if ms == "" {
 		errs = append(errs, fail("email: a mail server is needed"))
 	}
@@ -43,6 +52,27 @@ func checkNotifyTarget(c *Ctx, e *datastore.Node) []error {
 	for _, a := range to {
 		if _, err := mail.ParseAddress(a); err != nil {
 			errs = append(errs, fail("email to: %q is no email address", a))
+		}
+	}
+	return errs
+}
+
+func checkSignalTarget(u, n string, rs []string) []error {
+	var errs []error
+	if u == "" {
+		errs = append(errs, fail("signal: the URL of the signal-cli REST server is needed"))
+	}
+	if n == "" {
+		errs = append(errs, fail("signal: the number it sends from is needed"))
+	} else if !notify.ValidSignalNumber(n) {
+		errs = append(errs, fail("signal number: %q is no phone number in international form (+46701234567)", n))
+	}
+	if len(rs) == 0 {
+		errs = append(errs, fail("signal: a recipient is needed"))
+	}
+	for _, r := range rs {
+		if !notify.ValidSignalRecipient(r) {
+			errs = append(errs, fail("signal recipients: %q is no phone number in international form or group id (group.<id>)", r))
 		}
 	}
 	return errs

@@ -126,6 +126,30 @@ func TestNotifyConfig(t *testing.T) {
 	if rec := env.do("POST", "/api/config/candidate/notifications/rule", map[string]any{"name": "none"}); rec.Code != http.StatusBadRequest {
 		t.Errorf("a rule without a target: %d %s", rec.Code, rec.Body)
 	}
+	for _, bad := range []map[string]any{
+		{"name": "sig", "signal": map[string]any{"url": "http://10.0.0.5:8080", "number": "0701234567", "recipients": []string{"+46709876543"}}},
+		{"name": "sig", "signal": map[string]any{"url": "http://10.0.0.5:8080", "number": "+46701234567"}},
+		{"name": "sig", "email": map[string]any{"mail-server": "relay", "to": []string{"a@example.org"}},
+			"signal": map[string]any{"url": "http://10.0.0.5:8080", "number": "+46701234567", "recipients": []string{"+46709876543"}}},
+	} {
+		if rec := env.do("POST", "/api/config/candidate/notifications/target", bad); rec.Code != http.StatusBadRequest {
+			t.Errorf("signal target %v: %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+	env.post("notifications/target", map[string]any{"name": "sig", "signal": map[string]any{"url": "http://10.0.0.5:8080",
+		"number": "+46701234567", "recipients": []string{"+46709876543", "group.YWJj"}}})
+	// Switched, as the GUI does: a PUT without the other container.
+	if rec := env.do("PUT", "/api/config/candidate/notifications/target=sw", map[string]any{"name": "sw",
+		"email": map[string]any{"mail-server": "relay", "to": []string{"a@example.org"}}}); rec.Code/100 != 2 {
+		t.Fatalf("new target sw: %d %s", rec.Code, rec.Body)
+	}
+	if rec := env.do("PUT", "/api/config/candidate/notifications/target=sw", map[string]any{"name": "sw",
+		"signal": map[string]any{"url": "http://10.0.0.5:8080", "number": "+46701234567", "recipients": []string{"+46709876543"}}}); rec.Code/100 != 2 {
+		t.Errorf("target sw to signal: %d %s", rec.Code, rec.Body)
+	}
+	if rec := env.do("DELETE", "/api/config/candidate/notifications/target=sw", nil); rec.Code/100 != 2 {
+		t.Errorf("delete sw: %d %s", rec.Code, rec.Body)
+	}
 	env.post("notifications/rule", map[string]any{"name": "warn", "target": []string{"ops"}})
 	var ms []map[string]any
 	env.read("candidate", "notifications/mail-server", &ms)
@@ -140,6 +164,9 @@ func TestNotifyConfig(t *testing.T) {
 	}
 	if m := cfg.MailServers["relay"]; m.Password != "s3cret" || cfg.Targets["ops"].Email == nil || len(cfg.Rules) != 1 || cfg.Rules[0].Severity != "warning" {
 		t.Fatalf("config %+v %+v", cfg, m)
+	}
+	if sg := cfg.Targets["sig"].Signal; sg == nil || sg.Number != "+46701234567" || len(sg.Recipients) != 2 || cfg.Targets["sig"].Email != nil {
+		t.Errorf("signal target %+v", cfg.Targets["sig"])
 	}
 	fake := &eventsAgent{evs: []agentapi.Event{
 		{ID: "1", Kind: "disk.full", Severity: "error", Action: "raise"},

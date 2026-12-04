@@ -481,7 +481,7 @@ submodule portitor-system {
       }
       list target {
         key "name";
-        description "Where notifications go. Phase 2 has email; Signal, Telegram and WhatsApp come later.";
+        description "Where notifications go: email or Signal (one of them); Telegram and WhatsApp come later.";
         leaf name {
           type name;
         }
@@ -501,6 +501,22 @@ submodule portitor-system {
             type email;
             ordered-by user;
             description "The addresses the target's mails go to.";
+          }
+        }
+        container signal {
+          description "Signal messages, sent through a signal-cli REST API server the admin runs (bbernhard/signal-cli-rest-api).";
+          leaf url {
+            type url;
+            description "The server's base URL, such as http://10.0.0.5:8080.";
+          }
+          leaf number {
+            type string;
+            description "The Signal account it sends from, registered on that server, in international form (+46701234567).";
+          }
+          leaf-list recipients {
+            type string;
+            ordered-by user;
+            description "Phone numbers in international form, or Signal group ids (group.<id>, as the server lists them).";
           }
         }
         action test {

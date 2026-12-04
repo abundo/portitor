@@ -117,7 +117,7 @@ tools system firewall fw1 acknowledge-alarm kind ha.failover
 
 ## Sending notifications
 
-Portitor can send events to people, by email for now. Signal, Telegram and
+Portitor can send events to people, by email or Signal. Telegram and
 WhatsApp come later. Set it up under **Notifications → Settings**, as a
 global admin, and commit:
 
@@ -125,8 +125,13 @@ global admin, and commit:
    address, its port, the security (STARTTLS on port 587, TLS on 465, or none
    for a relay on the local network), a login if it needs one, and the sender
    address.
-2. **Targets**: where messages go: a mail server and the addresses to send
-   to. **Test** sends a message now, with the target as saved, so you can
+2. **Targets**: where messages go, by email or by Signal (one per target).
+   Email: a mail server and the addresses to send to. Signal: the URL of a
+   [signal-cli REST API](https://github.com/bbernhard/signal-cli-rest-api)
+   server you run (Signal has no API of its own), the number of the Signal
+   account registered or linked on it, which messages come from, and the
+   recipients: phone numbers in international form (`+46701234567`) or group
+   ids as that server lists them (`group.<id>`). **Test** sends a message now, with the target as saved, so you can
    try it before you commit.
 3. **Rules**: which events go to which targets:
    - the least severity;
@@ -146,6 +151,53 @@ while it fails. That alarm goes to the other targets, never to the one that
 failed. At most 1,000 events wait per target; beyond that the oldest go, and
 the next message says how many.
 
+### Setting up Signal
+
+Signal has no service for sending messages from programs, so Portitor sends
+through a signal-cli REST API server that you run on a host Portitor can
+reach (not on the firewall itself). The server is a Signal account like the
+app on a phone, and messages come from that account.
+
+1. **Run the server**, for example with Docker:
+
+   ```
+   docker run -d --name signal-api --restart=always -p 8080:8080 \
+     -v signal-cli:/home/.local/share/signal-cli \
+     -e MODE=normal bbernhard/signal-cli-rest-api
+   ```
+
+   It has no login of its own. Keep it on a trusted network, or put it
+   behind a proxy that only lets the firewall in.
+
+2. **Give it an account**, in one of two ways:
+   - *Link it to an existing Signal account* (easiest): open
+     `http://<server>:8080/v1/qrcodelink?device_name=portitor` in a browser,
+     and scan the QR code in the Signal app under **Settings → Linked
+     devices**. Messages then come from that phone's number.
+   - *Register a number of its own* (a spare SIM or landline):
+     `curl -X POST http://<server>:8080/v1/register/+46701234567`, then
+     `curl -X POST http://<server>:8080/v1/register/+46701234567/verify/<code>`
+     with the code Signal sends by SMS. Signal may ask for a captcha first;
+     the server's documentation explains how.
+
+3. **Find group ids**, if you want to send to a group the account is in:
+   `curl http://<server>:8080/v1/groups/+46701234567` lists them. Use the
+   `id` field, which starts with `group.`.
+
+4. **Try it** from the server:
+
+   ```
+   curl -X POST http://<server>:8080/v2/send -H 'Content-Type: application/json' \
+     -d '{"message":"test","number":"+46701234567","recipients":["+46709876543"]}'
+   ```
+
+5. **Add the target** in Portitor: Send by **Signal**, the server's URL
+   (`http://<server>:8080`), the account's number as From number, and the
+   recipients. Then click **Test**.
+
+A recipient who has never had a message from the account may see it under
+message requests first.
+
 Only events from after a rule exists are sent: nothing from before. The
 firewall cluster's active portitor-config sends; the secondary sends nothing
 while it is a copy.
@@ -156,7 +208,10 @@ In the CLI, in candidate mode:
 set / notifications mail-server relay server smtp.example.org from fw@example.org
 set / notifications target ops email mail-server relay
 set / notifications target ops email to [ ops@example.org ]
-set / notifications rule warnings target [ ops ]
+set / notifications target oncall signal url http://10.0.0.5:8080
+set / notifications target oncall signal number +46701234567
+set / notifications target oncall signal recipients [ +46709876543 ]
+set / notifications rule warnings target [ ops oncall ]
 commit now
 tools notifications target ops test
 ```

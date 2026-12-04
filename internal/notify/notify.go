@@ -40,6 +40,7 @@ type Target struct {
 	Name    string
 	Enabled bool
 	Email   *Email
+	Signal  *Signal
 }
 
 // Rule picks events for targets.

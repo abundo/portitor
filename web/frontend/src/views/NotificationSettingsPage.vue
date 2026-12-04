@@ -75,16 +75,36 @@ const mailDefaults = {
   from: '',
 }
 
-// ----- Targets. The email container's leaves are the form's email_*.
+// ----- Targets. The email and signal containers' leaves are the form's
+// email_* and signal_*; via picks which one the target has.
 const targetTree = treeApi(() => 'notifications/target')
 const flat = (t) => ({
   ...t,
+  via: t.signal ? 'signal' : 'email',
   email_mail_server: t.email?.mail_server ?? '',
   email_to: t.email?.to ?? [],
+  signal_url: t.signal?.url ?? '',
+  signal_number: t.signal?.number ?? '',
+  signal_recipients: t.signal?.recipients ?? [],
 })
 const nested = (r) => {
-  const { email_mail_server, email_to, ...rest } = r
-  return { ...rest, email: { mail_server: email_mail_server, to: email_to } }
+  const {
+    via,
+    email_mail_server,
+    email_to,
+    signal_url,
+    signal_number,
+    signal_recipients,
+    ...rest
+  } = r
+  // null removes the container the target doesn't use.
+  return via === 'signal'
+    ? {
+        ...rest,
+        email: null,
+        signal: { url: signal_url, number: signal_number, recipients: signal_recipients },
+      }
+    : { ...rest, email: { mail_server: email_mail_server, to: email_to } }
 }
 const targets = {
   ...targetTree,
@@ -102,11 +122,16 @@ async function loadNames() {
     // The selects are empty.
   }
 }
+const isSignal = (f) => f.via === 'signal'
 const targetColumns = [
   { key: 'name', label: 'Name' },
   { key: 'enabled', label: 'Enabled' },
-  { key: 'email_to', label: 'Email to', format: (t) => (t.email_to ?? []).join(', ') },
-  { key: 'email_mail_server', label: 'Mail server' },
+  { key: 'via', label: 'Send by', format: (t) => (isSignal(t) ? 'Signal' : 'Email') },
+  {
+    key: 'to',
+    label: 'To',
+    format: (t) => (isSignal(t) ? t.signal_recipients : (t.email_to ?? [])).join(', '),
+  },
   { key: 'description', label: 'Description' },
 ]
 const targetFields = [
@@ -114,20 +139,62 @@ const targetFields = [
   { key: 'enabled', label: 'Enabled', type: 'switch' },
   { key: 'description', label: 'Description' },
   {
+    key: 'via',
+    label: 'Send by',
+    type: 'select',
+    inline: false,
+    items: [
+      { label: 'Email', value: 'email' },
+      { label: 'Signal', value: 'signal' },
+    ],
+  },
+  {
     key: 'email_mail_server',
     label: 'Mail server',
     type: 'select',
     required: true,
+    show: (f) => !isSignal(f),
     items: () => mailServerNames.value.map((n) => ({ label: n, value: n })),
   },
-  { key: 'email_to', label: 'Email to', type: 'tags', placeholder: 'ops@example.org' },
+  {
+    key: 'email_to',
+    label: 'Email to',
+    type: 'tags',
+    placeholder: 'ops@example.org',
+    show: (f) => !isSignal(f),
+  },
+  {
+    key: 'signal_url',
+    label: 'signal-cli REST server',
+    required: true,
+    placeholder: 'http://10.0.0.5:8080',
+    show: isSignal,
+  },
+  {
+    key: 'signal_number',
+    label: 'From number',
+    required: true,
+    placeholder: '+46701234567',
+    show: isSignal,
+  },
+  {
+    key: 'signal_recipients',
+    label: 'Recipients',
+    type: 'tags',
+    placeholder: '+46701234567 or group.<id>',
+    show: isSignal,
+  },
 ]
 const targetDefaults = {
   name: '',
   enabled: true,
   description: '',
+  via: 'email',
   email_mail_server: '',
   email_to: [],
+  signal_url: '',
+  signal_number: '',
+  signal_recipients: [],
 }
 const testing = ref('')
 async function testTarget(t) {
@@ -348,7 +415,7 @@ async function save() {
     <template #targets>
       <CrudPage
         title="Targets"
-        description="Where notifications go: email now, Signal, Telegram and WhatsApp later. Test sends a message now, with the settings as saved (before a commit too)."
+        description="Where notifications go: email or Signal (through a signal-cli REST server you run). Test sends a message now, with the settings as saved (before a commit too)."
         :api="targets"
         :columns="targetColumns"
         :fields="targetFields"

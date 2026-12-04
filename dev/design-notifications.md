@@ -5,8 +5,8 @@
 
 Status: decisions N1-N7 made 2026-12-04 (see "Decisions" at the end). Phase 1
 built 2026-12-04 (see "As built"), not yet tested on the lab; phase 2's
-email built 2026-12-04 (see "As built, phase 2"); Signal, Telegram and
-WhatsApp not built.
+email and Signal built 2026-12-04 (see "As built, phase 2" and "As built,
+Signal"); Telegram and WhatsApp not built.
 
 ## Goal
 
@@ -281,3 +281,13 @@ Where this differs from the sections above, it holds.
   portitor-manager.
 - **N6** Toasts are not stored, except errors.
 - **N7** Targets in phase 2: email first, then Signal, Telegram, WhatsApp.
+
+### As built, Signal (2026-12-04)
+
+- `notifications target <name> signal { url number recipients }`, apart from
+  `email`: confcheck refuses a target with both. Sent through a signal-cli REST
+  API server (bbernhard/signal-cli-rest-api) the admin runs: `POST /v2/send`
+  `{message, number, recipients}` (`notify.SendSignal`), from portitor-config's
+  host, no redirect followed; the message is the mail's subject and body.
+  Numbers in E.164, groups as `group.<id>`. No login: the server has none of its
+  own; put it on a trusted network or behind a proxy.
