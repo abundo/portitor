@@ -7,7 +7,8 @@ Status: decisions D1-D6 made 2026-12-04 (see "Decisions" at the end). Phase 1
 (rendered files) built 2026-12-04 and tested on the lab's cluster; phase 2
 (packages, Portitor's files, acknowledge, the update hold) built 2026-12-04
 and tested on the lab's cluster: see "As built", which overrides the sections before it where they
-differ. Phases 3-4 not built; the SSH settings in Part 1 still need a lab test.
+differ. Phase 3 (hardening) built 2026-12-04 and tested on the lab's cluster: see
+"Hardening decisions". Phase 4 not built.
 
 ## Goal
 
@@ -382,6 +383,62 @@ needs no new configuration to work. Optional leaves in `system integrity`:
   (EBADF), so the marked directories are opened read-only; `dpkg --verify`
   of several packages fails as a whole when one was removed meanwhile, so the
   watch verifies one package at a time.
+
+## Hardening decisions
+
+Lynis 3.1.4 (hardening index 62, 255 tests) and OpenSCAP 1.4.2 with
+ssg-debian 0.1.76's Debian 12 ANSSI-BP-028 *intermediary* profile ran once on
+the lab's .2 (Debian 13, Portitor 1.1.0+, 2026-12-04). The Debian 12 content
+rates every rule "notapplicable" on Debian 13, so it ran in a private mount
+namespace with `/etc/debian_version` and `os-release` saying 12: 104 fail,
+88 pass, 27 not applicable. Each finding, kept or not:
+
+| Finding (tool) | Decision | Why |
+|---|---|---|
+| kptr_restrict, dmesg_restrict, ptrace_scope, unprivileged_bpf_disabled, bpf_jit_harden, perf_event_paranoid, sysrq, ldisc_autoload, randomize_va_space, mmap_min_addr (both) | kept | root is unaffected; nothing on a firewall needs them open |
+| protected_fifos=2 and the other fs.protected_*, suid_dumpable=0 (both) | kept | no cost |
+| accept/secure/send redirects off, accept_source_route off, v4 and v6, all and default (both) | kept | a router takes and sends none; VFs' namespaces don't inherit them (kernel defaults there) |
+| icmp_ignore_bogus_error_responses, tcp_rfc1337, tcp_syncookies (OpenSCAP) | kept | no cost |
+| ip_forward 0, rp_filter, arp_filter/arp_ignore, accept_ra*, autoconf, log_martians (both) | not kept | the agent's, per interface: forwarding is the point, RPF is in nftables, VRRP sets arp_ignore, the WAN may use SLAAC; martians flood the log |
+| drop_gratuitous_arp (OpenSCAP) | not kept | breaks a cluster's takeover |
+| route_localnet, ip_local_port_range, pid_max, perf limits (OpenSCAP) | not kept | defaults are right (route_localnet is 0) or no gain |
+| kernel.modules_disabled (Lynis) | not kept | the agent loads modules on demand (sit, jool, wireguard) |
+| panic_on_oops (OpenSCAP) | not kept | a single firewall rebooting on an oops is an outage |
+| dccp, rds, tipc (Lynis) | kept | modprobe `install /bin/false`; SCTP stays (rules match it) |
+| SSH: Kex, Ciphers, MACs, RequiredRSASize, MaxAuthTries 4, LoginGraceTime, LogLevel VERBOSE, no X11/agent/TCP forwarding (Lynis, D3) | kept | see "SSH settings"; drop-in `90-portitor.conf` |
+| SSH root login off (OpenSCAP) | not kept | portitor-manager may log in as root with a key; root by password is already refused (Debian's `prohibit-password`) |
+| SSH host keys | changed | RSA no longer offered; ECDSA P-256 kept, not P-384: Go's client prefers it, so it is what portitor-manager pinned |
+| /etc/ssh/sshd_config 0600, /etc/sudoers.d 0750 (OpenSCAP) | kept | no cost |
+| separate partitions, nodev/noexec /tmp (both) | not kept | the installer's layout; /tmp isn't a separate mount; can't be changed on installed firewalls |
+| GRUB password (both) | not kept | console access is physical access |
+| PAM pwquality, lockout, password ages, hashing rounds, umask 027 (both) | not kept | console users only; locking out the only admin is worse; yescrypt's default is fine |
+| sudo rules (ignore_dot, noexec, requiretty, ...) (OpenSCAP) | not kept | one admin user; Debian's defaults |
+| TMOUT, legal banner, root mail forwarding, user init file modes (both) | not kept | the organization's choice or no gain |
+| auditd, AIDE, process accounting, sysstat, malware scanner, debsums (both) | not kept | the integrity checks (Part 2) instead |
+| CPU mitigation and poisoning boot options (OpenSCAP) | not kept | kernel defaults mitigate; poisoning costs throughput; changing GRUB on installed firewalls needs a reboot |
+| compilers (Lynis) | not kept | dkms builds jool's module after a kernel upgrade |
+| fail2ban, needrestart, apt-listbugs/-changes, USB/firewire storage, automatic upgrades (Lynis) | not kept | Portitor's login limits, maintenance runs and reboots; USB carries backups |
+
+**As built**: `deploy/hardening/` (`90-portitor-hardening.conf` in
+`/etc/sysctl.d`, `90-portitor.conf` in `/etc/ssh/sshd_config.d`,
+`portitor-hardening-modules.conf` in `/etc/modprobe.d`), installed by
+install.py's `install_hardening` on every install and update (the ISO
+installs through install.py). It writes the sysctls to `/proc/sys` from its
+own file only (restarting systemd-sysctl would apply every file again over
+the agent's per-interface values), reloads sshd only when `sshd -t` accepts
+the drop-in (otherwise removes it and warns), and applies nothing in a chroot.
+`iso/hardening-test.sh` checks the running system (48 checks: the sysctls
+against the tree's file, `sshd -T`, a classical-only key exchange refused, the
+modules, the modes), run by `iso/test.sh` and `iso/test-update.sh`. Portitor's
+own SSH server (CLI, NETCONF) keeps x/crypto's defaults, ML-KEM first:
+x/crypto has no sntrup761, and ML-KEM alone would lock out OpenSSH 8.5 to 9.8
+(Ubuntu 22.04 and 24.04). User guide `docs/hardening.md`.
+
+**Lab** (2026-12-04): both hosts pass all 48; OpenSSH with ML-KEM and with
+sntrup761@openssh.com alone connect, curve25519 alone is refused; x/crypto's
+client (portitor-manager) connects and gets the ECDSA P-256 key; the cluster
+kept forwarding; the integrity check raised nothing for the hardening (the
+update holds it) and kept the audit tools installed by hand as a finding.
 
 ## Decisions
 

@@ -6,6 +6,28 @@
 The major changes in each release. A release's notes on GitHub are its section
 here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
 
+## Unreleased
+
+### New
+
+- **File integrity** (Dashboard, Admin → Settings → File integrity): each firewall
+  reports, once, a file changed by anything but Portitor or an update: the
+  configuration files Portitor writes (with the lines changed), Debian's packages'
+  files, Portitor's own files, and packages installed or removed by hand. Changes
+  are found within seconds, and alerts go to the journal (and on through Syslog).
+  A changed file can be written back with one click; an intended change to a
+  package can be accepted, with a comment.
+- **Hardening built in**: kernel and network settings, SSH and unused protocols are
+  hardened at installation and by every update. See the Help page's *Hardening*.
+
+### Changes to know about
+
+- **SSH needs a current client**: the firewall's SSH accepts post-quantum key
+  exchange only. OpenSSH 8.5 or later and PuTTY 0.78 or later connect; older
+  clients don't. The RSA host key is no longer offered, so a client that pinned it
+  asks once to accept the firewall's other key. portitor-manager is not affected.
+- SSH port, agent and X11 forwarding is off, and RSA user keys need 3072 bits.
+
 ## v1.1.0
 
 ### New

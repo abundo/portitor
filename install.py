@@ -638,6 +638,7 @@ def install_agent(host: Host, binary: Path, deploy: Path, version: str, assume_y
     mask_generators(host)
     host.systemctl("daemon-reload")
     install_apparmor(host, deploy)
+    install_hardening(host, deploy)
     if new_config:
         on = "" if host.local else f" (on {host.name})"
         log(f"==> portitor-agent is installed but not started. Next steps{on}:")
@@ -1034,6 +1035,66 @@ def install_apparmor(host: Host, deploy: Path) -> None:
         profile = f"{APPARMOR_DIR}/{src.name}"
         if active and host.exists(profile):
             host.run(f"apparmor_parser -r {shlex.quote(profile)}", check=False)
+
+
+# The hardening (dev/design-integrity.md, "Hardening decisions"), checked
+# by iso/hardening-test.sh: deploy/hardening's files, by where they go.
+HARDENING_FILES = {
+    "90-portitor-hardening.conf": "/etc/sysctl.d/90-portitor-hardening.conf",
+    "90-portitor.conf": "/etc/ssh/sshd_config.d/90-portitor.conf",
+    "portitor-hardening-modules.conf": "/etc/modprobe.d/portitor-hardening-modules.conf",
+}
+
+
+def sysctl_lines(text: str) -> list[tuple[str, str]]:
+    """The key = value lines of a sysctl.d file."""
+    out = []
+    for line in text.splitlines():
+        line = line.strip()
+        if line and not line.startswith(("#", ";")) and "=" in line:
+            key, value = (p.strip() for p in line.split("=", 1))
+            out.append((key, value))
+    return out
+
+
+def install_hardening(host: Host, deploy: Path) -> None:
+    """Install the hardening files and apply them now: the sysctls written
+    to /proc/sys from our file alone (systemd-sysctl would apply every file
+    again, over what the agent set per interface), sshd reloaded only when
+    sshd -t accepts its configuration (a drop-in it refuses is taken out
+    again, so a login is never lost). Nothing is applied in a chroot (the
+    installer ISO): the first boot does."""
+    src_dir = deploy / "hardening"
+    if not src_dir.is_dir():
+        return
+    live = host.exists("/proc/1/root/") and not host.dry_run and host.run(
+        "[ \"$(stat -c %d:%i /)\" = \"$(stat -c %d:%i /proc/1/root/.)\" ]", check=False, mutate=False, root=True
+    ).returncode == 0
+    for name, dest in HARDENING_FILES.items():
+        src = src_dir / name
+        if dest.startswith("/etc/ssh/") and not host.exists("/etc/ssh/sshd_config.d"):
+            continue
+        text = src.read_text(encoding="utf-8")
+        if host.read(dest, root=True) == text:
+            continue
+        host.put(src, dest, "0644" if not dest.startswith("/etc/ssh/") else "0600")
+        if not live:
+            continue
+        if dest.startswith("/etc/sysctl.d/"):
+            for key, value in sysctl_lines(text):
+                path = "/proc/sys/" + key.replace(".", "/")
+                host.run(f"[ ! -w {shlex.quote(path)} ] || echo {shlex.quote(value)} > {shlex.quote(path)}",
+                         desc=f"sysctl {key}={value}", check=False)
+        elif dest.startswith("/etc/ssh/"):
+            if host.run("sshd -t", check=False, root=True, mutate=False).returncode != 0:
+                host.run(f"rm -f {shlex.quote(dest)}", desc=f"rm {dest} (sshd -t refused it)")
+                warn(f"{host}: sshd refused {dest}; left out, the SSH settings are not hardened")
+                continue
+            host.run("systemctl reload ssh 2>/dev/null || systemctl reload sshd", desc="systemctl reload ssh", check=False)
+    # Permissions the hardening asks for.
+    host.run("[ ! -d /etc/sudoers.d ] || chmod 0750 /etc/sudoers.d; "
+             "[ ! -f /etc/ssh/sshd_config ] || chmod 0600 /etc/ssh/sshd_config",
+             desc="chmod 0750 /etc/sudoers.d, 0600 /etc/ssh/sshd_config", check=False)
 
 
 def install_web(host: Host, binary: Path, deploy: Path, version: str, assume_yes: bool) -> None:

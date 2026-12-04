@@ -955,6 +955,13 @@ the certificate portitor-config serves, chosen under Settings
   periodic checks are its safety net (a lost-events overflow runs them now). A
   file install.py installs
   outside those globs, or a package it installs outside an update, is a finding.
+- **Hardening** (`deploy/hardening/`, install.py's `install_hardening`; decisions in
+  `dev/design-integrity.md`, "Hardening decisions"; user guide `docs/hardening.md`):
+  sysctls, an sshd drop-in (post-quantum key exchange only) and blocked modules,
+  applied on every install and update. A change to them changes
+  `iso/hardening-test.sh` (run by `iso/test.sh` and `test-update.sh`) and the
+  guide with it. Network sysctls the agent sets per interface (forwarding, RPF,
+  ARP, RAs) never go in the file.
 - **Updates from the GUI** (`internal/agent/system.go`): the Debian upgrade and the
   Portitor update run as transient systemd units (`systemd-run`), never as children
   of the agent, because the update restarts the agent. The release tag is checked

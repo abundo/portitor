@@ -170,6 +170,20 @@ units() {
 	return 0
 }
 
+# hardening: Portitor's hardening as it runs (iso/hardening-test.sh, with
+# this tree's sysctl file as what is expected).
+hardening() {
+	log "Hardening (iso/hardening-test.sh)"
+	guest --put iso/hardening-test.sh /root/hardening-test.sh &&
+		guest --put deploy/hardening/90-portitor-hardening.conf /root/hardening-expected.conf || { fail "copy the hardening test"; return; }
+	if guest sh /root/hardening-test.sh /root/hardening-expected.conf >"$DIR/hardening-test.log" 2>&1; then
+		echo "ok    hardening ($(grep -c '^ok' "$DIR/hardening-test.log") checks)"
+	else
+		fail "hardening (all of it in $DIR/hardening-test.log)"
+		grep '^FAIL' "$DIR/hardening-test.log" | sed 's/^/      /' >&2
+	fi
+}
+
 log "Checking $from"
 units
 login && {
@@ -229,6 +243,7 @@ login && {
 	update_check "$to"
 	deploy "$to"
 }
+hardening
 
 if ((failed)); then
 	log "FAILED (logs in $DIR/)"
