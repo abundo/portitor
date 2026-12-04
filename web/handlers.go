@@ -510,6 +510,10 @@ func (s *Server) handlePutSettings(c *echo.Context) error {
 		MaintenanceSchedule *string `json:"maintenance_schedule"`
 		MaintenanceReboot   *string `json:"maintenance_reboot"`
 		MaintenanceReleases *string `json:"maintenance_releases"`
+		// The agents' checks of their files (fwconfig.Integrity).
+		IntegrityCheck           *bool `json:"integrity_check"`
+		IntegrityRenderedMinutes *int  `json:"integrity_rendered_minutes"`
+		IntegrityPackageHours    *int  `json:"integrity_package_hours"`
 		// WebCertificate: absent keeps, null clears.
 		WebCertificate optional[certRef] `json:"web_certificate"`
 	}
@@ -541,6 +545,9 @@ func (s *Server) handlePutSettings(c *echo.Context) error {
 	putLeaf(leaves, "maintenance-schedule", req.MaintenanceSchedule)
 	putLeaf(leaves, "maintenance-reboot", req.MaintenanceReboot)
 	putLeaf(leaves, "maintenance-releases", req.MaintenanceReleases)
+	putLeaf(leaves, "integrity-check", req.IntegrityCheck)
+	putLeaf(leaves, "integrity-rendered-minutes", req.IntegrityRenderedMinutes)
+	putLeaf(leaves, "integrity-package-hours", req.IntegrityPackageHours)
 	if len(leaves) > 0 {
 		body, err := json.Marshal(leaves)
 		if err != nil {

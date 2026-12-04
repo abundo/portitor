@@ -144,6 +144,43 @@ func (a *Agent) routes() *http.ServeMux {
 	mux.HandleFunc("GET /v1/syslog", func(w http.ResponseWriter, r *http.Request) {
 		writeJSONResponse(w, http.StatusOK, a.Syslog(r.Context()))
 	})
+	mux.HandleFunc("GET /v1/integrity", func(w http.ResponseWriter, r *http.Request) {
+		writeJSONResponse(w, http.StatusOK, a.Integrity())
+	})
+	mux.HandleFunc("POST /v1/integrity/reapply", func(w http.ResponseWriter, r *http.Request) {
+		if err := a.ReapplyIntegrity(context.WithoutCancel(r.Context())); err != nil {
+			writeError(w, http.StatusConflict, err)
+			return
+		}
+		writeJSONResponse(w, http.StatusOK, a.Integrity())
+	})
+	mux.HandleFunc("POST /v1/integrity/acknowledge", func(w http.ResponseWriter, r *http.Request) {
+		var req agentapi.IntegrityAcknowledge
+		if !decode(w, r, &req) {
+			return
+		}
+		if req.User == "" {
+			req.User = r.RemoteAddr
+		}
+		if err := a.IntegrityAcknowledge(req); err != nil {
+			status := http.StatusConflict
+			var nf errNotFound
+			if errors.As(err, &nf) {
+				status = http.StatusNotFound
+			}
+			writeError(w, status, err)
+			return
+		}
+		writeJSONResponse(w, http.StatusOK, a.Integrity())
+	})
+	mux.HandleFunc("POST /v1/integrity/update-begin", func(w http.ResponseWriter, r *http.Request) {
+		a.IntegrityUpdateBegin(r.Context())
+		writeJSONResponse(w, http.StatusOK, a.Integrity())
+	})
+	mux.HandleFunc("POST /v1/integrity/update-end", func(w http.ResponseWriter, r *http.Request) {
+		a.IntegrityUpdateEnd(r.Context())
+		writeJSONResponse(w, http.StatusOK, a.Integrity())
+	})
 	mux.HandleFunc("GET /v1/nat64", func(w http.ResponseWriter, r *http.Request) {
 		writeJSONResponse(w, http.StatusOK, a.NAT64(r.Context()))
 	})
@@ -507,6 +544,9 @@ var localWrites = map[string]bool{
 	"/v1/connections/flush":      true,
 	"/v1/ha/vote":                true,
 	"/v1/ha/switchover":          true,
+	// install.py, around an update run from the shell.
+	"/v1/integrity/update-begin": true,
+	"/v1/integrity/update-end":   true,
 }
 
 // localHandler serves the API's GET routes and localWrites, without the

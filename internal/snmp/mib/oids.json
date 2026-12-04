@@ -40,6 +40,8 @@
     "/system/clusters": 69,
     "/system/clusters/checks": 70,
     "/system/host/disks": 35,
+    "/system/integrity": 75,
+    "/system/integrity-acknowledged": 76,
     "/virtual-firewall": 3,
     "/virtual-firewall/state/bfd/peers": 24,
     "/virtual-firewall/state/bgp": 14,
@@ -484,6 +486,22 @@
     "/system/host/disks/mount": 1,
     "/system/host/disks/total": 2,
     "/system/host/disks/used": 4
+  },
+  "/system/integrity": {
+    "/system/integrity/class": 3,
+    "/system/integrity/detail": 6,
+    "/system/integrity/firewall": 1,
+    "/system/integrity/first-seen": 5,
+    "/system/integrity/kind": 4,
+    "/system/integrity/path": 2
+  },
+  "/system/integrity-acknowledged": {
+    "/system/integrity-acknowledged/comment": 6,
+    "/system/integrity-acknowledged/firewall": 1,
+    "/system/integrity-acknowledged/path": 2,
+    "/system/integrity-acknowledged/sha256": 3,
+    "/system/integrity-acknowledged/time": 5,
+    "/system/integrity-acknowledged/user": 4
   },
   "/virtual-firewall": {
     "/virtual-firewall/name": 1,

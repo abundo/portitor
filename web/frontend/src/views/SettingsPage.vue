@@ -27,6 +27,9 @@ const settings = reactive({
   web_cert: NONE,
   virtual_firewalls: false,
   totp_default: false,
+  integrity_check: true,
+  integrity_rendered_minutes: 5,
+  integrity_package_hours: 24,
 })
 const settingsForm = usePageForm(settings)
 const webTLS = ref(false)
@@ -76,6 +79,8 @@ async function saveSettings() {
       capture_rate_kbps: Number(settings.capture_rate_kbps),
       keep_deployments: Number(settings.keep_deployments),
       keep_deployment_days: Number(settings.keep_deployment_days),
+      integrity_rendered_minutes: Number(settings.integrity_rendered_minutes),
+      integrity_package_hours: Number(settings.integrity_package_hours),
       web_certificate: certRef(web_cert),
     })
     settings.web_cert = certValue(s.web_certificate)
@@ -177,6 +182,44 @@ async function saveSettings() {
             :label="`connected to ${deploy.status.hostname}`"
           />
         </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="mb-1 text-lg font-semibold">File integrity</div>
+      <p class="mb-4 text-sm text-muted">
+        Each firewall's agent checks the files it wrote (configuration files, rulesets) against what
+        it last wrote, and the Debian packages' files, Portitor's own files and the installed
+        packages against how the last update left them. It reports a change made by anything else
+        once, on the Dashboard and in the journal, which Services → Syslog forwards.
+      </p>
+      <div class="space-y-3">
+        <UFormField label="Check the files" help="Off: no checks, and no findings.">
+          <USwitch v-model="settings.integrity_check" />
+        </UFormField>
+        <UFormField label="Check written files every (minutes)" help="1 to 1440.">
+          <UInput
+            v-model="settings.integrity_rendered_minutes"
+            type="number"
+            min="1"
+            max="1440"
+            class="w-40"
+            :disabled="!settings.integrity_check"
+          />
+        </UFormField>
+        <UFormField
+          label="Check packages every (hours)"
+          help="1 to 168. Reads every packaged file, at low priority. A changed file is checked within seconds anyway; this catches what happened while the agent wasn't watching."
+        >
+          <UInput
+            v-model="settings.integrity_package_hours"
+            type="number"
+            min="1"
+            max="168"
+            class="w-40"
+            :disabled="!settings.integrity_check"
+          />
+        </UFormField>
       </div>
     </div>
 

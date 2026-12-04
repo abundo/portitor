@@ -4102,6 +4102,154 @@ ptSystemClustersChecksMessage OBJECT-TYPE
         "/system/clusters/checks/message"
     ::= { ptSystemClustersChecksEntry 4 }
 
+ptSystemIntegrityTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtSystemIntegrityEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The files a firewall's agent wrote that differ now from what it wrote: changed by something else (Settings' integrity-check). A firewall's reapply action writes them back. For those who read everything. (/system/integrity)"
+    ::= { portitorMIB 75 }
+
+ptSystemIntegrityEntry OBJECT-TYPE
+    SYNTAX PtSystemIntegrityEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /system/integrity."
+    INDEX { ptSystemIntegrityFirewall, ptSystemIntegrityPath }
+    ::= { ptSystemIntegrityTable 1 }
+
+PtSystemIntegrityEntry ::= SEQUENCE {
+    ptSystemIntegrityFirewall DisplayString,
+    ptSystemIntegrityPath DisplayString,
+    ptSystemIntegrityClass DisplayString,
+    ptSystemIntegrityKind DisplayString,
+    ptSystemIntegrityFirstSeen DisplayString,
+    ptSystemIntegrityDetail DisplayString
+}
+
+ptSystemIntegrityFirewall OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/integrity/firewall"
+    ::= { ptSystemIntegrityEntry 1 }
+
+ptSystemIntegrityPath OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/integrity/path"
+    ::= { ptSystemIntegrityEntry 2 }
+
+ptSystemIntegrityClass OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "What the file is compared with: rendered (what the agent's last apply wrote), packaged (its Debian package's checksum), portitor (Portitor's files as the last update left them) or packages (the installed packages, path packages). (/system/integrity/class)"
+    ::= { ptSystemIntegrityEntry 3 }
+
+ptSystemIntegrityKind OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "modified, missing, mode, or changed (packages). (/system/integrity/kind)"
+    ::= { ptSystemIntegrityEntry 4 }
+
+ptSystemIntegrityFirstSeen OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/system/integrity/first-seen"
+    ::= { ptSystemIntegrityEntry 5 }
+
+ptSystemIntegrityDetail OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "How it differs: a unified diff, or the expected and found checksum or mode (a file with a secret). (/system/integrity/detail)"
+    ::= { ptSystemIntegrityEntry 6 }
+
+ptSystemIntegrityAcknowledgedTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtSystemIntegrityAcknowledgedEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The Debian packages' files whose change was accepted as intended (the firewall's acknowledge action, or an update's end): quiet until the file changes again. (/system/integrity-acknowledged)"
+    ::= { portitorMIB 76 }
+
+ptSystemIntegrityAcknowledgedEntry OBJECT-TYPE
+    SYNTAX PtSystemIntegrityAcknowledgedEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /system/integrity-acknowledged."
+    INDEX { ptSystemIntegrityAcknowledgedFirewall, ptSystemIntegrityAcknowledgedPath }
+    ::= { ptSystemIntegrityAcknowledgedTable 1 }
+
+PtSystemIntegrityAcknowledgedEntry ::= SEQUENCE {
+    ptSystemIntegrityAcknowledgedFirewall DisplayString,
+    ptSystemIntegrityAcknowledgedPath DisplayString,
+    ptSystemIntegrityAcknowledgedSha256 DisplayString,
+    ptSystemIntegrityAcknowledgedUser DisplayString,
+    ptSystemIntegrityAcknowledgedTime DisplayString,
+    ptSystemIntegrityAcknowledgedComment DisplayString
+}
+
+ptSystemIntegrityAcknowledgedFirewall OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/integrity-acknowledged/firewall"
+    ::= { ptSystemIntegrityAcknowledgedEntry 1 }
+
+ptSystemIntegrityAcknowledgedPath OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/integrity-acknowledged/path"
+    ::= { ptSystemIntegrityAcknowledgedEntry 2 }
+
+ptSystemIntegrityAcknowledgedSha256 OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The file's checksum as accepted; empty for a missing file. (/system/integrity-acknowledged/sha256)"
+    ::= { ptSystemIntegrityAcknowledgedEntry 3 }
+
+ptSystemIntegrityAcknowledgedUser OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Who accepted it; update for an update's end. (/system/integrity-acknowledged/user)"
+    ::= { ptSystemIntegrityAcknowledgedEntry 4 }
+
+ptSystemIntegrityAcknowledgedTime OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/system/integrity-acknowledged/time"
+    ::= { ptSystemIntegrityAcknowledgedEntry 5 }
+
+ptSystemIntegrityAcknowledgedComment OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/system/integrity-acknowledged/comment"
+    ::= { ptSystemIntegrityAcknowledgedEntry 6 }
+
 ptInterfacesTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtInterfacesEntry
     MAX-ACCESS not-accessible
@@ -7521,6 +7669,14 @@ ptStateGroup OBJECT-GROUP
         ptSystemClustersFailoverReady,
         ptSystemClustersChecksStatus,
         ptSystemClustersChecksMessage,
+        ptSystemIntegrityClass,
+        ptSystemIntegrityKind,
+        ptSystemIntegrityFirstSeen,
+        ptSystemIntegrityDetail,
+        ptSystemIntegrityAcknowledgedSha256,
+        ptSystemIntegrityAcknowledgedUser,
+        ptSystemIntegrityAcknowledgedTime,
+        ptSystemIntegrityAcknowledgedComment,
         ptInterfacesKind,
         ptInterfacesState,
         ptInterfacesMtu,

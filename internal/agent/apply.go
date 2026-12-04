@@ -482,6 +482,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	d := doc
 	a.applied = &d
 	a.lastApply = time.Now()
+	a.integ.setInterval(d.Integrity.RenderedInterval(), d.Integrity.PackageInterval())
 	a.reconcileIPLists(&d)
 	a.reconcileDNSBlocklists(&d)
 	a.reconcileIDSRuleset(&d)
@@ -529,6 +530,7 @@ func (a *Agent) writeBundle(b *render.Bundle) (map[string]bool, error) {
 			changed[f.Path] = true
 		}
 	}
+	a.integ.keepOnly(keep)
 	// Stale WireGuard configs hold private keys: remove them. In the
 	// standard directory, only ours: the sysadmin may keep wg-quick's there.
 	matches, _ := filepath.Glob(filepath.Join(a.cfg.Paths.EtcDir, "instances", "*", "wireguard", "*.conf"))
@@ -549,7 +551,18 @@ func (a *Agent) writeBundle(b *render.Bundle) (map[string]bool, error) {
 func (a *Agent) writeFile(f render.File) (bool, error) {
 	old, err := os.ReadFile(f.Path)
 	if err == nil && bytes.Equal(old, []byte(f.Content)) {
+		// The same content: the mode is put right too, so the integrity
+		// check's mode finding is resolved by an apply as well.
+		if st, serr := os.Stat(f.Path); serr == nil && st.Mode().Perm() != f.Mode.Perm() && !a.cfg.DryRun {
+			if err := os.Chmod(f.Path, f.Mode); err != nil {
+				return false, err
+			}
+		}
+		a.integ.wrote(f, old)
 		return false, nil
+	}
+	if err != nil {
+		old = nil
 	}
 	if a.cfg.DryRun {
 		a.log.Infof("dry-run: would write %s (%d bytes)", f.Path, len(f.Content))
@@ -568,6 +581,7 @@ func (a *Agent) writeFile(f render.File) (bool, error) {
 	if err := atomicWrite(f.Path, []byte(f.Content), f.Mode); err != nil {
 		return false, err
 	}
+	a.integ.wrote(f, old)
 	a.log.Infof("wrote %s", f.Path)
 	return true, nil
 }

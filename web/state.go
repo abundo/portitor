@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/abundo/portitor/internal/agentapi"
 	"github.com/abundo/portitor/internal/datastore"
@@ -90,6 +91,25 @@ func (s *Server) stateTree(ctx context.Context, u *models.User) (*datastore.Tree
 				svcs = append(svcs, map[string]string{"name": name, "state": in.Services[name]})
 			}
 			datastore.FillList(n, "services", svcs)
+		}
+	}
+	var integ struct {
+		Firewalls []firewallIntegrity `json:"firewalls"`
+	}
+	if get("/api/agent/integrity", &integ) {
+		sys := root.AddContainer(root.S.Child("system"))
+		for _, fw := range integ.Firewalls {
+			if fw.IntegrityResponse == nil {
+				continue
+			}
+			for _, f := range fw.Findings {
+				datastore.FillList(sys, "integrity", []map[string]any{{"firewall": fw.Firewall, "path": f.Path,
+					"class": f.Class, "kind": f.Kind, "first_seen": f.FirstSeen.UTC().Format(time.RFC3339), "detail": f.Detail}})
+			}
+			for _, a := range fw.Acknowledged {
+				datastore.FillList(sys, "integrity-acknowledged", []map[string]any{{"firewall": fw.Firewall, "path": a.Path,
+					"sha256": a.SHA256, "user": a.User, "time": a.Time.UTC().Format(time.RFC3339), "comment": a.Comment}})
+			}
 		}
 	}
 	var leases agentapi.LeasesResponse

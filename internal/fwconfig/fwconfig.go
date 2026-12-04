@@ -40,6 +40,9 @@ type Document struct {
 	// IDSRuleset is the rules every instance's IDS uses (ids.go); set
 	// when an instance has one.
 	IDSRuleset *IDSRuleset `json:"ids_ruleset,omitempty"`
+	// Integrity is how the agent checks the firewall's files
+	// (integrity.go); nil: on, with the defaults.
+	Integrity *Integrity `json:"integrity,omitempty"`
 }
 
 type Instance struct {

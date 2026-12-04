@@ -132,6 +132,25 @@ submodule portitor-state {
             leaf id { type int64; description "The run, its start in Unix seconds."; }
           }
         }
+        action reapply {
+          px:action "operation";
+          description "Applies the firewall's running configuration again, which writes every file its agent renders back as it should be: the fix for an integrity finding (system integrity) of a file that was changed. Global admins only.";
+          output {
+            leaf files { type int32; description "The files the integrity check covers."; }
+            leaf findings { type int32; description "The findings left."; }
+          }
+        }
+        action acknowledge {
+          px:action "operation";
+          description "Accepts a change the integrity check found (system integrity) as intended: a Debian package's file (quiet until the file changes again), one of Portitor's files or the installed packages (what is there now becomes the baseline). A changed rendered file can't be acknowledged: reapply writes it back. Global admins only.";
+          input {
+            leaf path { type string; mandatory true; description "The finding's path (packages for the installed packages)."; }
+            leaf comment { type string; description "Why the change is intended; kept with it and in the journal."; }
+          }
+          output {
+            leaf findings { type int32; description "The findings left."; }
+          }
+        }
         action upgrade-status {
           px:action "view";
           description "The latest maintenance run: its state, each firewall's step and its log.";
@@ -235,6 +254,26 @@ submodule portitor-state {
           leaf status { type string; description "ok, warn or fail."; }
           leaf message { type string; }
         }
+      }
+      list integrity { config false;
+        key "firewall path";
+        description "The files a firewall's agent wrote that differ now from what it wrote: changed by something else (Settings' integrity-check). A firewall's reapply action writes them back. For those who read everything.";
+        leaf firewall { type string; }
+        leaf path { type string; }
+        leaf class { type string; description "What the file is compared with: rendered (what the agent's last apply wrote), packaged (its Debian package's checksum), portitor (Portitor's files as the last update left them) or packages (the installed packages, path packages)."; }
+        leaf kind { type string; description "modified, missing, mode, or changed (packages)."; }
+        leaf first-seen { type string; }
+        leaf detail { type string; description "How it differs: a unified diff, or the expected and found checksum or mode (a file with a secret)."; }
+      }
+      list integrity-acknowledged { config false;
+        key "firewall path";
+        description "The Debian packages' files whose change was accepted as intended (the firewall's acknowledge action, or an update's end): quiet until the file changes again.";
+        leaf firewall { type string; }
+        leaf path { type string; }
+        leaf sha256 { type string; description "The file's checksum as accepted; empty for a missing file."; }
+        leaf user { type string; description "Who accepted it; update for an update's end."; }
+        leaf time { type string; }
+        leaf comment { type string; }
       }
       leaf-list errors { config false; type string; description "What could not be read just now (an agent that doesn't answer)."; }
     }

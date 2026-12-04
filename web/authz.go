@@ -50,6 +50,7 @@ var routePolicy = map[string]routeLevel{
 	"GET /api/system":                       readsEverything,
 	"GET /api/agent/logs":                   readsEverything,
 	"GET /api/agent/syslog":                 readsEverything,
+	"GET /api/agent/integrity":              readsEverything,
 	"GET /api/firewalls":                    readsEverything,
 	"GET /api/firewalls/:id":                readsEverything,
 	"GET /api/firewalls/:id/witness":        readsEverything,

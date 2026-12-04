@@ -56,10 +56,12 @@ type Agent struct {
 	// ids keeps the IDS ruleset current; idsLog the IDS alerts.
 	ids    *idsRuleset
 	idsLog *idsAlerts
-	tasks  *scheduler
-	sys    *systemManager
-	ha     *haManager
-	gate   *gate
+	// integ checks the rendered files against what was written (integrity.go).
+	integ *integrity
+	tasks *scheduler
+	sys   *systemManager
+	ha    *haManager
+	gate  *gate
 	// ddnsWant and tbWant are the applied DNS update clients and tunnel
 	// broker accounts, which run on the active HA host only
 	// (reconcileActive).
@@ -116,6 +118,8 @@ func New(cfg *Config) *Agent {
 	a.ids = newIDSRuleset()
 	a.idsLog = newIDSAlerts(cfg.DryRun)
 	a.tasks = newScheduler(a.runTask)
+	a.integ = newIntegrity(filepath.Join(cfg.Paths.StateDir, "integrity-rendered.json"),
+		filepath.Join(cfg.Paths.StateDir, "integrity-baseline.json"), cfg.DryRun)
 	// Updates and background work have runners of their own: their
 	// commands are not part of an apply's log.
 	if cfg.DryRun {
@@ -125,6 +129,8 @@ func New(cfg *Config) *Agent {
 		a.sys = newSystemManager(&ExecRunner{})
 		a.bg = &ExecRunner{}
 	}
+	a.integ.updateJob = a.sys.upgradeJob
+	a.sys.beforeUpgrade = a.integ.preUpdateCheck
 	a.certs = newCertManager(cfg.DryRun, cfg.Paths, a.bg)
 	a.proxies = newACMEProxyManager(cfg.DryRun, cfg.Paths, a.certs)
 	a.vpnAuth = newVPNAuth()
@@ -174,6 +180,11 @@ func (a *Agent) Start(ctx context.Context) error {
 	go func() {
 		defer a.bgDone.Done()
 		a.ipsecCertLoop(bgCtx)
+	}()
+	a.bgDone.Add(1)
+	go func() {
+		defer a.bgDone.Done()
+		a.integrityLoop(bgCtx)
 	}()
 
 	a.mu.Lock()
@@ -478,6 +489,7 @@ func (a *Agent) onDHCPChange(instance string) {
 			}
 		}
 	}
+	a.integ.save()
 	a.log.Take()
 }
 

@@ -582,3 +582,29 @@ func TestBuildApps(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// The integrity checks' settings reach the document only when they are not
+// the defaults, so an unchanged configuration builds the same document.
+func TestBuildIntegrity(t *testing.T) {
+	db := testDB(t)
+	mustCreate(t, db, &models.Instance{Name: "main", IsDefault: true, FirewallID: 1})
+	doc, err := Build(input(t, db), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if doc.Integrity != nil {
+		t.Errorf("defaults: %+v", doc.Integrity)
+	}
+	mustJSON(t, db, "settings", `{"integrity-rendered-minutes": 15}`)
+	if doc, err = Build(input(t, db), 2); err != nil || doc.Integrity == nil || doc.Integrity.RenderedMinutes != 15 || doc.Integrity.Off {
+		t.Errorf("15 minutes: %+v %v", doc.Integrity, err)
+	}
+	mustJSON(t, db, "settings", `{"integrity-package-hours": 12}`)
+	if doc, err = Build(input(t, db), 3); err != nil || doc.Integrity == nil || doc.Integrity.PackageHours != 12 {
+		t.Errorf("12 hours: %+v %v", doc.Integrity, err)
+	}
+	mustJSON(t, db, "settings", `{"integrity-check": false}`)
+	if doc, err = Build(input(t, db), 3); err != nil || doc.Integrity == nil || !doc.Integrity.Off {
+		t.Errorf("off: %+v %v", doc.Integrity, err)
+	}
+}

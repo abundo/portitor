@@ -396,6 +396,11 @@ type Settings struct {
 	MaintenanceSchedule string `json:"maintenance_schedule"`
 	MaintenanceReboot   string `json:"maintenance_reboot"`
 	MaintenanceReleases string `json:"maintenance_releases"`
+	// IntegrityCheck and IntegrityRenderedMinutes: whether and how often
+	// the agents check the files they wrote (fwconfig.Integrity).
+	IntegrityCheck           bool `json:"integrity_check"`
+	IntegrityRenderedMinutes int  `json:"integrity_rendered_minutes"`
+	IntegrityPackageHours    int  `json:"integrity_package_hours"`
 	// LastCommit numbers the commits: the Revert snapshots and
 	// Deployment.CommitID.
 	LastCommit int64     `json:"last_commit"`

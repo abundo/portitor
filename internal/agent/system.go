@@ -48,6 +48,10 @@ var releaseTag = regexp.MustCompile(`^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$
 type systemManager struct {
 	run       Runner
 	installer string
+	// beforeUpgrade runs before the Debian upgrade starts: the integrity
+	// check of the packages, so the upgrade doesn't absorb a change made
+	// since the last one.
+	beforeUpgrade func(ctx context.Context)
 
 	mu       sync.Mutex
 	check    agentapi.SystemJob
@@ -113,6 +117,9 @@ func (m *systemManager) Start(ctx context.Context, req agentapi.SystemJobRequest
 		go m.runCheck(context.WithoutCancel(ctx))
 		return nil
 	case agentapi.JobUpgrade:
+		if m.beforeUpgrade != nil {
+			m.beforeUpgrade(ctx)
+		}
 		return m.startUnit(ctx, upgradeUnit, "Portitor: upgrade Debian packages", "/bin/sh", "-c", aptUpgrade)
 	case agentapi.JobUpdate:
 		if !releaseTag.MatchString(req.Release) {

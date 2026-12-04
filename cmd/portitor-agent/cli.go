@@ -430,6 +430,26 @@ func addActions(root *cobra.Command, client func() *agentclient.Client, instance
 	haReq.AddCommand(haActive, haSwitchover)
 	request.AddCommand(haReq)
 
+	// install.py's, around an update run from the shell (the integrity
+	// checks hold, and take what the update changed as the baseline).
+	integ := &cobra.Command{Use: "integrity", Short: "The integrity checks", Hidden: true}
+	for _, step := range []struct{ use, short string }{
+		{"update-begin", "An update starts: the package checks wait"},
+		{"update-end", "The update ended: what it changed is the new baseline"},
+	} {
+		integ.AddCommand(&cobra.Command{
+			Use:   step.use,
+			Short: step.short,
+			Args:  cobra.NoArgs,
+			RunE: func(cmd *cobra.Command, args []string) error {
+				return call(cmd, func(ctx context.Context, c *agentclient.Client) error {
+					return c.IntegrityUpdate(ctx, step.use)
+				})
+			},
+		})
+	}
+	request.AddCommand(integ)
+
 	clear := &cobra.Command{Use: "clear", Short: "Clear state", GroupID: "state"}
 	root.AddCommand(clear)
 	clear.AddCommand(&cobra.Command{

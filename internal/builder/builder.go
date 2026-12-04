@@ -1044,6 +1044,19 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 		}
 		doc.Instances = append(doc.Instances, in)
 	}
+	// The integrity checks' settings, left out at their defaults (on, every
+	// DefaultIntegrityRenderedMinutes), so the document stays the same.
+	ig := fwconfig.Integrity{Off: !d.Settings.IntegrityCheck, RenderedMinutes: d.Settings.IntegrityRenderedMinutes,
+		PackageHours: d.Settings.IntegrityPackageHours}
+	if ig.RenderedMinutes == fwconfig.DefaultIntegrityRenderedMinutes {
+		ig.RenderedMinutes = 0
+	}
+	if ig.PackageHours == fwconfig.DefaultIntegrityPackageHours {
+		ig.PackageHours = 0
+	}
+	if ig != (fwconfig.Integrity{}) {
+		doc.Integrity = &ig
+	}
 	// The firewall's IDS ruleset (the host's settings), when one of its
 	// virtual firewalls has an IDS; set before an instance admin's
 	// partial build returns, whose instances may have the first one.

@@ -126,6 +126,8 @@ export const api = {
   // rsyslog and the journal of a firewall (firewall_id).
   agentSyslog: (firewallId) =>
     http.get('/agent/syslog', { params: { firewall_id: firewallId } }).then((r) => r.data),
+  // Every firewall's integrity checks of the files its agent wrote.
+  agentIntegrity: () => http.get('/agent/integrity').then((r) => r.data),
   agentNat64: () => http.get('/agent/nat64').then((r) => r.data),
   agentOpenvpn: () => http.get('/agent/openvpn').then((r) => r.data),
   agentIpsec: () => http.get('/agent/ipsec').then((r) => r.data),

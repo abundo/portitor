@@ -70,7 +70,10 @@ const TOPICS = [
     children: ['install', 'first-firewall', 'vpn', 'backup', 'updates', 'troubleshooting'],
   },
   { label: 'Firewall clusters', children: ['cluster', 'cluster-runbook'] },
-  { label: 'Using Portitor', children: ['gui', 'portitor-manager', 'cli', 'directory'] },
+  {
+    label: 'Using Portitor',
+    children: ['gui', 'portitor-manager', 'cli', 'directory', 'integrity'],
+  },
   { label: 'Firewall', children: ['rules', 'shaping', 'crowdsec', 'blocklists', 'ids'] },
   { label: 'VPN', children: ['openvpn', 'ipsec', 'tunnels'] },
   { label: 'Services', children: ['certificates', 'dns-blocklists', 'ntp', 'snmp', 'syslog'] },

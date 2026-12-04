@@ -932,6 +932,29 @@ the certificate portitor-config serves, chosen under Settings
 - **Data directory:** portitor-config refuses to run as root against a data
   directory owned by another user (`CheckDataDir`); root would leave root-owned files.
   Scripts run it as the service user (`runuser -u portitor --`); run as root against such a directory it runs itself again as the owner (`runAsOwner`, before `CheckDataDir`).
+- **File integrity** (`internal/agent/integrity.go`, `web/integrity.go`; design
+  `dev/design-integrity.md`): every file the agent writes through `writeFile` is
+  recorded by checksum and mode (`<state_dir>/integrity-rendered.json`) and
+  checked against that, never against a fresh render, so a new release that
+  renders differently raises nothing. A rendered file written outside
+  `writeFile` would be reported as changed; a file a daemon rewrites itself
+  must not be in the `Bundle`. Findings are alerted once, in the journal as
+  `portitor-integrity`; nothing is written back but by the firewall's
+  `reapply` action or a commit. The package checks (`integrity_pkg.go`, every
+  `integrity-package-hours`): `dpkg --verify` (the rendered files left out),
+  Portitor's own files (`portitorGlobs`) and `dpkg-query -W`, against
+  `<state_dir>/integrity-baseline.json`, taken at the first check and at an
+  update's end (install.py's `portitor request integrity update-begin`/`update-end`,
+  `localWrites`; the agent's Debian upgrade job ending), the quick parts checked at
+  its begin (`preUpdateCheck`) so a change from before stays one; a packaged change can be
+  accepted (the firewall's `acknowledge` action). The watch (`integrity_watch.go`):
+  fanotify, a filesystem mark per filesystem of `watchRoots`, events by directory
+  handle and name (`parseFanotify`, pure), classified against the rendered files,
+  dpkg's `.list` files and Portitor's globs, start the check of what they touched
+  `watchDebounce` later (a packaged file: `dpkg --verify <package>` alone); the
+  periodic checks are its safety net (a lost-events overflow runs them now). A
+  file install.py installs
+  outside those globs, or a package it installs outside an update, is a finding.
 - **Updates from the GUI** (`internal/agent/system.go`): the Debian upgrade and the
   Portitor update run as transient systemd units (`systemd-run`), never as children
   of the agent, because the update restarts the agent. The release tag is checked

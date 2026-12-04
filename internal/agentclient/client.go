@@ -231,6 +231,31 @@ func (c *Client) Syslog(ctx context.Context) (*agentapi.SyslogStatus, error) {
 	return &out, c.do(ctx, http.MethodGet, "/v1/syslog", nil, &out)
 }
 
+// Integrity returns the agent's checks of the files it wrote.
+func (c *Client) Integrity(ctx context.Context) (*agentapi.IntegrityResponse, error) {
+	var out agentapi.IntegrityResponse
+	return &out, c.do(ctx, http.MethodGet, "/v1/integrity", nil, &out)
+}
+
+// ReapplyIntegrity has the agent apply its running document again, which
+// writes its files back.
+func (c *Client) ReapplyIntegrity(ctx context.Context) (*agentapi.IntegrityResponse, error) {
+	var out agentapi.IntegrityResponse
+	return &out, c.do(ctx, http.MethodPost, "/v1/integrity/reapply", struct{}{}, &out)
+}
+
+// AcknowledgeIntegrity accepts an integrity finding as intended.
+func (c *Client) AcknowledgeIntegrity(ctx context.Context, req agentapi.IntegrityAcknowledge) (*agentapi.IntegrityResponse, error) {
+	var out agentapi.IntegrityResponse
+	return &out, c.do(ctx, http.MethodPost, "/v1/integrity/acknowledge", req, &out)
+}
+
+// IntegrityUpdate tells the agent an update begins (step update-begin)
+// or ended (update-end).
+func (c *Client) IntegrityUpdate(ctx context.Context, step string) error {
+	return c.do(ctx, http.MethodPost, "/v1/integrity/"+step, struct{}{}, nil)
+}
+
 // NTP returns the instances' NTP sources and statistics.
 func (c *Client) NTP(ctx context.Context) (*agentapi.NTPResponse, error) {
 	var n agentapi.NTPResponse

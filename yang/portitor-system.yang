@@ -74,6 +74,23 @@ submodule portitor-system {
         default "patch";
         description "MaintenanceReleases: whether a maintenance run also installs the newest Portitor bug fix release of the installed one (1.4.0 to 1.4.2, never 1.5.0).";
       }
+      leaf integrity-check {
+        type boolean;
+        default true;
+        description "IntegrityCheck: each firewall's agent checks the files it wrote (configuration files, rulesets, units) against what its last apply wrote, the Debian packages' files, Portitor's own files and the installed packages, and reports a change made by anything else, once, in the state and the journal.";
+      }
+      leaf integrity-rendered-minutes {
+        type int32 { range "1..1440"; }
+        default 5;
+        units minutes;
+        description "IntegrityRenderedMinutes: how often the agent checks the files it wrote.";
+      }
+      leaf integrity-package-hours {
+        type int32 { range "1..168"; }
+        default 24;
+        units hours;
+        description "IntegrityPackageHours: how often the agent checks all the Debian packages' files against their checksums, Portitor's own files, and which packages are installed. A change to one of them is checked within seconds anyway where the agent can watch the files (fanotify): this is the check of what it couldn't see. An update is no change: its end is the new baseline.";
+      }
     }
     list virtual-firewall {
       key "name";

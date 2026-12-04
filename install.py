@@ -831,6 +831,16 @@ def check_config_reads(host: Host, binary: Path, version: str) -> None:
         host.run(f"rm -rf {t}", desc=f"rm -rf {tmp}", check=False)
 
 
+def integrity_update(host: Host, step: str) -> None:
+    """Tell the host's agent an update begins or ended (step update-begin or
+    update-end): its integrity checks wait meanwhile and take what the update
+    changed as their new baseline. An agent that doesn't answer or doesn't
+    know it (stopped, before 1.2.0) is no error: the changes are reported."""
+    cli = shlex.quote(CLI_LINK)
+    host.run(f"[ ! -x {cli} ] || {cli} request integrity {step} >/dev/null 2>&1 || true",
+             desc=f"portitor request integrity {step}", check=False)
+
+
 def restore_after(host: Host, kept: bool, exc: BaseException, updated: list[str]) -> InstallError:
     """The error to stop the update with after it failed on host: host put
     back to its previous release when one was kept."""
@@ -841,6 +851,8 @@ def restore_after(host: Host, kept: bool, exc: BaseException, updated: list[str]
         version = restore_previous(host)
     except InstallError as err:
         return InstallError(f"{exc}\nRESTORING {host} FAILED: {err}\nThe copy is kept in {PREVIOUS_DIR}.{rest}")
+    finally:
+        integrity_update(host, "update-end")
     return InstallError(f"{exc}\n{host} is back on Portitor {version}; the update stopped there.{rest}")
 
 
@@ -1197,9 +1209,11 @@ def install(
     for agent in plan.agents:
         root = roots[archs[agent_key(agent)]]
         kept = take_previous(agent, config=True, manager=web_here and same_host(plan.web, agent))
+        integrity_update(agent, "update-begin")
         try:
             install_agent(agent, root / "portitor-agent", deploy, version, assume_yes)
             install_config(agent, root / "portitor-manager", deploy, version, assume_yes)
+            integrity_update(agent, "update-end")
         except (InstallError, KeyboardInterrupt) as exc:
             raise restore_after(agent, kept, exc if str(exc) else InstallError("interrupted"), updated) from None
         updated.append(str(agent))
