@@ -37,10 +37,11 @@ type Email struct {
 
 // Target is where notifications go.
 type Target struct {
-	Name    string
-	Enabled bool
-	Email   *Email
-	Signal  *Signal
+	Name     string
+	Enabled  bool
+	Email    *Email
+	Signal   *Signal
+	Telegram *Telegram
 }
 
 // Rule picks events for targets.

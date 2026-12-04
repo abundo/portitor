@@ -481,7 +481,7 @@ submodule portitor-system {
       }
       list target {
         key "name";
-        description "Where notifications go: email or Signal (one of them); Telegram and WhatsApp come later.";
+        description "Where notifications go: email, Signal or Telegram (one of them); WhatsApp comes later.";
         leaf name {
           type name;
         }
@@ -517,6 +517,19 @@ submodule portitor-system {
             type string;
             ordered-by user;
             description "Phone numbers in international form, or Signal group ids (group.<id>, as the server lists them).";
+          }
+        }
+        container telegram {
+          description "Telegram messages, sent by a bot through Telegram's Bot API.";
+          leaf bot-token {
+            type string;
+            px:secret;
+            description "The bot's token, as @BotFather gives it (123456789:AA...).";
+          }
+          leaf-list chats {
+            type string;
+            ordered-by user;
+            description "The chats the bot sends to: chat ids (a group's are negative) or a public channel's @name.";
           }
         }
         action test {

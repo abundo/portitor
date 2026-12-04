@@ -75,17 +75,20 @@ const mailDefaults = {
   from: '',
 }
 
-// ----- Targets. The email and signal containers' leaves are the form's
-// email_* and signal_*; via picks which one the target has.
+// ----- Targets. The email, signal and telegram containers' leaves are the
+// form's email_*, signal_* and telegram_*; via picks which one the target has.
+// The bot token is a secret: written as new_bot_token, empty keeps it.
 const targetTree = treeApi(() => 'notifications/target')
 const flat = (t) => ({
   ...t,
-  via: t.signal ? 'signal' : 'email',
+  via: t.telegram ? 'telegram' : t.signal ? 'signal' : 'email',
   email_mail_server: t.email?.mail_server ?? '',
   email_to: t.email?.to ?? [],
   signal_url: t.signal?.url ?? '',
   signal_number: t.signal?.number ?? '',
   signal_recipients: t.signal?.recipients ?? [],
+  telegram_new_bot_token: '',
+  telegram_chats: t.telegram?.chats ?? [],
 })
 const nested = (r) => {
   const {
@@ -95,16 +98,23 @@ const nested = (r) => {
     signal_url,
     signal_number,
     signal_recipients,
+    telegram_new_bot_token,
+    telegram_chats,
     ...rest
   } = r
-  // null removes the container the target doesn't use.
-  return via === 'signal'
-    ? {
-        ...rest,
-        email: null,
-        signal: { url: signal_url, number: signal_number, recipients: signal_recipients },
-      }
-    : { ...rest, email: { mail_server: email_mail_server, to: email_to } }
+  // The containers the target doesn't use are left out: a PUT replaces the
+  // entry, which removes them.
+  if (via === 'signal')
+    return {
+      ...rest,
+      signal: { url: signal_url, number: signal_number, recipients: signal_recipients },
+    }
+  if (via === 'telegram')
+    return {
+      ...rest,
+      telegram: { new_bot_token: telegram_new_bot_token, chats: telegram_chats },
+    }
+  return { ...rest, email: { mail_server: email_mail_server, to: email_to } }
 }
 const targets = {
   ...targetTree,
@@ -123,14 +133,23 @@ async function loadNames() {
   }
 }
 const isSignal = (f) => f.via === 'signal'
+const isTelegram = (f) => f.via === 'telegram'
+const isEmail = (f) => !isSignal(f) && !isTelegram(f)
+const viaLabel = { email: 'Email', signal: 'Signal', telegram: 'Telegram' }
 const targetColumns = [
   { key: 'name', label: 'Name' },
   { key: 'enabled', label: 'Enabled' },
-  { key: 'via', label: 'Send by', format: (t) => (isSignal(t) ? 'Signal' : 'Email') },
+  { key: 'via', label: 'Send by', format: (t) => viaLabel[t.via] ?? 'Email' },
   {
     key: 'to',
     label: 'To',
-    format: (t) => (isSignal(t) ? t.signal_recipients : (t.email_to ?? [])).join(', '),
+    format: (t) =>
+      (isSignal(t)
+        ? t.signal_recipients
+        : isTelegram(t)
+          ? t.telegram_chats
+          : (t.email_to ?? [])
+      ).join(', '),
   },
   { key: 'description', label: 'Description' },
 ]
@@ -146,6 +165,7 @@ const targetFields = [
     items: [
       { label: 'Email', value: 'email' },
       { label: 'Signal', value: 'signal' },
+      { label: 'Telegram', value: 'telegram' },
     ],
   },
   {
@@ -153,7 +173,7 @@ const targetFields = [
     label: 'Mail server',
     type: 'select',
     required: true,
-    show: (f) => !isSignal(f),
+    show: isEmail,
     items: () => mailServerNames.value.map((n) => ({ label: n, value: n })),
   },
   {
@@ -161,7 +181,7 @@ const targetFields = [
     label: 'Email to',
     type: 'tags',
     placeholder: 'ops@example.org',
-    show: (f) => !isSignal(f),
+    show: isEmail,
   },
   {
     key: 'signal_url',
@@ -184,6 +204,21 @@ const targetFields = [
     placeholder: '+46701234567 or group.<id>',
     show: isSignal,
   },
+  {
+    key: 'telegram_new_bot_token',
+    label: 'Bot token',
+    type: 'password',
+    placeholder: '123456789:AA...',
+    hint: 'From @BotFather. Stored on the server, never shown again; leave empty to keep the stored one.',
+    show: isTelegram,
+  },
+  {
+    key: 'telegram_chats',
+    label: 'Chats',
+    type: 'tags',
+    placeholder: 'chat id (-100...) or @channel',
+    show: isTelegram,
+  },
 ]
 const targetDefaults = {
   name: '',
@@ -195,6 +230,8 @@ const targetDefaults = {
   signal_url: '',
   signal_number: '',
   signal_recipients: [],
+  telegram_new_bot_token: '',
+  telegram_chats: [],
 }
 const testing = ref('')
 async function testTarget(t) {
@@ -415,7 +452,7 @@ async function save() {
     <template #targets>
       <CrudPage
         title="Targets"
-        description="Where notifications go: email or Signal (through a signal-cli REST server you run). Test sends a message now, with the settings as saved (before a commit too)."
+        description="Where notifications go: email, Signal (through a signal-cli REST server you run) or Telegram (through a bot). Test sends a message now, with the settings as saved (before a commit too)."
         :api="targets"
         :columns="targetColumns"
         :fields="targetFields"

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
 
 	"github.com/abundo/portitor/internal/agentapi"
@@ -150,6 +151,31 @@ func TestNotifyConfig(t *testing.T) {
 	if rec := env.do("DELETE", "/api/config/candidate/notifications/target=sw", nil); rec.Code/100 != 2 {
 		t.Errorf("delete sw: %d %s", rec.Code, rec.Body)
 	}
+	const tok = "123456:ABCdefGHIjklMNOpqrSTUvwxYZ_0123456"
+	for _, bad := range []map[string]any{
+		{"name": "tg", "telegram": map[string]any{"bot-token": "nope", "chats": []string{"12345"}}},
+		{"name": "tg", "telegram": map[string]any{"bot-token": tok}},
+		{"name": "tg", "telegram": map[string]any{"bot-token": tok, "chats": []string{"ops"}}},
+		{"name": "tg", "telegram": map[string]any{"bot-token": tok, "chats": []string{"12345"}},
+			"signal": map[string]any{"url": "http://10.0.0.5:8080", "number": "+46701234567", "recipients": []string{"+46709876543"}}},
+	} {
+		if rec := env.do("POST", "/api/config/candidate/notifications/target", bad); rec.Code != http.StatusBadRequest {
+			t.Errorf("telegram target %v: %d %s", bad, rec.Code, rec.Body)
+		}
+	}
+	env.post("notifications/target", map[string]any{"name": "tg", "telegram": map[string]any{"bot-token": tok, "chats": []string{"-1001234567890", "@ops_channel"}}})
+	// A PUT without the token keeps it.
+	if rec := env.do("PUT", "/api/config/candidate/notifications/target=tg", map[string]any{"name": "tg",
+		"telegram": map[string]any{"chats": []string{"12345"}}}); rec.Code/100 != 2 {
+		t.Errorf("target tg without its token: %d %s", rec.Code, rec.Body)
+	}
+	var tgs []map[string]any
+	env.read("candidate", "notifications/target", &tgs)
+	for _, x := range tgs {
+		if x["name"] == "tg" && strings.Contains(fmt.Sprint(x), tok) {
+			t.Errorf("the bot token read back: %v", x)
+		}
+	}
 	env.post("notifications/rule", map[string]any{"name": "warn", "target": []string{"ops"}})
 	var ms []map[string]any
 	env.read("candidate", "notifications/mail-server", &ms)
@@ -167,6 +193,9 @@ func TestNotifyConfig(t *testing.T) {
 	}
 	if sg := cfg.Targets["sig"].Signal; sg == nil || sg.Number != "+46701234567" || len(sg.Recipients) != 2 || cfg.Targets["sig"].Email != nil {
 		t.Errorf("signal target %+v", cfg.Targets["sig"])
+	}
+	if tg := cfg.Targets["tg"].Telegram; tg == nil || tg.BotToken != tok || len(tg.Chats) != 1 {
+		t.Errorf("telegram target %+v", cfg.Targets["tg"])
 	}
 	fake := &eventsAgent{evs: []agentapi.Event{
 		{ID: "1", Kind: "disk.full", Severity: "error", Action: "raise"},

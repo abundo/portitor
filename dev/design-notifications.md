@@ -5,8 +5,8 @@
 
 Status: decisions N1-N7 made 2026-12-04 (see "Decisions" at the end). Phase 1
 built 2026-12-04 (see "As built"), not yet tested on the lab; phase 2's
-email and Signal built 2026-12-04 (see "As built, phase 2" and "As built,
-Signal"); Telegram and WhatsApp not built.
+email, Signal and Telegram built 2026-12-04 (see "As built, phase 2", "As
+built, Signal" and "As built, Telegram"); WhatsApp not built.
 
 ## Goal
 
@@ -291,3 +291,15 @@ Where this differs from the sections above, it holds.
   host, no redirect followed; the message is the mail's subject and body.
   Numbers in E.164, groups as `group.<id>`. No login: the server has none of its
   own; put it on a trusted network or behind a proxy.
+
+### As built, Telegram (2026-12-04)
+
+- `notifications target <name> telegram { bot-token chats }`; confcheck refuses
+  a target with more than one of email, signal and telegram. The token is a
+  `px:secret`. Sent by the Bot API's `sendMessage` (`notify.SendTelegram`,
+  `POST https://api.telegram.org/bot<token>/sendMessage`, JSON `{chat_id, text}`,
+  plain text, no parse mode so nothing in an event is read as markup), one
+  request per chat, from portitor-config's host, no redirect followed. The text
+  is the mail's subject and body, cut to 4096 characters. The token is in the
+  URL, so errors are stripped of it (`url.Error` unwrapped, the token replaced).
+  Chats: a numeric id (negative for groups) or `@channel`.

@@ -28,7 +28,7 @@ const (
 // Sender sends a target's items as one message.
 type Sender func(ctx context.Context, cfg *Config, t Target, items []Item) error
 
-// Send is the Sender of the target kinds there are: email and Signal.
+// Send is the Sender of the target kinds there are: email, Signal and Telegram.
 func Send(ctx context.Context, cfg *Config, t Target, items []Item) error {
 	switch {
 	case t.Email != nil:
@@ -39,6 +39,8 @@ func Send(ctx context.Context, cfg *Config, t Target, items []Item) error {
 		return SendMail(ctx, ms, t.Email.To, Subject(items), Body(items))
 	case t.Signal != nil:
 		return SendSignal(ctx, *t.Signal, Subject(items)+"\n\n"+Body(items))
+	case t.Telegram != nil:
+		return SendTelegram(ctx, *t.Telegram, Subject(items)+"\n\n"+Body(items))
 	}
 	return errors.New("the target has nothing to send to")
 }

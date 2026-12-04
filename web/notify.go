@@ -47,6 +47,9 @@ func notifyConfig(t *datastore.Tree) *notify.Config {
 		if u, n, r := e.LeafAt("signal/url"), e.LeafAt("signal/number"), e.LeafListAt("signal/recipients"); u != "" || n != "" || len(r) > 0 {
 			tg.Signal = &notify.Signal{URL: u, Number: n, Recipients: r}
 		}
+		if k, ch := e.LeafAt("telegram/bot-token"), e.LeafListAt("telegram/chats"); k != "" || len(ch) > 0 {
+			tg.Telegram = &notify.Telegram{BotToken: k, Chats: ch}
+		}
 		c.Targets[tg.Name] = tg
 	}
 	for _, r := range t.Root.ListAt("notifications/rule") {
