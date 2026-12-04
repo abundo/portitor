@@ -13,7 +13,8 @@ here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
 - **File integrity** (Dashboard, Admin → Settings → File integrity): each firewall
   reports, once, a file changed by anything but Portitor or an update: the
   configuration files Portitor writes (with the lines changed), Debian's packages'
-  files, Portitor's own files, and packages installed or removed by hand. Changes
+  files, Portitor's own files, packages installed or removed by hand, and new
+  files in places that run something (cron, systemd units, `/usr/local`, SSH keys). Changes
   are found within seconds, and alerts go to the journal (and on through Syslog).
   A changed file can be written back with one click; an intended change to a
   package can be accepted, with a comment.

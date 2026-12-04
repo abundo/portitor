@@ -75,6 +75,10 @@ type baseline struct {
 	// keeps them as they were, so those changes stay findings.
 	KeepPackages map[string]string `json:"keep_packages,omitempty"`
 	KeepPortitor map[string]string `json:"keep_portitor,omitempty"`
+	// Unowned are the files in unownedPlaces as accepted, KeepUnowned
+	// like KeepPortitor.
+	Unowned     map[string]string `json:"unowned"`
+	KeepUnowned map[string]string `json:"keep_unowned,omitempty"`
 	// Findings are the package checks' findings, kept so that a restart
 	// (an update, a reboot) reports none of them again.
 	Findings map[string]agentapi.IntegrityFinding `json:"findings,omitempty"`
@@ -301,6 +305,7 @@ func (in *integrity) packageCheck(ctx context.Context, rebaseline bool, why stri
 	}
 	pkgs := parseDpkgQuery(query)
 	portitor := fileSums(in.portitorGlobs)
+	unowned := in.scanUnowned()
 
 	in.mu.Lock()
 	defer in.mu.Unlock()
@@ -314,7 +319,8 @@ func (in *integrity) packageCheck(ctx context.Context, rebaseline bool, why stri
 	if rebaseline {
 		in.base.Packages = keepAsWas(pkgs, in.base.KeepPackages)
 		in.base.Portitor = keepAsWas(portitor, in.base.KeepPortitor)
-		in.base.KeepPackages, in.base.KeepPortitor = nil, nil
+		in.base.Unowned = keepAsWas(unowned, in.base.KeepUnowned)
+		in.base.KeepPackages, in.base.KeepPortitor, in.base.KeepUnowned = nil, nil, nil
 		in.base.Taken, in.base.HoldUntil = in.now(), time.Time{}
 		// The packaged files' changes are accepted at the first check
 		// alone: an update installs files that match their packages, so a
@@ -335,8 +341,11 @@ func (in *integrity) packageCheck(ctx context.Context, rebaseline bool, why stri
 	if f, ok := planPackages(in.base.Packages, pkgs); ok {
 		now[f.Path] = f
 	}
+	for p, f := range in.takeUnowned(unowned) {
+		now[p] = f
+	}
 	in.pkgs, in.portitor = pkgs, portitor
-	in.merge(map[string]bool{classPortitor: true, classPackages: true}, now)
+	in.merge(map[string]bool{classPortitor: true, classPackages: true, classUnowned: true}, now)
 	in.saveBaseLocked()
 }
 
@@ -392,9 +401,16 @@ func (in *integrity) quickCheck(ctx context.Context, forUpdate bool) {
 	}
 	pkgs := parseDpkgQuery(query)
 	portitor := fileSums(in.portitorGlobs)
+	unowned := in.scanUnowned()
 	in.mu.Lock()
 	defer in.mu.Unlock()
 	now := planPortitor(in.base.Portitor, portitor)
+	if forUpdate {
+		in.base.KeepUnowned = differing(in.base.Unowned, unowned)
+	}
+	for p, f := range in.takeUnowned(unowned) {
+		now[p] = f
+	}
 	if f, ok := planPackages(in.base.Packages, pkgs); ok {
 		now[f.Path] = f
 	}
@@ -403,7 +419,7 @@ func (in *integrity) quickCheck(ctx context.Context, forUpdate bool) {
 		in.base.KeepPackages = differing(in.base.Packages, pkgs)
 		in.base.KeepPortitor = differing(in.base.Portitor, portitor)
 	}
-	in.merge(map[string]bool{classPortitor: true, classPackages: true}, now)
+	in.merge(map[string]bool{classPortitor: true, classPackages: true, classUnowned: true}, now)
 	in.saveBaseLocked()
 }
 
@@ -473,6 +489,10 @@ func (in *integrity) acknowledge(req agentapi.IntegrityAcknowledge) error {
 		}
 	case classPackages:
 		in.base.Packages = in.pkgs
+	case classUnowned:
+		if s, ok := in.unowned[f.Path]; ok {
+			in.base.Unowned[f.Path] = s
+		}
 	default:
 		return errors.New("a changed rendered file can't be acknowledged: write it back (the firewall's reapply action) or commit")
 	}

@@ -39,7 +39,8 @@ const watchDebounce = 2 * time.Second
 
 // watchRoots are the places whose filesystems are marked, beside the
 // rendered files' directories.
-var watchRoots = []string{"/", "/etc", "/usr", "/usr/bin", "/usr/lib", "/var", "/var/lib", "/var/lib/dpkg"}
+var watchRoots = []string{"/", "/etc", "/usr", "/usr/bin", "/usr/lib", "/usr/local", "/var", "/var/lib", "/var/lib/dpkg",
+	"/var/spool", "/root", "/home"}
 
 // fanEvent is one fanotify event: the directory (by file handle) and
 // the name in it; Overflow when the queue lost events.
@@ -148,6 +149,9 @@ func (in *integrity) classify(path string) (watchKind, string) {
 	if pkg, ok := in.packaged[path]; ok {
 		return watchPackaged, pkg
 	}
+	if in.underUnowned(path) {
+		return watchQuick, ""
+	}
 	return watchNone, ""
 }
 
@@ -166,7 +170,7 @@ func (in *integrity) interestingDir(dir string) bool {
 }
 
 func (in *integrity) interestingDirUncached(dir string) bool {
-	if in.packagedDirs[dir] || dir == filepath.Dir(dpkgStatus) {
+	if in.packagedDirs[dir] || dir == filepath.Dir(dpkgStatus) || in.underUnowned(dir) {
 		return true
 	}
 	for _, g := range in.portitorGlobs {

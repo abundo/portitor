@@ -236,11 +236,8 @@ needs no new configuration to work. Optional leaves in `system integrity`:
   Sending alerts off the box right away (syslog) means a change is reported
   before an attacker can hide it, which covers most real cases.
 - `dpkg --verify` trusts the dpkg database on the same disk.
-- Files that no package owns and that aren't rendered (e.g. something dropped
-  into `/usr/local/bin`) are not seen. A possible later phase is a short list
-  of directories that should be empty or hold only owned files
-  (`/usr/local`, `/etc/cron.d`, `/etc/systemd/system`, `/root/.ssh`), with
-  new files as findings.
+- Files that no package owns and that aren't rendered are seen only in the
+  places phase 4 checks; one dropped elsewhere (`/opt`, `/var/tmp`) is not.
 
 ## Phases
 
@@ -250,7 +247,7 @@ needs no new configuration to work. Optional leaves in `system integrity`:
    rebaseline.
 3. Hardening in the ISO and `install.py`, with `iso/hardening-test.sh` run
    by `iso/test.sh` and `test-update.sh`.
-4. Maybe: new-file watch on the short directory list.
+4. Unowned files in the places where they would run something (built).
 
 ## As built (phase 1)
 
@@ -383,6 +380,20 @@ needs no new configuration to work. Optional leaves in `system integrity`:
   (EBADF), so the marked directories are opened read-only; `dpkg --verify`
   of several packages fails as a whole when one was removed meanwhile, so the
   watch verifies one package at a time.
+
+## As built (phase 4)
+
+- **Unowned files** (`integrity_unowned.go`, class `unowned`): regular files
+  under `unownedPlaces` and `unownedGlobs` (`/home/*/.ssh`) that are neither
+  packaged, rendered nor Portitor's, by SHA-256 in the baseline's `Unowned`.
+  New is `added`, different `modified`; a removed file leaves the baseline
+  silently (deleting a backdoor is no alarm). Symlinks are skipped (masked
+  units). Scanned with the quick check (`takeUnowned`), so the watch finds a
+  change in seconds: `classify` sends an event under those places to it, and
+  `watchRoots` adds `/usr/local`, `/var/spool`, `/root` and `/home`.
+- Taken at the first check and at an update's end like Portitor's files; a
+  change from before an update is kept (`KeepUnowned`, `keepAsWas`).
+  Acknowledging takes the file as it is into the baseline.
 
 ## Hardening decisions
 

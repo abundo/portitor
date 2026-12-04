@@ -16,6 +16,11 @@ firewall, a package installed by hand, or an intruder. It checks:
   update installed them.
 - **The installed packages**: a package installed, removed or upgraded outside
   an update.
+- **Files no package owns, where they would run something**: `/usr/local`,
+  the cron directories and crontabs, systemd's units in `/etc/systemd/system`,
+  `/etc/sudoers.d`, `/etc/profile.d`, `/etc/ld.so.preload` and the SSH keys of
+  root and the users (`~/.ssh`). A file added or changed there is reported; one
+  removed is not.
 
 The check is made so that it doesn't raise false alarms:
 
@@ -61,16 +66,16 @@ edited by hand is replaced at the next commit that changes it.
 
 ## Accepting a change
 
-A change to a Debian package's file, to Portitor's files or to the installed
-packages can't be written back by Portitor. If it is intended (a package
+A change to a Debian package's file, to Portitor's files, to the installed
+packages or to a file no package owns can't be written back by Portitor. If it is intended (a package
 installed on purpose, a configuration file of a package edited by hand),
 **Accept the change** on the finding's dialog, with a comment saying why. The
 finding goes away, the journal records who accepted it, and:
 
 - a package's file is quiet until it changes again; the accepted ones are
   listed in the state as `system integrity-acknowledged`;
-- for Portitor's files and the installed packages, what is there now is what
-  later checks compare with.
+- for Portitor's files, the installed packages and files no package owns,
+  what is there now is what later checks compare with.
 
 In the CLI it is the firewall's `acknowledge` action
 (`tools system firewall <name> acknowledge path <path> comment "<why>"`).

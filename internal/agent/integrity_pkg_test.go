@@ -86,6 +86,7 @@ func TestPackageCheck(t *testing.T) {
 	newIn := func() (*integrity, *[]string) {
 		in := newIntegrity(filepath.Join(dir, "r.json"), filepath.Join(dir, "b.json"), false)
 		in.run, in.portitorGlobs = host.run, []string{filepath.Join(dir, "portitor*")}
+		in.unownedPlaces, in.unownedGlobs = []string{filepath.Join(dir, "cron.d")}, nil
 		in.now = func() time.Time { return clock }
 		var sent []string
 		in.alert = func(ev agentapi.IntegrityEvent, _ string) { sent = append(sent, ev.Event+" "+ev.Path) }

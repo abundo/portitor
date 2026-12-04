@@ -184,12 +184,39 @@ hardening() {
 	fi
 }
 
+# integrity: no integrity findings after the update (what it installed is
+# the baseline, not a change).
+integrity() {
+	log "File integrity"
+	local out
+	if ! out=$(api "$API/api/agent/integrity"); then
+		fail "GET /api/agent/integrity"
+		return
+	fi
+	local n
+	n=$(json 'sum(len(f.get("findings") or []) for f in j["firewalls"])' <<<"$out")
+	if [[ $n == 0 ]]; then
+		echo "ok    no integrity findings"
+	else
+		fail "$n integrity findings after the update"
+		json '"\n".join(f["firewall"] + " " + x["path"] + " " + x["class"] + " " + x["kind"] for f in j["firewalls"] for x in (f.get("findings") or []))' <<<"$out" | sed 's/^/      /' >&2
+	fi
+}
+# ifaces: the configuration's interfaces, the host's (at the top level
+# since 1.1.0, as instance <hostname> before) and the virtual firewalls'.
+ifaces() {
+	{ api "$API/api/config/candidate/interface" || echo '[]'; echo; api "$API/api/config/candidate/instance" || echo '[]'; } |
+		python3 -c 'import json, sys
+s = sys.stdin.read().lstrip(); d = json.JSONDecoder()
+a, n = d.raw_decode(s); b = d.raw_decode(s[n:].lstrip())[0]
+print(sorted([i["name"] for i in a] + [i["name"] for x in b for i in x.get("interface", [])]))'
+}
 log "Checking $from"
 units
 login && {
 	versions "$from"
 	update_check "$from"
-	ifaces_before=$(api "$API/api/config/candidate/instance" | json 'sorted(i["name"] for x in j for i in x.get("interface", []))')
+	ifaces_before=$(ifaces)
 	deploy "$from"
 }
 ((failed == 0)) || { log "FAILED before the update (logs in $DIR/)"; exit 1; }
@@ -228,8 +255,7 @@ login && {
 	# is gone): every instance's interfaces.
 	# Since 1.1.0 the host's interfaces are the top level's, a virtual
 	# firewall's under its instance.
-	ifaces_after=$({ api "$API/api/config/candidate/interface"; echo; api "$API/api/config/candidate/instance" || echo '[]'; } |
-		python3 -c 'import json, sys; s = sys.stdin.read(); d = json.JSONDecoder(); a, n = d.raw_decode(s.lstrip()); b = d.raw_decode(s.lstrip()[n:].lstrip())[0]; t = [a, b]; print(sorted([i["name"] for i in t[0]] + [i["name"] for x in t[1] for i in x.get("interface", [])]))')
+	ifaces_after=$(ifaces)
 	if [[ $ifaces_after == "$ifaces_before" ]]; then
 		echo "ok    interfaces kept: $ifaces_after"
 	else
@@ -244,6 +270,7 @@ login && {
 	deploy "$to"
 }
 hardening
+integrity
 
 if ((failed)); then
 	log "FAILED (logs in $DIR/)"

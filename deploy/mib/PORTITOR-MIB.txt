@@ -4149,7 +4149,7 @@ ptSystemIntegrityClass OBJECT-TYPE
     MAX-ACCESS read-only
     STATUS current
     DESCRIPTION
-        "What the file is compared with: rendered (what the agent's last apply wrote), packaged (its Debian package's checksum), portitor (Portitor's files as the last update left them) or packages (the installed packages, path packages). (/system/integrity/class)"
+        "What the file is compared with: rendered (what the agent's last apply wrote), packaged (its Debian package's checksum), portitor (Portitor's files as the last update left them) packages (the installed packages, path packages) or unowned (a file no package owns where it would run something, as the last check or acknowledgement left it). (/system/integrity/class)"
     ::= { ptSystemIntegrityEntry 3 }
 
 ptSystemIntegrityKind OBJECT-TYPE

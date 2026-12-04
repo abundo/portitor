@@ -116,9 +116,9 @@ type integrity struct {
 	pkgErr      string
 	// What the last package check found: the packaged files' checksums,
 	// the packages, Portitor's files; what an acknowledgement takes.
-	sums, pkgs, portitor map[string]string
-	portitorGlobs        []string
-	run                  func(ctx context.Context, name string, args ...string) ([]byte, error)
+	sums, pkgs, portitor, unowned              map[string]string
+	portitorGlobs, unownedPlaces, unownedGlobs []string
+	run                                        func(ctx context.Context, name string, args ...string) ([]byte, error)
 	// The watch (integrity_watch.go): the packaged files by path (their
 	// package) and their directories, what changed since the last look,
 	// the loop's wake-up, and whether it runs.
@@ -126,10 +126,10 @@ type integrity struct {
 	packagedDirs map[string]bool
 	// dirInterest caches interestingDir; nil when the files changed.
 	dirInterest map[string]bool
-	trig         watchTriggers
-	wake         chan struct{}
-	watching     bool
-	watchErr     string
+	trig        watchTriggers
+	wake        chan struct{}
+	watching    bool
+	watchErr    string
 	// updateJob says whether the agent's Debian upgrade runs and when it
 	// last ended (nil in tests).
 	updateJob func(ctx context.Context) (running bool, ended time.Time)
@@ -143,13 +143,16 @@ func newIntegrity(file, baseFile string, dry bool) *integrity {
 		interval:    fwconfig.DefaultIntegrityRenderedMinutes * time.Minute,
 		baseFile:    baseFile,
 		pkgInterval: fwconfig.DefaultIntegrityPackageHours * time.Hour,
-		run:         runQuiet, portitorGlobs: portitorGlobs, wake: make(chan struct{}, 1)}
+		run:         runQuiet, portitorGlobs: portitorGlobs, unownedPlaces: unownedPlaces, unownedGlobs: unownedGlobs, wake: make(chan struct{}, 1)}
 	_ = readJSON(baseFile, &in.base)
 	if in.base.Packages == nil {
 		in.base.Packages = map[string]string{}
 	}
 	if in.base.Portitor == nil {
 		in.base.Portitor = map[string]string{}
+	}
+	if in.base.Unowned == nil {
+		in.base.Unowned = map[string]string{}
 	}
 	if in.base.Acks == nil {
 		in.base.Acks = map[string]agentapi.IntegrityAck{}

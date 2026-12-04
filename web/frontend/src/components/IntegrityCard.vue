@@ -51,6 +51,7 @@ const classLabel = {
   packaged: 'Debian package',
   portitor: 'Portitor',
   packages: 'Installed packages',
+  unowned: 'No package',
 }
 const comment = ref('')
 async function acknowledge(f) {
