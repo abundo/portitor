@@ -19,6 +19,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useInstanceStore } from '@/stores/instances'
 import { inlineField } from '@/utils/form'
 import { useSearch } from '@/utils/search'
+import SecretInput from '@/components/SecretInput.vue'
 
 const toast = useToast()
 const auth = useAuthStore()
@@ -184,13 +185,13 @@ const userDefaults = {
               :ui="inlineField"
             >
               <div class="flex w-full flex-wrap items-center gap-2">
-                <UInput
+                <SecretInput
                   v-model="form.new_community"
-                  type="password"
-                  autocomplete="new-password"
                   class="min-w-48 flex-1"
                   :disabled="form.clear_community"
-                  :placeholder="form.has_community ? 'set; leave empty to keep it' : 'none'"
+                  :cleared="!!form.clear_community"
+                  :set="!!form.has_community"
+                  placeholder="none"
                 />
                 <USwitch v-if="form.has_community" v-model="form.clear_community" label="Remove" />
               </div>
@@ -266,22 +267,10 @@ const userDefaults = {
         :item-name="(u) => `SNMPv3 user ${u.name}`"
       >
         <template #field-auth_password="{ form: f }">
-          <UInput
-            v-model="f.new_auth_password"
-            type="password"
-            autocomplete="new-password"
-            class="w-full"
-            :placeholder="f.has_auth_password ? 'set; leave empty to keep it' : ''"
-          />
+          <SecretInput v-model="f.new_auth_password" class="w-full" :set="!!f.has_auth_password" />
         </template>
         <template #field-priv_password="{ form: f }">
-          <UInput
-            v-model="f.new_priv_password"
-            type="password"
-            autocomplete="new-password"
-            class="w-full"
-            :placeholder="f.has_priv_password ? 'set; leave empty to keep it' : ''"
-          />
+          <SecretInput v-model="f.new_priv_password" class="w-full" :set="!!f.has_priv_password" />
         </template>
       </CrudPage>
     </div>

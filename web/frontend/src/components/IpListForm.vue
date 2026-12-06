@@ -22,6 +22,7 @@ import { ipListFeeds, nightlySchedule } from '@/utils/ipListFeeds'
 import { countryItems } from '@/utils/countries'
 import ScheduleHelp from '@/components/ScheduleHelp.vue'
 import TransferList from '@/components/TransferList.vue'
+import SecretInput from '@/components/SecretInput.vue'
 
 // folders: every folder (object_folders), for the Folder field.
 const props = defineProps({ folders: { type: Array, default: () => [] } })
@@ -188,17 +189,11 @@ defineExpose({ edit, hide, open })
             required
           />
         </UFormField>
-        <UFormField
-          v-if="form.source === 'crowdsec'"
-          :ui="inlineField"
-          label="Bouncer API key"
-          help="Stored on the server and never shown again. Leave empty to keep the stored key."
-        >
-          <UInput
+        <UFormField v-if="form.source === 'crowdsec'" :ui="inlineField" label="Bouncer API key">
+          <SecretInput
             v-model="form.api_key"
-            type="password"
-            autocomplete="new-password"
             class="w-full"
+            :set="!!form.has_api_key"
             placeholder="from: cscli bouncers add portitor"
           />
         </UFormField>
@@ -210,14 +205,9 @@ defineExpose({ edit, hide, open })
             v-if="form.username"
             :ui="inlineField"
             label="Password"
-            help="HTTP basic auth. Stored on the server and never shown again. Leave empty to keep the stored password."
+            help="HTTP basic auth."
           >
-            <UInput
-              v-model="form.password"
-              type="password"
-              autocomplete="new-password"
-              class="w-full"
-            />
+            <SecretInput v-model="form.password" class="w-full" :set="!!form.has_password" />
           </UFormField>
         </template>
         <template v-if="!form.id">

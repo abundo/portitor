@@ -253,7 +253,7 @@ const fields = computed(() => [
     label: 'Pre-shared key',
     type: 'password',
     show: (f) => isS2S(f) && !isCert(f),
-    hint: 'At least 16 characters; the peer needs the same. Stored on the server, never shown again; leave empty to keep the stored key. Or make one with the key button in the table.',
+    hint: 'At least 16 characters; the peer needs the same. Or make one with the key button in the table.',
   },
   {
     key: 'peer_certificate',

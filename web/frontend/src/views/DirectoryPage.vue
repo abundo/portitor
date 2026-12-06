@@ -23,6 +23,7 @@ import { errMsg } from '@/api/http'
 import { useConfirm } from '@/composables/useConfirm'
 import { confirmDiscard, hasUnsaved, usePageForm } from '@/composables/useFormGuard'
 import { inlineField } from '@/utils/form'
+import SecretInput from '@/components/SecretInput.vue'
 
 const toast = useToast()
 const route = useRoute()
@@ -646,15 +647,12 @@ const mappingFields = computed(() => [
                 </UFormField>
                 <UFormField v-if="serverForm.bind_dn" label="Bind password" :ui="inlineField">
                   <div class="flex w-full flex-wrap items-center gap-2">
-                    <UInput
+                    <SecretInput
                       v-model="serverForm.new_bind_password"
-                      type="password"
-                      autocomplete="new-password"
                       class="min-w-48 flex-1"
                       :disabled="serverForm.clear_bind_password"
-                      :placeholder="
-                        serverForm.has_bind_password ? 'set; leave empty to keep it' : ''
-                      "
+                      :cleared="!!serverForm.clear_bind_password"
+                      :set="!!serverForm.has_bind_password"
                     />
                     <USwitch
                       v-if="serverForm.has_bind_password"
@@ -721,15 +719,12 @@ const mappingFields = computed(() => [
                     :ui="inlineField"
                   >
                     <div class="flex w-full flex-wrap items-center gap-2">
-                      <UInput
+                      <SecretInput
                         v-model="serverForm.new_machine_password"
-                        type="password"
-                        autocomplete="new-password"
                         class="min-w-48 flex-1"
                         :disabled="serverForm.clear_machine_password"
-                        :placeholder="
-                          serverForm.has_machine_password ? 'set; leave empty to keep it' : ''
-                        "
+                        :cleared="!!serverForm.clear_machine_password"
+                        :set="!!serverForm.has_machine_password"
                       />
                       <USwitch
                         v-if="serverForm.has_machine_password"

@@ -407,7 +407,7 @@ const fields = [
     label: 'Update key',
     type: 'password',
     show: (f) => is6in4(f) && !!f.he_tunnel_id,
-    hint: "The tunnel's Update Key (Advanced tab). Stored on the server, never shown again; leave empty to keep the stored key.",
+    hint: "The tunnel's Update Key (Advanced tab).",
   },
   {
     key: 'wg_note',

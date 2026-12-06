@@ -62,7 +62,6 @@ const mailFields = [
     key: 'new_password',
     label: 'Password',
     type: 'password',
-    hint: 'Stored on the server, never shown again; leave empty to keep the stored one.',
   },
   { key: 'from', label: 'Sender address', required: true, placeholder: 'firewall@example.org' },
 ]
@@ -88,6 +87,7 @@ const flat = (t) => ({
   signal_number: t.signal?.number ?? '',
   signal_recipients: t.signal?.recipients ?? [],
   telegram_new_bot_token: '',
+  has_telegram_bot_token: !!t.telegram?.has_bot_token,
   telegram_chats: t.telegram?.chats ?? [],
 })
 const nested = (r) => {
@@ -209,7 +209,7 @@ const targetFields = [
     label: 'Bot token',
     type: 'password',
     placeholder: '123456789:AA...',
-    hint: 'From @BotFather. Stored on the server, never shown again; leave empty to keep the stored one.',
+    hint: 'From @BotFather.',
     show: isTelegram,
   },
   {

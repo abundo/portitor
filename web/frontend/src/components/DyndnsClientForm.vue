@@ -7,6 +7,7 @@ import CrudPage from '@/components/CrudPage.vue'
 import { api } from '@/api'
 import { dnsUpdates as dyndnsClients } from '@/api/config'
 import { useInstanceRefs } from '@/composables/useInstanceRefs'
+import SecretInput from '@/components/SecretInput.vue'
 
 // The form of a DNS update client (a dynamic zone's settings), opened by
 // the page through openCreate/openEdit; its records are edited elsewhere.
@@ -41,18 +42,13 @@ const providerFields = computed(() =>
       label: f.label,
       type: 'custom',
       required: f.required,
-      hint: f.secret
-        ? [f.hint, 'Stored on the server and never shown again.'].filter(Boolean).join(' ')
-        : f.hint,
+      hint: f.hint,
       show: (form) => form.provider === p.name,
       setting: f,
     })),
   ),
 )
-function settingPlaceholder(form, f) {
-  if (f.secret && form.provider_secrets_set?.includes(f.key)) return 'stored; empty keeps it'
-  return f.placeholder ?? ''
-}
+const settingSet = (form, f) => !!form.provider_secrets_set?.includes(f.key)
 
 const algorithms = [
   'hmac-sha256',
@@ -109,7 +105,6 @@ const clientFields = computed(() => [
     label: 'TSIG secret',
     type: 'password',
     placeholder: 'base64, as in the key file',
-    hint: 'Stored on the server and never shown again. Leave empty to keep the stored secret.',
     show: (f) => isRFC2136(f) && !!f.tsig_name,
   },
   {
@@ -158,10 +153,17 @@ defineExpose({
     @changed="emit('changed')"
   >
     <template v-for="pf in providerFields" :key="pf.key" #[`field-${pf.key}`]="{ form }">
-      <UInput
+      <SecretInput
+        v-if="pf.setting.secret"
         v-model="form.provider_settings[pf.setting.key]"
-        :type="pf.setting.secret ? 'password' : 'text'"
-        :placeholder="settingPlaceholder(form, pf.setting)"
+        class="w-full"
+        :set="settingSet(form, pf.setting)"
+        :placeholder="pf.setting.placeholder ?? ''"
+      />
+      <UInput
+        v-else
+        v-model="form.provider_settings[pf.setting.key]"
+        :placeholder="pf.setting.placeholder ?? ''"
         autocomplete="off"
         class="w-full"
       />

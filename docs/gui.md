@@ -103,8 +103,10 @@ a user at once, change their password.
 ## Secrets
 
 Keys and passwords in the configuration (VPN keys, certificate keys, passwords for
-other servers) are never shown again once saved. Their fields are empty when you open
-a form: leave them empty to keep the saved value, or enter a new one to replace it.
+other servers) are never shown again once saved. Their fields stay empty when you open
+a form, and a badge at the end of the field says what is there: *Stored* (a value is
+saved and hidden), *Not set*, or, as you type, *Replaces stored*. Leave the field
+empty to keep the saved value, or enter a new one to replace it.
 
 Two things do hold secrets: an encrypted [backup](backup.md), and a WireGuard
 peer's config file, which holds the peer's private key. Treat that file like a

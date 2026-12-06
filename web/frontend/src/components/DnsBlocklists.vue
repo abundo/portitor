@@ -141,7 +141,7 @@ const fields = [
     label: 'Key',
     type: 'password',
     placeholder: 'abuse.ch Auth-Key',
-    hint: 'Goes where {key} is in the URLs (URLhaus). Stored on the firewall, never shown; empty keeps it.',
+    hint: 'Goes where {key} is in the URLs (URLhaus).',
     show: (f) => keyed(f) || f.has_auth_key,
   },
   {

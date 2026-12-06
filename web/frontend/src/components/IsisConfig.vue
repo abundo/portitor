@@ -18,6 +18,7 @@ import { useRoutingObjects } from '@/composables/useRoutingObjects'
 import { useVrfChoice } from '@/composables/useVrfChoice'
 import { useAuthStore } from '@/stores/auth'
 import { inlineField } from '@/utils/form'
+import SecretInput from '@/components/SecretInput.vue'
 
 const toast = useToast()
 const auth = useAuthStore()
@@ -391,13 +392,13 @@ const ifDefaults = {
           :ui="inlineField"
         >
           <div class="flex w-full flex-wrap items-center gap-2">
-            <UInput
+            <SecretInput
               v-model="cfg[`new_${p.key}_password`]"
-              type="password"
-              autocomplete="new-password"
               class="min-w-48 flex-1"
               :disabled="cfg[`clear_${p.key}_password`]"
-              :placeholder="cfg[`has_${p.key}_password`] ? 'set; leave empty to keep it' : 'none'"
+              :cleared="!!cfg[`clear_${p.key}_password`]"
+              :set="!!cfg[`has_${p.key}_password`]"
+              placeholder="none"
             />
             <USelect
               v-model="cfg[`${p.key}_password_type`]"
@@ -482,13 +483,13 @@ const ifDefaults = {
       </template>
       <template #field-password="{ form }">
         <div class="flex w-full flex-wrap items-center gap-2">
-          <UInput
+          <SecretInput
             v-model="form.new_password"
-            type="password"
-            autocomplete="new-password"
             class="min-w-48 flex-1"
             :disabled="form.clear_password"
-            :placeholder="form.has_password ? 'set; leave empty to keep it' : 'none'"
+            :cleared="!!form.clear_password"
+            :set="!!form.has_password"
+            placeholder="none"
           />
           <USelect
             v-model="form.password_type"

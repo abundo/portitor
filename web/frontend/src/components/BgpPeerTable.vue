@@ -9,6 +9,7 @@
 import { ref } from 'vue'
 import BgpFilterPick from '@/components/BgpFilterPick.vue'
 import CrudPage from '@/components/CrudPage.vue'
+import SecretInput from '@/components/SecretInput.vue'
 
 defineOptions({ inheritAttrs: false })
 defineProps({
@@ -32,13 +33,13 @@ const filters = families.flatMap((x) => ['in', 'out'].map((dir) => ({ ...x, dir 
   <CrudPage ref="page" v-bind="$attrs">
     <template #field-password="{ form }">
       <div class="flex w-full items-center gap-2">
-        <UInput
+        <SecretInput
           v-model="form.new_password"
-          type="password"
-          autocomplete="new-password"
           class="w-full"
           :disabled="form.clear_password"
-          :placeholder="form.has_password ? 'set; leave empty to keep it' : 'TCP MD5, optional'"
+          :cleared="!!form.clear_password"
+          :set="!!form.has_password"
+          placeholder="TCP MD5, optional"
         />
         <USwitch v-if="form.has_password" v-model="form.clear_password" label="Remove" />
       </div>

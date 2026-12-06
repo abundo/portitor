@@ -55,6 +55,7 @@ import { useToast } from '@nuxt/ui/composables'
 import AddrInput from '@/components/AddrInput.vue'
 import PortMenu from '@/components/PortMenu.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import SecretInput from '@/components/SecretInput.vue'
 import TagsInput from '@/components/TagsInput.vue'
 import TransferList from '@/components/TransferList.vue'
 import { usePortMenu } from '@/composables/usePortMenu'
@@ -126,6 +127,12 @@ const emit = defineEmits(['changed'])
 
 const toast = useToast()
 const slots = useSlots()
+// A password field is a write-only secret: new_<leaf> (or <leaf>) is
+// written, has_<leaf> says one is stored, clear_<leaf> removes it; a field
+// may say otherwise with isSet(form).
+const secretKey = (f, prefix) => `${prefix}_${f.key.replace(/(^|_)new_/, '$1')}`
+const secretSet = (f, form) => (f.isSet ? !!f.isSet(form) : !!form[secretKey(f, 'has')])
+
 const router = useRouter()
 const { confirmDelete } = useConfirm()
 const noun = computed(() => props.noun || props.title.replace(/s$/, '').toLowerCase())
@@ -710,6 +717,16 @@ defineExpose({ reload: load, openEdit, openView, openCreate })
                 />
                 <PortMenu :menu="portMenu" @pick="ports.pick" />
               </div>
+              <SecretInput
+                v-else-if="f.type === 'password'"
+                v-model="form[f.key]"
+                class="w-full"
+                :set="secretSet(f, form)"
+                :cleared="!!form[secretKey(f, 'clear')]"
+                :placeholder="f.placeholder"
+                :required="f.required"
+                :disabled="f.disabled?.(form)"
+              />
               <UTextarea
                 v-else-if="f.type === 'textarea'"
                 v-model="form[f.key]"
@@ -719,8 +736,7 @@ defineExpose({ reload: load, openEdit, openView, openCreate })
               <UInput
                 v-else
                 v-model="form[f.key]"
-                :type="['number', 'password'].includes(f.type) ? f.type : 'text'"
-                :autocomplete="f.type === 'password' ? 'new-password' : undefined"
+                :type="f.type === 'number' ? 'number' : 'text'"
                 class="w-full"
                 :placeholder="f.placeholder"
                 :required="f.required"

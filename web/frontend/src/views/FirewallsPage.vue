@@ -237,7 +237,7 @@ const fields = [
     key: 'agent_token',
     label: 'Token',
     type: 'password',
-    hint: 'From portitor-agent init on the firewall. Stored on the server, never shown again; leave empty to keep the stored token.',
+    hint: 'From portitor-agent init on the firewall.',
   },
   {
     key: 'agent_fingerprint',

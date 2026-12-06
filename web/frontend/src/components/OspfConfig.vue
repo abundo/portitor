@@ -20,6 +20,7 @@ import { useRoutingObjects } from '@/composables/useRoutingObjects'
 import { useVrfChoice } from '@/composables/useVrfChoice'
 import { useAuthStore } from '@/stores/auth'
 import { inlineField } from '@/utils/form'
+import SecretInput from '@/components/SecretInput.vue'
 
 const props = defineProps({
   version: { type: Number, required: true },
@@ -432,13 +433,13 @@ const ifDefaults = computed(() => ({
       </template>
       <template #field-auth_key="{ form }">
         <div class="flex w-full flex-wrap items-center gap-2">
-          <UInput
+          <SecretInput
             v-model="form.new_auth_key"
-            type="password"
-            autocomplete="new-password"
             class="min-w-48 flex-1"
             :disabled="form.clear_auth_key"
-            :placeholder="form.has_auth_key ? 'set; leave empty to keep it' : 'none'"
+            :cleared="!!form.clear_auth_key"
+            :set="!!form.has_auth_key"
+            placeholder="none"
           />
           <span class="text-sm text-muted">key id</span>
           <UInput
