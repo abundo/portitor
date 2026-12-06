@@ -34,6 +34,26 @@ The user `portitor` can then log in to portitor-manager with the same password.
 On an existing Debian 13 machine: `./install.py --manager` from a release, then
 `sudo -u portitor portitor-manager createadmin <user>`.
 
+## Network and internet access
+
+portitor-manager's machine is an ordinary host with its own default route; no
+firewall gives it one. With DHCP the gateway comes from the lease; with a static
+address the setup asks for the default gateway.
+
+It reaches the firewalls on their management addresses. It needs the internet only
+for Debian's updates and its own.
+
+Next to a firewall cluster, give it a router on the management network as its
+gateway:
+
+- Not a firewall's management address: that stays on its firewall and doesn't move
+  when the other one takes over.
+- Preferably not a route through the cluster either. As the
+  [witness](cluster.md#the-witness), portitor-manager must keep working when the
+  cluster has trouble, and its own traffic shouldn't depend on it. If there is no
+  other way out, use the cluster's shared address on the network it is on, which
+  moves with the active firewall.
+
 ## The first page
 
 The first page shows a card for each firewall and firewall cluster, with its state.

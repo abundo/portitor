@@ -144,7 +144,9 @@ The witness is the third vote: a standby needs it to take over when it can't rea
 the active firewall. A cluster has exactly one witness.
 
 - **External** (recommended): portitor-manager on a third machine on the management
-  network. When it set up the cluster, it already is the witness. To set it up by
+  network, with a gateway of its own there (see
+  [Network and internet access](portitor-manager.md#network-and-internet-access)).
+  When it set up the cluster, it already is the witness. To set it up by
   hand: on the primary, set *Cluster witness* to *External* under *Admin →
   Firewalls* and commit, copy the *Witness string*, and add it in portitor-manager
   under *Admin → Cluster witness*.
