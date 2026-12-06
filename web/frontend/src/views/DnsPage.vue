@@ -203,7 +203,7 @@ const typeLabel = (t) =>
 // A forward-only zone has no records: Edit opens its form.
 const forwardOnly = (z) => z.type === 'forward-only'
 const dynamic = (z) => z.type === DYNAMIC_ZONE
-// A zone's name opens its records; a dynamic zone's Edit opens its settings
+// A zone's name opens its records; a DNS update's Edit opens its settings
 // form instead.
 const recordsLink = (z) =>
   dynamic(z)
@@ -317,7 +317,7 @@ const tab = computed({
             ref="zonesPage"
             title="DNS zones"
             noun="DNS zone"
-            description="Zones served by this virtual firewall's DNS server (BIND). Names of IPAM addresses go into the matching forward zone; PTRs in reverse zones are generated. Open a zone to edit its records. A forward-only zone has no records: its queries go to its forwarders. A forward dynamic zone is kept on another nameserver by DNS updates (RFC 2136 or a DNS hosting provider's API), its A and AAAA records following an interface's addresses."
+            description="Zones served by this virtual firewall's DNS server (BIND). Names of IPAM addresses go into the matching forward zone; PTRs in reverse zones are generated. Open a zone to edit its records. A forward-only zone has no records: its queries go to its forwarders. A DNS update keeps the A and AAAA records of a name in a zone on another server following an interface's addresses, at the zone's primary server (RFC 2136) or through a DNS hosting provider's API."
             :api="zonesApi"
             :params="{ _vf: store.currentName }"
             :columns="zoneColumns"
@@ -331,7 +331,7 @@ const tab = computed({
               <UButton
                 v-if="!readOnly"
                 icon="i-lucide-plus"
-                label="New dynamic zone"
+                label="New DNS update"
                 color="neutral"
                 variant="outline"
                 @click="dynamicForm.openCreate()"

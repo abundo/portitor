@@ -13,8 +13,8 @@ Portitor has two VPNs. Both are under *VPN* in the menu.
 | **Through strict networks** | UDP only. | Falls back to TCP where UDP is blocked. |
 
 The firewall's address for the clients to connect to is usually its WAN address. If
-that address changes, keep a name pointing at it with a dynamic DNS zone (*Services →
-DNS*, *New dynamic zone*).
+that address changes, keep a name pointing at it with a DNS update (*Services →
+DNS*, *New DNS update*).
 
 ## Remote access with WireGuard
 

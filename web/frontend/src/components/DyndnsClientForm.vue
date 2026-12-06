@@ -9,7 +9,7 @@ import { dnsUpdates as dyndnsClients } from '@/api/config'
 import { useInstanceRefs } from '@/composables/useInstanceRefs'
 import SecretInput from '@/components/SecretInput.vue'
 
-// The form of a DNS update client (a dynamic zone's settings), opened by
+// The form of a DNS update client (a DNS update's settings), opened by
 // the page through openCreate/openEdit; its records are edited elsewhere.
 const emit = defineEmits(['changed'])
 const { store, ifaceNameItems } = useInstanceRefs()
@@ -134,9 +134,9 @@ defineExpose({
   <CrudPage
     ref="crud"
     form-only
-    title="Dynamic zones"
-    noun="dynamic zone"
-    :item-name="(c) => `dynamic zone ${c.zone} (${c.name})`"
+    title="DNS updates"
+    noun="DNS update"
+    :item-name="(c) => `DNS update ${c.zone} (${c.name})`"
     :api="clientApi"
     :params="{ _vf: store.currentName }"
     :columns="[]"

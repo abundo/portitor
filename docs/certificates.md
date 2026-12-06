@@ -16,7 +16,7 @@ checks each domain of the certificate with one of two challenges:
 With HTTP-01:
 
 - Every domain must resolve (A, and AAAA if it has one) to an address of the
-  certificate's *Interface*, the WAN say. A dynamic DNS zone (DNS, *New dynamic zone*)
+  certificate's *Interface*, the WAN say. A DNS update (DNS, *New DNS update*)
   can keep those records.
 - The firewall opens TCP port 80 on the certificate's interface only while it
   answers a challenge (the auto rule *acme http-01*); port 80 is closed the rest of

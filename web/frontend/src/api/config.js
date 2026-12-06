@@ -400,7 +400,7 @@ export const ipamPrefixesIn = (vrf) =>
 export const ipamAddressesIn = (vrf) =>
   vrf ? vfApi(path('ipam', ['vrf', vrf], 'address'), ['address'], { merge: true }) : ipamAddresses
 
-// DNS update clients of the selected virtual firewall (the dynamic zones):
+// DNS update clients of the selected virtual firewall (DNS updates):
 // a page's provider_settings ({ key: value }) are the provider-setting
 // list's entries, whose values are secrets (provider_secrets_set names
 // those set; an empty one keeps it). Rows hold their records, so a form's

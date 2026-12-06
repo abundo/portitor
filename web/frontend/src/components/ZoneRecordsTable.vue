@@ -441,7 +441,7 @@ const props = defineProps({
   instance: { type: String, default: '' },
   // The record types offered; all by default.
   types: { type: Array, default: () => ZONE_RECORD_TYPES },
-  // No comment or $DOMAIN rows (a dynamic zone's records).
+  // No comment or $DOMAIN rows (a DNS update's records).
   simple: { type: Boolean, default: false },
 })
 const dhcpEnabled = computed(() => props.showMac)
