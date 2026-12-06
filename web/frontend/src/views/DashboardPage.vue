@@ -7,6 +7,7 @@ import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
 import { useStatusRefresh } from '@/composables/useAutoRefresh'
 import TrafficGraph from '@/components/TrafficGraph.vue'
 import IntegrityCard from '@/components/IntegrityCard.vue'
+import ClusterCard from '@/components/ClusterCard.vue'
 import { api } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useDeployStore } from '@/stores/deploy'
@@ -233,6 +234,8 @@ const memPath = computed(() => usagePath('mem'))
     </UAlert>
 
     <IntegrityCard v-if="auth.readsAll" />
+
+    <ClusterCard v-if="auth.readsAll" />
 
     <div v-if="auth.readsAll || host" class="grid gap-4 md:grid-cols-2">
       <div v-if="auth.readsAll" class="card text-sm">

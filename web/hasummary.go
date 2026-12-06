@@ -51,6 +51,23 @@ type haPairSummary struct {
 	// FailoverReady: no check fails.
 	FailoverReady bool      `json:"failover_ready"`
 	Checks        []haCheck `json:"checks"`
+	// Hosts are the primary and the secondary, in that order.
+	Hosts [2]haHostSummary `json:"hosts"`
+}
+
+// haHostSummary is one host of a pair as its agent answered.
+type haHostSummary struct {
+	Name string `json:"name"`
+	// Role is "primary" or "secondary".
+	Role string `json:"role"`
+	// Reachable: its agent answered.
+	Reachable bool `json:"reachable"`
+	// State is its HA state (active, standby, fenced, stale), "" when unreachable.
+	State   string `json:"state,omitempty"`
+	Version string `json:"version,omitempty"`
+	// Checks are the pair's checks that are about this host alone and not
+	// ok (standby, watchdog), with this host's part of the message.
+	Checks []haCheck `json:"checks,omitempty"`
 }
 
 // configCopy is what is known of the secondary's copy of the configuration:
@@ -69,6 +86,13 @@ type configCopy struct {
 // didn't answer), the witness setting and the configuration's copy.
 func pairSummary(names [2]string, sts [2]*agentapi.HAStatus, witness string, cp configCopy, now time.Time) haPairSummary {
 	p := haPairSummary{Name: names[0], Primary: names[0], Secondary: names[1]}
+	for i, role := range [2]string{"primary", "secondary"} {
+		h := haHostSummary{Name: names[i], Role: role}
+		if st := sts[i]; st != nil {
+			h.Reachable, h.State, h.Version = true, st.State, st.Version
+		}
+		p.Hosts[i] = h
+	}
 	add := func(name, status, format string, a ...any) {
 		p.Checks = append(p.Checks, haCheck{Name: name, Status: status, Message: fmt.Sprintf(format, a...)})
 	}
@@ -91,6 +115,7 @@ func pairSummary(names [2]string, sts [2]*agentapi.HAStatus, witness string, cp 
 	if act == 1 {
 		sb = 0
 	}
+	nStandby := len(p.Checks)
 	switch st := sts[sb]; {
 	case act < 0:
 		// Said above.
@@ -104,6 +129,9 @@ func pairSummary(names [2]string, sts [2]*agentapi.HAStatus, witness string, cp 
 		add("standby", checkWarn, "%s is ready, with %d of %d monitored interfaces up (%s has %d)", names[sb], st.Health, st.Monitored, names[act], sts[act].Health)
 	default:
 		add("standby", checkOK, "%s is ready", names[sb])
+	}
+	if len(p.Checks) > nStandby && p.Checks[nStandby].Status != checkOK {
+		p.Hosts[sb].Checks = append(p.Hosts[sb].Checks, p.Checks[nStandby])
 	}
 
 	// The paths, as the host that answers sees them (the active one first).
@@ -147,6 +175,9 @@ func pairSummary(names [2]string, sts [2]*agentapi.HAStatus, witness string, cp 
 		case agentapi.HAWatchdogHardware:
 		default:
 			continue
+		}
+		if status != checkOK {
+			p.Hosts[i].Checks = append(p.Hosts[i].Checks, haCheck{Name: "watchdog", Status: status, Message: msg})
 		}
 		if wd.Status == "" || worse(status, wd.Status) {
 			wd.Status = status

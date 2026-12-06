@@ -278,6 +278,22 @@ submodule portitor-state {
           leaf status { type string; description "ok, warn or fail."; }
           leaf message { type string; }
         }
+        list hosts {
+          key "name";
+          description "The primary and the secondary as their agents answer.";
+          leaf name { type string; }
+          leaf role { type string; description "primary or secondary."; }
+          leaf reachable { type boolean; description "Its agent answers."; }
+          leaf state { type string; description "active, standby, fenced or stale; empty when it does not answer."; }
+          leaf version { type string; }
+          list checks {
+            key "name";
+            description "The cluster's checks about this host alone that are not ok (standby, watchdog).";
+            leaf name { type string; }
+            leaf status { type string; description "warn or fail."; }
+            leaf message { type string; }
+          }
+        }
       }
       list integrity { config false;
         key "firewall path";

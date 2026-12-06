@@ -80,6 +80,22 @@ func TestPairSummary(t *testing.T) {
 			s[0].DHCP = []agentapi.HADHCPSync{{Instance: "guest", Error: "refused"}}
 		}, "dhcp", checkWarn, true},
 	}
+	if h := p.Hosts; h[0].Name != "fw1" || !h[0].Reachable || h[0].State != agentapi.HAActive || h[0].Checks != nil ||
+		h[1].Role != "secondary" || h[1].State != agentapi.HAStandby || h[1].Version != "1.2.0" {
+		t.Errorf("hosts: %+v", h)
+	}
+	soft := healthy()
+	soft[0].Watchdog, soft[1] = agentapi.HAWatchdogSoft, nil
+	h := pairSummary(names, soft, models.HAWitnessExternal, good, now).Hosts
+	if len(h[0].Checks) != 1 || h[0].Checks[0].Name != "watchdog" || len(h[1].Checks) != 1 || h[1].Checks[0].Name != "standby" {
+		t.Errorf("hosts' checks: %+v", h)
+	}
+	gone := healthy()
+	gone[1] = nil
+	if h := pairSummary(names, gone, models.HAWitnessExternal, good, now).Hosts[1]; h.Name != "fw2" || h.Reachable || h.State != "" {
+		t.Errorf("unreachable secondary: %+v", h)
+	}
+
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			sts, cp, w := healthy(), good, models.HAWitnessExternal

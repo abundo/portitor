@@ -4102,6 +4102,145 @@ ptSystemClustersChecksMessage OBJECT-TYPE
         "/system/clusters/checks/message"
     ::= { ptSystemClustersChecksEntry 4 }
 
+ptSystemClustersHostsTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtSystemClustersHostsEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The primary and the secondary as their agents answer. (/system/clusters/hosts)"
+    ::= { portitorMIB 78 }
+
+ptSystemClustersHostsEntry OBJECT-TYPE
+    SYNTAX PtSystemClustersHostsEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /system/clusters/hosts."
+    INDEX { ptSystemClustersHostsClustersName, ptSystemClustersHostsName }
+    ::= { ptSystemClustersHostsTable 1 }
+
+PtSystemClustersHostsEntry ::= SEQUENCE {
+    ptSystemClustersHostsClustersName DisplayString,
+    ptSystemClustersHostsName DisplayString,
+    ptSystemClustersHostsRole DisplayString,
+    ptSystemClustersHostsReachable TruthValue,
+    ptSystemClustersHostsState DisplayString,
+    ptSystemClustersHostsVersion DisplayString
+}
+
+ptSystemClustersHostsClustersName OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The primary's name. (/system/clusters/name)"
+    ::= { ptSystemClustersHostsEntry 1 }
+
+ptSystemClustersHostsName OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/clusters/hosts/name"
+    ::= { ptSystemClustersHostsEntry 2 }
+
+ptSystemClustersHostsRole OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "primary or secondary. (/system/clusters/hosts/role)"
+    ::= { ptSystemClustersHostsEntry 3 }
+
+ptSystemClustersHostsReachable OBJECT-TYPE
+    SYNTAX TruthValue
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "Its agent answers. (/system/clusters/hosts/reachable)"
+    ::= { ptSystemClustersHostsEntry 4 }
+
+ptSystemClustersHostsState OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "active, standby, fenced or stale; empty when it does not answer. (/system/clusters/hosts/state)"
+    ::= { ptSystemClustersHostsEntry 5 }
+
+ptSystemClustersHostsVersion OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/system/clusters/hosts/version"
+    ::= { ptSystemClustersHostsEntry 6 }
+
+ptSystemClustersHostsChecksTable OBJECT-TYPE
+    SYNTAX SEQUENCE OF PtSystemClustersHostsChecksEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The cluster's checks about this host alone that are not ok (standby, watchdog). (/system/clusters/hosts/checks)"
+    ::= { portitorMIB 79 }
+
+ptSystemClustersHostsChecksEntry OBJECT-TYPE
+    SYNTAX PtSystemClustersHostsChecksEntry
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "A row of /system/clusters/hosts/checks."
+    INDEX { ptSystemClustersHostsChecksClustersName, ptSystemClustersHostsChecksHostsName, ptSystemClustersHostsChecksName }
+    ::= { ptSystemClustersHostsChecksTable 1 }
+
+PtSystemClustersHostsChecksEntry ::= SEQUENCE {
+    ptSystemClustersHostsChecksClustersName DisplayString,
+    ptSystemClustersHostsChecksHostsName DisplayString,
+    ptSystemClustersHostsChecksName DisplayString,
+    ptSystemClustersHostsChecksStatus DisplayString,
+    ptSystemClustersHostsChecksMessage DisplayString
+}
+
+ptSystemClustersHostsChecksClustersName OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "The primary's name. (/system/clusters/name)"
+    ::= { ptSystemClustersHostsChecksEntry 1 }
+
+ptSystemClustersHostsChecksHostsName OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/clusters/hosts/name"
+    ::= { ptSystemClustersHostsChecksEntry 2 }
+
+ptSystemClustersHostsChecksName OBJECT-TYPE
+    SYNTAX DisplayString (SIZE (0..64))
+    MAX-ACCESS not-accessible
+    STATUS current
+    DESCRIPTION
+        "/system/clusters/hosts/checks/name"
+    ::= { ptSystemClustersHostsChecksEntry 3 }
+
+ptSystemClustersHostsChecksStatus OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "warn or fail. (/system/clusters/hosts/checks/status)"
+    ::= { ptSystemClustersHostsChecksEntry 4 }
+
+ptSystemClustersHostsChecksMessage OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "/system/clusters/hosts/checks/message"
+    ::= { ptSystemClustersHostsChecksEntry 5 }
+
 ptSystemIntegrityTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtSystemIntegrityEntry
     MAX-ACCESS not-accessible
@@ -7806,6 +7945,12 @@ ptStateGroup OBJECT-GROUP
         ptSystemClustersFailoverReady,
         ptSystemClustersChecksStatus,
         ptSystemClustersChecksMessage,
+        ptSystemClustersHostsRole,
+        ptSystemClustersHostsReachable,
+        ptSystemClustersHostsState,
+        ptSystemClustersHostsVersion,
+        ptSystemClustersHostsChecksStatus,
+        ptSystemClustersHostsChecksMessage,
         ptSystemIntegrityClass,
         ptSystemIntegrityKind,
         ptSystemIntegrityFirstSeen,

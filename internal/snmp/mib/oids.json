@@ -40,6 +40,8 @@
     "/system/cluster/dhcp": 36,
     "/system/clusters": 69,
     "/system/clusters/checks": 70,
+    "/system/clusters/hosts": 78,
+    "/system/clusters/hosts/checks": 79,
     "/system/host/disks": 35,
     "/system/integrity": 75,
     "/system/integrity-acknowledged": 76,
@@ -496,6 +498,21 @@
     "/system/clusters/checks/name": 2,
     "/system/clusters/checks/status": 3,
     "/system/clusters/checks@/system/clusters/name": 1
+  },
+  "/system/clusters/hosts": {
+    "/system/clusters/hosts/name": 2,
+    "/system/clusters/hosts/reachable": 4,
+    "/system/clusters/hosts/role": 3,
+    "/system/clusters/hosts/state": 5,
+    "/system/clusters/hosts/version": 6,
+    "/system/clusters/hosts@/system/clusters/name": 1
+  },
+  "/system/clusters/hosts/checks": {
+    "/system/clusters/hosts/checks/message": 5,
+    "/system/clusters/hosts/checks/name": 3,
+    "/system/clusters/hosts/checks/status": 4,
+    "/system/clusters/hosts/checks@/system/clusters/hosts/name": 2,
+    "/system/clusters/hosts/checks@/system/clusters/name": 1
   },
   "/system/host/disks": {
     "/system/host/disks/free": 3,
