@@ -10,7 +10,7 @@ import (
 )
 
 func TestDyndnsReconcile(t *testing.T) {
-	m := newDyndnsManager(true)
+	m := newDyndnsManager(true, "")
 	defer m.Stop()
 	home := dyndnsItem{instance: "main", cfg: fwconfig.DynDNS{Name: "home", Interface: "eth0", Server: "192.0.2.53", Zone: "example.com"}}
 	lab := dyndnsItem{instance: "lab", netns: "fw-lab", cfg: fwconfig.DynDNS{Name: "home", Interface: "eth3"}}

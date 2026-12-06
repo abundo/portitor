@@ -75,6 +75,9 @@ type Agent struct {
 	// (reconcileActive).
 	ddnsWant []dyndnsItem
 	tbWant   []tunnelBrokerItem
+	// ddnsApplied is set once a document was applied: before, the DNS
+	// update manager is paused, never told every client is gone.
+	ddnsApplied bool
 	// dhcpWant and dhcp6Want are the applied DHCP clients, which run on
 	// the active HA host only: behind a closed gate they reach nothing. The
 	// server knows the pair's shared MAC address, and the DUID is made from
@@ -117,7 +120,7 @@ func New(cfg *Config) *Agent {
 	}
 	a.dhcp = newDHCPManager(a.run, cfg.DryRun, filepath.Join(cfg.Paths.StateDir, "dhcp4"), a.onDHCPChange)
 	a.dhcp6 = newDHCP6Manager(a.run, cfg.DryRun, filepath.Join(cfg.Paths.StateDir, "dhcp6"), a.onPDChange)
-	a.ddns = newDyndnsManager(cfg.DryRun)
+	a.ddns = newDyndnsManager(cfg.DryRun, filepath.Join(cfg.Paths.StateDir, "dyndns"))
 	a.pkts = newPacketLog(cfg.DryRun)
 	a.dnsq = newQueryLog(cfg.DryRun)
 	a.lldp = newLLDPManager(cfg.DryRun)

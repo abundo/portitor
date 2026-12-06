@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"time"
 
@@ -32,6 +33,8 @@ type backend interface {
 	lookup(ctx context.Context, name, typ string) ([]string, error)
 	// update replaces each RRset with its one value.
 	update(ctx context.Context, sets []rrset) error
+	// remove deletes the RRsets; errCantDelete when the API can't.
+	remove(ctx context.Context, keys []RRKey) error
 }
 
 // resolveTTL is how long a nameserver's resolved address is used before
@@ -132,6 +135,24 @@ func (b *rfc2136) update(ctx context.Context, sets []rrset) error {
 		// Classic dynamic update: delete the RRset, then insert the record.
 		msg.RemoveRRset([]dns.RR{rr})
 		msg.Insert([]dns.RR{rr})
+	}
+	return b.send(msg, addr)
+}
+
+// remove deletes the RRsets in one UPDATE.
+func (b *rfc2136) remove(ctx context.Context, keys []RRKey) error {
+	addr, err := b.serverAddr(ctx)
+	if err != nil {
+		return err
+	}
+	msg := new(dns.Msg)
+	msg.SetUpdate(b.zone)
+	for _, k := range keys {
+		t, ok := dns.StringToType[k.Type]
+		if !ok {
+			return fmt.Errorf("unsupported type %q", k.Type)
+		}
+		msg.RemoveRRset([]dns.RR{&dns.ANY{Hdr: dns.RR_Header{Name: dns.Fqdn(k.Name), Rrtype: t, Class: dns.ClassINET}}})
 	}
 	return b.send(msg, addr)
 }
@@ -259,6 +280,34 @@ func (b *libdnsBackend) update(ctx context.Context, sets []rrset) error {
 	// SetRecords replaces the RRset of each name and type it is given.
 	if _, err := b.p.SetRecords(ctx, b.zone, recs); err != nil {
 		return fmt.Errorf("update records of %s: %w", b.zone, err)
+	}
+	return nil
+}
+
+// remove deletes the RRsets: the records the provider lists at their
+// names and types.
+func (b *libdnsBackend) remove(ctx context.Context, keys []RRKey) error {
+	d, ok := b.p.(libdns.RecordDeleter)
+	if !ok {
+		return errCantDelete
+	}
+	b.cache = nil
+	all, err := b.p.GetRecords(ctx, b.zone)
+	if err != nil {
+		return fmt.Errorf("list records of %s: %w", b.zone, err)
+	}
+	var del []libdns.Record
+	for _, r := range all {
+		rr := r.RR()
+		if slices.Contains(keys, keyOf(dns.Fqdn(libdns.AbsoluteName(rr.Name, b.zone)), rr.Type)) {
+			del = append(del, r)
+		}
+	}
+	if len(del) == 0 {
+		return nil
+	}
+	if _, err := d.DeleteRecords(ctx, b.zone, del); err != nil {
+		return fmt.Errorf("delete records of %s: %w", b.zone, err)
 	}
 	return nil
 }

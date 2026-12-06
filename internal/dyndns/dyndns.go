@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -192,6 +193,15 @@ type Env struct {
 	// VerifyDelay is the wait after an UPDATE before querying to confirm
 	// it; 0 is 2 seconds, negative none.
 	VerifyDelay time.Duration
+	// Owned are the RRsets the client wrote before, as SaveOwned last kept
+	// them: those no longer configured are deleted.
+	Owned []RRKey
+	// SaveOwned keeps the RRsets the client wrote; nil keeps them in memory
+	// alone.
+	SaveOwned func([]RRKey) error
+	// Claimed reports an RRset another client keeps at the same nameserver
+	// or provider: never deleted, only forgotten.
+	Claimed func(RRKey) bool
 }
 
 // Status is a client's state, for the agent status.
@@ -221,6 +231,10 @@ type Client struct {
 	env     Env
 	log     *slog.Logger
 	backend backend
+
+	// owned are the RRsets the client wrote (Env.Owned); only Run, Sync
+	// and Cleanup touch it, one at a time.
+	owned []RRKey
 
 	mu     sync.Mutex
 	status Status
@@ -253,7 +267,7 @@ func New(cfg *Config, env Env) (*Client, error) {
 	if env.Log == nil {
 		env.Log = slog.Default()
 	}
-	c := &Client{cfg: cfg, env: env, log: env.Log, status: Status{State: "starting"}}
+	c := &Client{cfg: cfg, env: env, log: env.Log, status: Status{State: "starting"}, owned: slices.Clone(env.Owned)}
 	if cfg.Provider == fwconfig.ProviderRFC2136 || cfg.Provider == "" {
 		c.backend = &rfc2136{
 			server: cfg.Server, zone: cfg.Zone, tsig: cfg.TSIG,
@@ -460,7 +474,14 @@ func (c *Client) updateAndVerify(ctx context.Context, recs []Record, v4, v6 net.
 // records already match.
 //
 // last advances only when dynamic records are in scope and DNS matches.
+// A full pass first deletes the RRsets written before that are no longer
+// configured.
 func (c *Client) reconcile(ctx context.Context, last *lastIPs, force bool, scope recordScope, alwaysUpdate bool) error {
+	if scope == scopeAll {
+		if err := c.removeStale(ctx, c.cfg.Keys()); err != nil {
+			return err
+		}
+	}
 	v4, v6, err := c.env.Addrs()
 	if err != nil {
 		return err
@@ -620,13 +641,18 @@ func (c *Client) Sync(ctx context.Context, force bool) error {
 
 func (c *Client) performUpdate(ctx context.Context, recs []Record, v4, v6 net.IP) error {
 	sets := make([]rrset, 0, len(recs))
+	keys := make([]RRKey, 0, len(recs))
 	for _, rec := range recs {
 		data, err := c.rdata(rec, v4, v6)
 		if err != nil {
 			return err
 		}
 		sets = append(sets, rrset{Name: rec.Name, Type: rec.Type, TTL: rec.TTL, Data: data})
+		keys = append(keys, keyOf(rec.Name, rec.Type))
 		c.log.Info("dyndns will update", "name", rec.Name, "type", rec.Type, "rdata", data)
+	}
+	if err := c.own(keys); err != nil {
+		return err
 	}
 	if err := c.backend.update(ctx, sets); err != nil {
 		return err

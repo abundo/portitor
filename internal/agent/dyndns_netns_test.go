@@ -74,7 +74,7 @@ func TestDyndnsInNetns(t *testing.T) {
 	go func() { _ = srv.ActivateAndServe() }()
 	t.Cleanup(func() { _ = srv.Shutdown() })
 
-	m := newDyndnsManager(false)
+	m := newDyndnsManager(false, "")
 	defer m.Stop()
 	m.Reconcile([]dyndnsItem{{instance: "test", netns: ns, cfg: fwconfig.DynDNS{
 		Name: "home", Interface: "wan0", Server: pc.LocalAddr().String(), Zone: "example.com",

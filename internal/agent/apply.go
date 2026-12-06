@@ -442,6 +442,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	}
 
 	a.ddnsWant, a.tbWant, a.dhcpWant, a.dhcp6Want = ddnsWant, tbWant, dhcpWant, dhcp6Want
+	a.ddnsApplied = true
 	a.reconcileActive()
 	a.reconcileDHCPRepl(&exp)
 	a.certs.Reconcile(ctx, certsWant)

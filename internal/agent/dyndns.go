@@ -5,11 +5,16 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
@@ -35,12 +40,26 @@ type dyndnsItem struct {
 
 // dyndnsManager runs one DNS update client per DynDNS entry. RFC 2136
 // updates are sent from its instance's network namespace.
+//
+// The RRsets a client wrote are kept in a file per client and place (its
+// nameserver or provider and zone, dyndnsPlace) under dir, so those taken
+// out of the configuration are deleted: by the client while it runs, and
+// for a client taken out or moved to another place by a cleanup with the
+// settings it had (cleanup), retried until it succeeds. An RRset another
+// applied client configures at the same place is never deleted.
 type dyndnsManager struct {
 	dryRun bool
+	dir    string // "": the RRsets written are not kept
 
-	mu      sync.Mutex
-	clients map[dyndnsKey]*dyndnsRun
-	wg      sync.WaitGroup
+	mu       sync.Mutex
+	clients  map[dyndnsKey]*dyndnsRun
+	janitors map[string]*dyndnsJanitor // by state file
+	wg       sync.WaitGroup
+
+	claimMu sync.RWMutex
+	claims  map[string]map[dyndns.RRKey]dyndnsKey // place → RRset → client
+
+	fileMu sync.Mutex // the state files
 }
 
 type dyndnsRun struct {
@@ -52,15 +71,112 @@ type dyndnsRun struct {
 	state, err string
 }
 
-func newDyndnsManager(dryRun bool) *dyndnsManager {
-	return &dyndnsManager{dryRun: dryRun, clients: map[dyndnsKey]*dyndnsRun{}}
+type dyndnsJanitor struct{ cancel context.CancelFunc }
+
+// dyndnsState is a state file: the RRsets a client wrote at a place, with
+// the settings to delete them.
+type dyndnsState struct {
+	Instance string          `json:"instance"`
+	Netns    string          `json:"netns"`
+	Config   fwconfig.DynDNS `json:"config"`
+	Records  []dyndns.RRKey  `json:"records"`
+}
+
+func newDyndnsManager(dryRun bool, dir string) *dyndnsManager {
+	return &dyndnsManager{dryRun: dryRun, dir: dir, clients: map[dyndnsKey]*dyndnsRun{}, janitors: map[string]*dyndnsJanitor{}}
+}
+
+// dyndnsPlace names where a client's records are: the provider and its
+// zone, or the nameserver and zone. Credentials are left out: new ones
+// for the same place take its records over.
+func dyndnsPlace(d fwconfig.DynDNS) string {
+	provider := d.Provider
+	if p := fwconfig.FindDNSProvider(d.Provider); p != nil {
+		provider = p.Name
+	}
+	server := ""
+	if provider == fwconfig.ProviderRFC2136 {
+		server = d.Server
+		if s, err := fwconfig.DynDNSServer(d.Server); err == nil {
+			server = s
+		}
+	}
+	return provider + " " + server + " " + dns.Fqdn(strings.ToLower(d.Zone))
+}
+
+func (m *dyndnsManager) stateFile(k dyndnsKey, place string) string {
+	h := sha256.Sum256([]byte(k.instance + "\x00" + k.name + "\x00" + place))
+	return filepath.Join(m.dir, hex.EncodeToString(h[:12])+".json")
+}
+
+// saveState writes the RRsets written, or removes the file when there are
+// none; not once ctx is done, so a stopped client never writes over the
+// file its successor read.
+func (m *dyndnsManager) saveState(ctx context.Context, file string, st dyndnsState) error {
+	m.fileMu.Lock()
+	defer m.fileMu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if len(st.Records) == 0 {
+		if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	return writeJSON(file, st, 0o600)
+}
+
+func (m *dyndnsManager) loadState(file string) (dyndnsState, error) {
+	m.fileMu.Lock()
+	defer m.fileMu.Unlock()
+	var st dyndnsState
+	err := readJSON(file, &st)
+	return st, err
+}
+
+// claimed reports an RRset that a client other than self configures at
+// place.
+func (m *dyndnsManager) claimed(place string, self dyndnsKey) func(dyndns.RRKey) bool {
+	return func(r dyndns.RRKey) bool {
+		m.claimMu.RLock()
+		defer m.claimMu.RUnlock()
+		o, ok := m.claims[place][r]
+		return ok && o != self
+	}
 }
 
 // Reconcile starts clients for new entries, restarts changed ones and
-// stops removed ones. Unchanged clients keep running.
+// stops removed ones, whose RRsets are then deleted. Unchanged clients
+// keep running. want is the applied document's whole list.
 func (m *dyndnsManager) Reconcile(want []dyndnsItem) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	claims := map[string]map[dyndns.RRKey]dyndnsKey{}
+	wantFiles := map[string]bool{}
+	for _, it := range want {
+		k, place := dyndnsKey{it.instance, it.cfg.Name}, dyndnsPlace(it.cfg)
+		if cfg, err := dyndns.NewConfig(it.cfg); err == nil {
+			if claims[place] == nil {
+				claims[place] = map[dyndns.RRKey]dyndnsKey{}
+			}
+			for _, r := range cfg.Keys() {
+				claims[place][r] = k
+			}
+		}
+		wantFiles[m.stateFile(k, place)] = true
+	}
+	m.claimMu.Lock()
+	m.claims = claims
+	m.claimMu.Unlock()
+	// A client back at its place takes its records over from the cleanup.
+	for f, j := range m.janitors {
+		if wantFiles[f] {
+			j.cancel()
+			delete(m.janitors, f)
+		}
+	}
+
 	keep := map[dyndnsKey]bool{}
 	for _, it := range want {
 		k := dyndnsKey{it.instance, it.cfg.Name}
@@ -79,10 +195,39 @@ func (m *dyndnsManager) Reconcile(want []dyndnsItem) {
 			delete(m.clients, k)
 		}
 	}
+
+	if m.dryRun || m.dir == "" {
+		return
+	}
+	files, err := filepath.Glob(filepath.Join(m.dir, "*.json"))
+	if err != nil {
+		slog.Error("dyndns state", "err", err)
+		return
+	}
+	for _, f := range files {
+		if !wantFiles[f] && m.janitors[f] == nil {
+			m.cleanup(f)
+		}
+	}
+}
+
+// Pause stops every client and cleanup, deleting nothing: an HA standby,
+// or no document applied yet.
+func (m *dyndnsManager) Pause() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, r := range m.clients {
+		r.cancel()
+		delete(m.clients, k)
+	}
+	for f, j := range m.janitors {
+		j.cancel()
+		delete(m.janitors, f)
+	}
 }
 
 func (m *dyndnsManager) Stop() {
-	m.Reconcile(nil)
+	m.Pause()
 	m.wg.Wait()
 }
 
@@ -105,6 +250,19 @@ func (m *dyndnsManager) start(it dyndnsItem) *dyndnsRun {
 	env := instanceDNSEnv(it.netns)
 	env.Addrs = func() (net.IP, net.IP, error) { return globalAddrs(it.netns, it.cfg.Interface) }
 	env.Log = log
+	if m.dir != "" {
+		k, place := dyndnsKey{it.instance, it.cfg.Name}, dyndnsPlace(it.cfg)
+		file := m.stateFile(k, place)
+		st, err := m.loadState(file)
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			log.Error("dyndns state", "err", err)
+		}
+		env.Owned = st.Records
+		env.SaveOwned = func(recs []dyndns.RRKey) error {
+			return m.saveState(ctx, file, dyndnsState{Instance: it.instance, Netns: it.netns, Config: it.cfg, Records: recs})
+		}
+		env.Claimed = m.claimed(place, k)
+	}
 	client, err := dyndns.New(cfg, env)
 	if err != nil {
 		log.Error("DNS update client", "err", err)
@@ -123,6 +281,78 @@ func (m *dyndnsManager) start(it dyndnsItem) *dyndnsRun {
 		r.client.Run(ctx, changed)
 	}()
 	return r
+}
+
+// cleanup deletes the RRsets of a state file no applied client has, with
+// the settings it was written with, retrying until it succeeds; m.mu held.
+// A namespace that is gone (its instance removed) sends from the host.
+func (m *dyndnsManager) cleanup(file string) {
+	st, err := m.loadState(file)
+	if err != nil {
+		slog.Error("dyndns state", "file", file, "err", err)
+		return
+	}
+	k := dyndnsKey{st.Instance, st.Config.Name}
+	log := slog.With("instance", st.Instance, "dyndns", st.Config.Name, "cleanup", true)
+	cfg, err := dyndns.NewConfig(st.Config)
+	if err != nil {
+		log.Error("dyndns cleanup", "err", err)
+		return
+	}
+	ns := st.Netns
+	if ns != "" {
+		if h, err := netns.GetFromName(ns); err != nil {
+			ns = ""
+		} else {
+			h.Close()
+		}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	env := instanceDNSEnv(ns)
+	env.Log = log
+	env.Owned = st.Records
+	env.SaveOwned = func(recs []dyndns.RRKey) error {
+		s := st
+		s.Records = recs
+		return m.saveState(ctx, file, s)
+	}
+	env.Claimed = m.claimed(dyndnsPlace(st.Config), k)
+	client, err := dyndns.New(cfg, env)
+	if err != nil {
+		cancel()
+		log.Error("dyndns cleanup", "err", err)
+		return
+	}
+	j := &dyndnsJanitor{cancel: cancel}
+	m.janitors[file] = j
+	m.wg.Add(1)
+	go func() {
+		defer m.wg.Done()
+		delay := 10 * time.Second
+		for {
+			err := client.Cleanup(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+			if err == nil {
+				st.Records = nil
+				err = m.saveState(ctx, file, st)
+			}
+			if err == nil {
+				m.mu.Lock()
+				if m.janitors[file] == j {
+					delete(m.janitors, file)
+				}
+				m.mu.Unlock()
+				return
+			}
+			log.Error("dyndns cleanup failed", "err", err, "retry_in", delay)
+			if !sleepCtx(ctx, delay) {
+				return
+			}
+			delay = min(2*delay, time.Hour)
+		}
+	}()
 }
 
 // Status returns every client's state, by instance and name.

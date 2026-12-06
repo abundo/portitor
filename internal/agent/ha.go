@@ -850,13 +850,17 @@ func (a *Agent) reconcileActive() {
 	if a.ha.isStandby() {
 		a.dhcp.Pause()
 		a.dhcp6.Pause()
-		a.ddns.Reconcile(nil)
+		a.ddns.Pause() // the records stay: the active host keeps them
 		a.tbroker.Reconcile(nil)
 		return
 	}
 	a.dhcp.Reconcile(a.dhcpWant)
 	a.dhcp6.Reconcile(a.dhcp6Want)
-	a.ddns.Reconcile(a.ddnsWant)
+	if a.ddnsApplied {
+		a.ddns.Reconcile(a.ddnsWant)
+	} else {
+		a.ddns.Pause()
+	}
 	a.tbroker.Reconcile(a.tbWant)
 }
 
