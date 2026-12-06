@@ -385,66 +385,70 @@ func TestRunFollowsAddressAndRetries(t *testing.T) {
 }
 
 // TestTSIGAgainstServer sends a signed update over UDP to a server that
-// checks the signature.
+// checks the signature, with hmac-md5 too, which miekg/dns no longer signs.
 func TestTSIGAgainstServer(t *testing.T) {
-	const keyName, secret = "ddns-key.example.com.", "c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0"
-	got := make(chan string, 4)
-	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Skip(err)
-	}
-	srv := &dns.Server{
-		PacketConn: pc,
-		TsigSecret: map[string]string{keyName: secret},
-		MsgAcceptFunc: func(dns.Header) dns.MsgAcceptAction {
-			return dns.MsgAccept
-		},
-		Handler: dns.HandlerFunc(func(w dns.ResponseWriter, r *dns.Msg) {
-			m := new(dns.Msg)
-			m.SetReply(r)
-			if r.Opcode == dns.OpcodeUpdate {
-				if r.IsTsig() == nil || w.TsigStatus() != nil {
-					m.Rcode = dns.RcodeNotAuth
-				} else {
-					got <- r.Ns[1].String()
-				}
-				m.SetTsig(keyName, dns.HmacSHA256, 300, time.Now().Unix())
+	for _, alg := range []string{"hmac-sha256", "hmac-md5"} {
+		t.Run(alg, func(t *testing.T) {
+			const keyName, secret = "ddns-key.example.com.", "c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0"
+			got := make(chan string, 4)
+			pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+			if err != nil {
+				t.Skip(err)
 			}
-			_ = w.WriteMsg(m)
-		}),
-	}
-	started := make(chan struct{})
-	srv.NotifyStartedFunc = func() { close(started) }
-	go func() { _ = srv.ActivateAndServe() }()
-	t.Cleanup(func() { _ = srv.Shutdown() })
-	<-started
+			srv := &dns.Server{
+				PacketConn:   pc,
+				TsigProvider: tsigKey(secret),
+				MsgAcceptFunc: func(dns.Header) dns.MsgAcceptAction {
+					return dns.MsgAccept
+				},
+				Handler: dns.HandlerFunc(func(w dns.ResponseWriter, r *dns.Msg) {
+					m := new(dns.Msg)
+					m.SetReply(r)
+					if r.Opcode == dns.OpcodeUpdate {
+						if r.IsTsig() == nil || w.TsigStatus() != nil {
+							m.Rcode = dns.RcodeNotAuth
+						} else {
+							got <- r.Ns[1].String()
+						}
+						m.SetTsig(keyName, mapAlgorithm(alg), 300, time.Now().Unix())
+					}
+					_ = w.WriteMsg(m)
+				}),
+			}
+			started := make(chan struct{})
+			srv.NotifyStartedFunc = func() { close(started) }
+			go func() { _ = srv.ActivateAndServe() }()
+			t.Cleanup(func() { _ = srv.Shutdown() })
+			<-started
 
-	cfg, err := NewConfig(fwconfig.DynDNS{
-		Server: pc.LocalAddr().String(), Zone: "example.com",
-		TSIG:    &fwconfig.TSIG{Name: "ddns-key.example.com", Algorithm: "hmac-sha256", Secret: secret},
-		Records: []fwconfig.DynDNSRecord{{Name: "home", Type: "A", TTL: 60}},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	c, err := New(cfg, Env{
-		Addrs: func() (net.IP, net.IP, error) { return net.ParseIP("198.51.100.7").To4(), nil, nil },
-		Log:   slog.New(slog.DiscardHandler),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := c.performUpdate(t.Context(), cfg.Records, net.ParseIP("198.51.100.7").To4(), nil); err != nil {
-		t.Fatal(err)
-	}
-	if rr := <-got; rr != "home.example.com.\t60\tIN\tA\t198.51.100.7" {
-		t.Errorf("server got %q", rr)
-	}
+			cfg, err := NewConfig(fwconfig.DynDNS{
+				Server: pc.LocalAddr().String(), Zone: "example.com",
+				TSIG:    &fwconfig.TSIG{Name: "ddns-key.example.com", Algorithm: alg, Secret: secret},
+				Records: []fwconfig.DynDNSRecord{{Name: "home", Type: "A", TTL: 60}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			c, err := New(cfg, Env{
+				Addrs: func() (net.IP, net.IP, error) { return net.ParseIP("198.51.100.7").To4(), nil, nil },
+				Log:   slog.New(slog.DiscardHandler),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := c.performUpdate(t.Context(), cfg.Records, net.ParseIP("198.51.100.7").To4(), nil); err != nil {
+				t.Fatal(err)
+			}
+			if rr := <-got; rr != "home.example.com.\t60\tIN\tA\t198.51.100.7" {
+				t.Errorf("server got %q", rr)
+			}
 
-	// A wrong secret is refused.
-	c.backend.(*rfc2136).tsig = &fwconfig.TSIG{Name: keyName, Algorithm: "hmac-sha256", Secret: "d3Jvbmc="}
-	if err := c.performUpdate(t.Context(), cfg.Records, net.ParseIP("198.51.100.7").To4(), nil); err == nil {
-		t.Fatal("update with a wrong key accepted")
+			// A wrong secret is refused.
+			c.backend.(*rfc2136).tsig = &fwconfig.TSIG{Name: keyName, Algorithm: alg, Secret: "d3Jvbmc="}
+			if err := c.performUpdate(t.Context(), cfg.Records, net.ParseIP("198.51.100.7").To4(), nil); err == nil {
+				t.Fatal("update with a wrong key accepted")
+			}
+		})
 	}
 }
 

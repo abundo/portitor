@@ -140,7 +140,7 @@ func (b *rfc2136) update(ctx context.Context, sets []rrset) error {
 func (b *rfc2136) send(msg *dns.Msg, addr string) error {
 	client := &dns.Client{Net: "udp", Timeout: timeout}
 	if t := b.tsig; t != nil {
-		client.TsigSecret = map[string]string{t.Name: t.Secret}
+		client.TsigProvider = tsigKey(t.Secret)
 		msg.SetTsig(t.Name, mapAlgorithm(t.Algorithm), 300, b.now().Unix())
 	}
 	resp, err := b.exchange(client, msg, addr)
