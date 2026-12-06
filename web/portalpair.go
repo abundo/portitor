@@ -113,6 +113,13 @@ func (p *Portal) AddHAHost(ctx context.Context, req HAHostRequest) (*HAHostResul
 		return nil, err
 	}
 	done := &HAHostResult{}
+	// pri is the primary's login, when the portal has one: it gives the
+	// cluster's witness string.
+	var pri *sshConn
+	var priUser string
+	if req.Role == "primary" {
+		pri, priUser = conn, req.SSH.User
+	}
 	if other != nil {
 		connected, err := areConnected(ctx, host, other)
 		if err != nil {
@@ -128,7 +135,8 @@ func (p *Portal) AddHAHost(ctx context.Context, req HAHostRequest) (*HAHostResul
 				return nil, err
 			}
 			defer oc.Close()
-			sec, secUser, pri, priUser := conn, req.SSH.User, oc, req.Other.User
+			sec, secUser := conn, req.SSH.User
+			pri, priUser = oc, req.Other.User
 			if req.Role == "primary" {
 				sec, secUser, pri, priUser = oc, req.Other.User, conn, req.SSH.User
 			}
@@ -145,15 +153,22 @@ func (p *Portal) AddHAHost(ctx context.Context, req HAHostRequest) (*HAHostResul
 			default:
 				done.Paired, done.Connected = true, true
 			}
-			if done.Paired && ha.Witness {
-				wstr, err := pri.run(configCommand(priUser, "witness-string"), nil)
-				if err == nil {
-					err = p.store.PutWitness(strings.TrimSpace(string(wstr)))
-				}
-				if err != nil {
-					done.Warning = "the cluster's witness string was not added: " + err.Error()
-				}
+		}
+	}
+	// A cluster made here or found made (by hand, or added again) is
+	// witnessed alike: its string comes from the primary.
+	if done.Connected && ha.Witness {
+		var err error
+		if pri == nil {
+			err = errors.New("the portal has no login to the primary: on the primary, run sudo portitor witness-string and add it under Witness")
+		} else {
+			var wstr []byte
+			if wstr, err = pri.run(configCommand(priUser, "witness-string"), nil); err == nil {
+				err = p.store.PutWitness(strings.TrimSpace(string(wstr)))
 			}
+		}
+		if err != nil {
+			done.Warning = strings.TrimSpace(done.Warning + " the cluster's witness string was not added: " + err.Error())
 		}
 	}
 	if err := p.store.SetHAHost(ha.Name, req.Role, host); err != nil {

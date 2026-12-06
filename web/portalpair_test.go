@@ -298,6 +298,23 @@ func TestPortalHAFirewall(t *testing.T) {
 	}
 	mu.Unlock()
 
+	// A pair found made is witnessed too: its string comes from the
+	// primary, and without the primary's login the host is added with a
+	// warning.
+	if err := p.store.DeleteWitness("fw1"); err != nil {
+		t.Fatal(err)
+	}
+	if res.Warning == "" || len(p.store.Witnesses()) != 0 {
+		t.Errorf("again without the primary's login: %+v %v", res, p.store.Witnesses())
+	}
+	pr := HAHostRequest{Firewall: "office", Role: "primary", SSH: SSHProbe{Host: "127.0.0.1", Port: priPort, User: "root", Password: "pw", HostKey: priKey}}
+	if res, err := p.AddHAHost(t.Context(), pr); err != nil || res.Paired || !res.Connected || res.Warning != "" {
+		t.Fatalf("primary again: %+v %v", res, err)
+	}
+	if w := p.store.Witnesses(); len(w) != 1 {
+		t.Errorf("witnesses after the primary again: %v", w)
+	}
+
 	// A pair the portal can't see (no /api/pair): secondary-info's refusal
 	// is taken as the pair, the host added with a warning.
 	mu.Lock()
