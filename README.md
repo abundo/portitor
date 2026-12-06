@@ -88,7 +88,7 @@ firewall, a managed one, portitor-manager, or the two firewalls of a
                   ├─ IP lists       downloads (CrowdSec LAPI, plain text) into nftables sets
                   ├─ scheduler      cron-style tasks
                   ├─ diagnostics    packet log (NFLOG), DNS query log, conntrack, capture, mtr, LLDP
-                  ├─ dnsmgr2, BIND  DNS zones, per virtual firewall
+                  ├─ BIND           DNS zones, per virtual firewall
                   ├─ dhcpd          DHCPv4, DHCPv6 and router advertisements, per virtual firewall
                   └─ FRR            BGP, OSPF, VRRP and BFD, per virtual firewall that uses them
 ```

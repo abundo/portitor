@@ -307,7 +307,7 @@ const templateDefaults = () => ({
     <CrudPage
       title="SOA templates"
       noun="SOA template"
-      description="Start of authority for the zones whose DNS template uses it. The serial is set by dnsmgr2 on each change (YYYYMMDDnn)."
+      description="Start of authority for the zones whose DNS template uses it. The serial is set automatically on each change (YYYYMMDDnn)."
       :api="dnsSoaTemplates"
       :params="params"
       :row-read-only="foreign"

@@ -337,7 +337,7 @@ useUnsaved(() => !deleted.value && (!!dirty.value || recordsDirty.value))
               </div>
               <div class="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-6">
                 <UFormField label="Serial">
-                  <UInput model-value="dnsmgr2" disabled class="w-full" />
+                  <UInput model-value="automatic (YYYYMMDDnn)" disabled class="w-full" />
                 </UFormField>
                 <UFormField label="Refresh">
                   <UInput :model-value="effective.soa.refresh" disabled class="w-full" />

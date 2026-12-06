@@ -522,7 +522,7 @@ submodule portitor-services {
       key "name";
       px:table "dns_soa_templates";
       px:parent-column "instance_id";
-      description "DnsSoaTemplate is a virtual firewall's own SOA template; the firewall's (the host's), for every virtual firewall, are the top-level dns-soa-template. Minimum is the SOA minimum (negative-caching TTL); the serial is dnsmgr2's.";
+      description "DnsSoaTemplate is a virtual firewall's own SOA template; the firewall's (the host's), for every virtual firewall, are the top-level dns-soa-template. Minimum is the SOA minimum (negative-caching TTL); the serial is set automatically on each change (YYYYMMDDnn).";
       uses dns-soa-template-fields;
     }
     list dnssec-policy {
