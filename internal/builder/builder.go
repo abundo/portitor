@@ -946,6 +946,10 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 					recs = append(recs, r)
 				}
 			}
+			if len(recs) == 0 {
+				// A new zone has no records yet: nothing to update.
+				continue
+			}
 			in.DynDNS = append(in.DynDNS, DynDNS(&c, ifc.Name, recs))
 		}
 
