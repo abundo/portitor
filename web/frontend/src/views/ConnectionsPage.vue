@@ -192,7 +192,7 @@ const rows = computed(() =>
 )
 // Show active: leaves out TCP connections that are closed or in TIME_WAIT, and
 // the firewall's own loopback traffic.
-const activeOnly = ref(false)
+const activeOnly = ref(true)
 const closedStates = new Set(['TIME_WAIT', 'CLOSE'])
 const loopback = (a) => a === '::1' || a.startsWith('127.')
 const shown = computed(() =>
