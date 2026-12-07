@@ -8,7 +8,7 @@ import CrudPage from '@/components/CrudPage.vue'
 import NatTable from '@/components/NatTable.vue'
 import NftImportDialog from '@/components/NftImportDialog.vue'
 import NeedInstance from '@/components/NeedInstance.vue'
-import RulesTable from '@/components/RulesTable.vue'
+import RulesGrid from '@/components/RulesGrid.vue'
 import { onMounted, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { api as backend } from '@/api'
@@ -499,7 +499,7 @@ function clean(b) {
                   @click="openCreate({ chain: c.value })"
                 />
               </div>
-              <RulesTable
+              <RulesGrid
                 :rows="rows.filter((r) => r.chain === c.value)"
                 :chain="c.value"
                 :auto="c.value === 'input' ? autoRules : []"

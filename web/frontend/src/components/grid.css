@@ -1,0 +1,97 @@
+/* SPDX-FileCopyrightText: 2026 The Portitor contributors */
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The data grids' shared styles (DataGrid, RulesGrid). */
+/* One line per row: a cell's text that doesn't fit ends in an ellipsis. */
+.ag-root-wrapper .ag-cell:not(.ag-cell-inline-editing) {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.ag-root-wrapper .ag-cell .ag-cell-wrapper,
+.ag-root-wrapper .ag-cell .ag-cell-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.dg-clip {
+  display: block;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dg-clip > * {
+  white-space: nowrap;
+}
+/* A cell slot's lines (an interface's addresses) stand side by side, so the
+   row stays one line. They are inline, not inline boxes: the ellipsis cuts
+   text where it no longer fits, but hides a whole box that doesn't. */
+.dg-clip div {
+  display: inline;
+}
+.dg-clip > div + div {
+  margin-inline-start: 0.75rem;
+}
+.dg-clip button {
+  vertical-align: middle;
+}
+/* The column headers centred, both sort arrows shown while unsorted, the
+   filter's funnel always there (lit while it filters). */
+.ag-root-wrapper .ag-header-cell-label {
+  justify-content: center;
+}
+.ag-root-wrapper .ag-header-cell-filter-button {
+  opacity: 0.45;
+}
+.ag-root-wrapper .ag-header-cell-filtered .ag-header-cell-filter-button,
+.ag-root-wrapper .ag-header-cell:hover .ag-header-cell-filter-button {
+  opacity: 1;
+}
+.ag-root-wrapper .ag-header-cell-filtered .ag-header-cell-filter-button {
+  color: var(--ui-primary);
+}
+.dg-menu {
+  width: 16rem;
+  font-size: 13px;
+}
+.dg-menu-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.75rem;
+  text-align: left;
+}
+.dg-menu-item:hover {
+  background: color-mix(in oklab, var(--ui-primary) 8%, transparent);
+}
+.dg-menu-title {
+  padding: 0.3rem 0.75rem;
+  text-align: center;
+  font-weight: 600;
+  background: var(--ui-bg-accented);
+}
+.dg-menu-columns {
+  max-height: 22rem;
+  overflow-y: auto;
+}
+/* The column headers in small capitals, as labels. */
+.ag-root-wrapper .ag-header-cell-text {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.dg-edit-cell {
+  display: flex;
+  align-items: center;
+  padding-inline: 6px !important;
+}
+/* Auto height keeps room for the no-rows message; not needed with rows. */
+.dg-rows .ag-layout-auto-height .ag-center-cols-viewport,
+.dg-rows .ag-layout-auto-height .ag-center-cols-container {
+  min-height: 0 !important;
+}
+.dg-empty {
+  color: var(--ui-text-muted);
+}

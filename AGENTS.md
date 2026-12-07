@@ -1023,8 +1023,11 @@ singular); a custom page uses `SearchInput` above each table,
 - **Data grid:** a table of entries is `DataGrid.vue` (AG Grid Community, only the
   modules it uses registered, loaded with the first grid): columns resized and
   moved by dragging, sorted by a click on the header (shift-click adds a column),
-  filtered per column in the row under the header, each viewer's layout kept in
-  localStorage with a reset button. `CrudPage` shows one (`grid`, the default;
+  filtered per column by the funnel in its header (`GridValueFilter.vue`:
+  contains, does not contain, regex, or the column's values picked from a list
+  with counts), columns shown or hidden, fitted and reset from the gear menu
+  above it (a column with `hide: true` starts hidden), each viewer's layout kept
+  in localStorage. `CrudPage` shows one (`grid`, the default;
   `cell-<key>` slots render its cells, `row-actions` follow Edit, `reorder` drags
   rows by a grip, never while sorted or filtered). Every column whose field (same
   key) is text, number, select, switch, MAC or textarea is edited in place
@@ -1036,7 +1039,7 @@ singular); a custom page uses `SearchInput` above each table,
 - **Compact tables:** rows are dense so many fit on the screen. `UTable`'s cell
   padding is set once in `vite.config.js` (`ui.table.slots`: `th` `px-2 py-1.5`,
   `td` `px-2 py-1`); don't add padding back per table. A plain `<table>` uses
-  `py-1` on its cells. `RulesTable` keeps its own grid styling.
+  `py-1` on its cells. `RulesGrid` keeps its own grid styling.
 - **Search:** every table (data tables included) has a search field above it that
   filters the rows as you type, with an X (cross) in the field that clears it:
   `SearchInput.vue`, with `useSearch` (`utils/search.js`) for the rows. A row
@@ -1084,8 +1087,10 @@ singular); a custom page uses `SearchInput` above each table,
   `useToast().add`, never another way: `AppLayout` copies every toast (title
   and description) into the log panel's Agent log tab (`useLogPanel().note`,
   `source=gui`), where it stays and can be copied.
-- **Exceptions:** the rules list (`RulesTable`: a click opens the rule, the
-  context menu deletes) and the DNS zone records grid (`ZoneRecordsTable`: edited
+- **Exceptions:** the rules list (`RulesGrid`, on DataGrid's theme, gear menu
+  and `GridValueFilter`: a click on the grip opens the rule, the context menu
+  deletes, no Edit button; the columns don't sort, as the order is the one the
+  rules are evaluated in, and its filters keep the matches' group headings) and the DNS zone records grid (`ZoneRecordsTable`: edited
   in place, no detail view) are exempt from the table rules, and so is the
   packet capture's packet list (`PacketList`: Wireshark's display filter
   takes the search field's place), and so is the Hosts & prefixes tree
