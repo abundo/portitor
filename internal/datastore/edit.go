@@ -129,9 +129,11 @@ func (t *Tree) EditJSON(p Path, op EditOp, data []byte) error {
 		}
 	case EditReplace:
 		var old *Node
+		at := -1
 		if exists {
 			n, _, _ := t.Find(p)
 			old = n.Clone(nil)
+			at = EntryIndex(n)
 			if err := t.Delete(p); err != nil {
 				return err
 			}
@@ -142,6 +144,9 @@ func (t *Tree) EditJSON(p Path, op EditOp, data []byte) error {
 		if old != nil {
 			n, _, _ := t.Find(p)
 			keepSecrets(old, n, obj)
+			// A replaced entry keeps its place: in a list ordered by the
+			// user (the firewall rules) the order is what it means.
+			PutBack(n, at)
 		}
 		return nil
 	}
@@ -439,5 +444,27 @@ func keepSecrets(old, new *Node, body map[string]any) {
 				KeepSecrets(oe, ne)
 			}
 		}
+	}
+}
+
+// EntryIndex is n's place in its list, or -1 when n is no list entry.
+func EntryIndex(n *Node) int {
+	if n == nil || n.Parent == nil || n.S == nil || n.S.Kind != schema.List {
+		return -1
+	}
+	return slices.Index(n.Parent.Lists[n.S.Name], n)
+}
+
+// PutBack moves list entry n to place at of its list (EntryIndex before it
+// was deleted and made again), so a replaced entry keeps its order; at -1
+// leaves it.
+func PutBack(n *Node, at int) {
+	if at < 0 || n == nil || n.Parent == nil {
+		return
+	}
+	list := n.Parent.Lists[n.S.Name]
+	if i := slices.Index(list, n); i >= 0 && i != at {
+		list = slices.Delete(list, i, i+1)
+		n.Parent.Lists[n.S.Name] = slices.Insert(list, min(at, len(list)), n)
 	}
 }

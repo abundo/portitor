@@ -190,9 +190,11 @@ func (ed *editor) node(here datastore.Path, c *schema.Node, fe *elem, op string,
 		fallthrough
 	case "replace":
 		var old *datastore.Node
+		at := -1
 		if exists {
 			n, _, _ := ed.t.Find(here)
 			old = n.Clone(nil)
+			at = datastore.EntryIndex(n)
 			if err := ed.t.Delete(here); err != nil {
 				return err
 			}
@@ -200,6 +202,11 @@ func (ed *editor) node(here datastore.Path, c *schema.Node, fe *elem, op string,
 		n, err := ed.t.Ensure(here)
 		if err != nil {
 			return err
+		}
+		// A replaced entry keeps its place (the firewall rules' order),
+		// unless yang:insert moves it.
+		if _, moved := fe.attr(nsYang, "insert"); !moved {
+			datastore.PutBack(n, at)
 		}
 		if err := ed.insert(here, c, fe); err != nil {
 			return err

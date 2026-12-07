@@ -183,6 +183,16 @@ func TestOperations(t *testing.T) {
 	if strings.Join(ids, " ") != "3 1 2" {
 		t.Errorf("rule order %v", ids)
 	}
+	// A replaced rule keeps its place.
+	c.ok(edit(`<virtual-firewall ` + cfg + `><name>host</name><firewall><rules><rule xmlns:nc="` + nsBase + `" nc:operation="replace"><id>3</id><chain>forward</chain><description>changed</description></rule></rules></firewall></virtual-firewall>`))
+	cand, _ = env.Store.Candidate(context.Background())
+	ids = nil
+	for _, r := range cand.Root.Entry("virtual-firewall", []string{"host"}).ListAt("firewall/rules/rule") {
+		ids = append(ids, r.Leaves["id"])
+	}
+	if strings.Join(ids, " ") != "3 1 2" {
+		t.Errorf("rule order after replace %v", ids)
+	}
 	c.fails(`<edit-config><target><running/></target><config/></edit-config>`, "operation-not-supported")
 	c.fails(`<kill-session><session-id>9</session-id></kill-session>`, "operation-not-supported")
 	r := c.rpc(`<get-schema xmlns="` + nsMonitoring + `"><identifier>portitor-firewall</identifier><format>yang</format></get-schema>`)

@@ -79,3 +79,32 @@ func TestEditJSON(t *testing.T) {
 		t.Errorf("rules: %v", ids)
 	}
 }
+
+// A PUT of a rule keeps its place: the rules are evaluated in their order.
+func TestEditReplaceKeepsOrder(t *testing.T) {
+	tr := sample(t)
+	rule := func(id string, more ...any) Path {
+		return p(append([]any{"virtual-firewall", k("host"), "firewall", "rules", "rule", k(id)}, more...)...)
+	}
+	for _, id := range []string{"8", "9"} {
+		must(t, tr.Set(rule(id, "chain"), "forward"))
+	}
+	order := func() []string {
+		n, _, _ := tr.Find(p("virtual-firewall", k("host"), "firewall", "rules"))
+		var ids []string
+		for _, e := range n.Lists["rule"] {
+			ids = append(ids, e.Keys()...)
+		}
+		return ids
+	}
+	want := []string{"7", "8", "9"}
+	if got := order(); !slices.Equal(got, want) {
+		t.Fatalf("before: %v", got)
+	}
+	for _, id := range want {
+		must(t, tr.EditJSON(rule(id), EditReplace, []byte(`{"id": `+id+`, "chain": "forward", "description": "changed"}`)))
+		if got := order(); !slices.Equal(got, want) {
+			t.Errorf("after replacing %s: %v, want %v", id, got, want)
+		}
+	}
+}
