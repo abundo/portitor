@@ -187,7 +187,14 @@ const gridColumns = computed(() =>
   props.columns.map((c) => {
     const f =
       c.inline !== false && props.fields.find((x) => x.key === c.key && inlineTypes.has(x.type))
-    const def = { colId: c.key, headerName: c.label, cellRenderer: gridCell(c) }
+    const def = {
+      colId: c.key,
+      headerName: c.label,
+      cellRenderer: gridCell(c),
+      // The grid's tooltip, not the browser's title: a cell with buttons
+      // and popovers in it (an interface's DHCP lease) loses that one.
+      tooltipValueGetter: (p) => String(display(c, p.data)) || undefined,
+    }
     if (!f) return { ...def, valueGetter: (p) => display(c, p.data) }
     Object.assign(def, {
       field: c.key,
@@ -233,19 +240,19 @@ const gridColumns = computed(() =>
 const inlineTypes = new Set([undefined, 'text', 'number', 'select', 'switch', 'mac', 'textarea'])
 
 // gridCell renders a column's cells in the grid: its cell-<key> slot or its
-// text, on one line clipped with an ellipsis, all of the text as the tooltip.
+// text, on one line clipped with an ellipsis (all of the text is the
+// column's tooltipValueGetter).
 const gridCells = {}
 function gridCell(col) {
   gridCells[col.key] ??= defineComponent({
     props: { params: Object },
     setup: (p) => () => {
       const row = p.params.data
-      const text = String(display(col, row))
       const slot = slots[`cell-${col.key}`]
       return h(
         'span',
-        { class: ['dg-clip', col.class], title: text || undefined },
-        slot ? slot({ row }) : text,
+        { class: ['dg-clip', col.class] },
+        slot ? slot({ row }) : String(display(col, row)),
       )
     },
   })

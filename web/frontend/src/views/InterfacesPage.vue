@@ -75,7 +75,9 @@ const columns = [
   { key: 'vrf', label: 'VRF', class: 'font-mono' },
   { key: 'ipv4_mode', label: 'IPv4', format: (r) => (is6in4(r) ? '' : r.ipv4_mode) },
   { key: 'broker', label: 'Endpoint update' },
-  { key: 'addresses', label: 'Addresses' },
+  // The DHCP clients' addresses (or states) too: the cell's tooltip, search
+  // and sort read this text.
+  { key: 'addresses', label: 'Addresses', format: addressesText },
   { key: 'enabled', label: 'Up' },
   { key: 'description', label: 'Description' },
 ]
@@ -431,6 +433,18 @@ const fields = [
 
 // The DHCP client's lease on the interface, if it runs one: DHCPv4
 // (family '') or DHCPv6.
+function addressesText(row) {
+  const leases = ['', 'ipv6'].map((fam) => leaseOf(row, fam)).filter(Boolean)
+  return [
+    ...leases.flatMap((l) =>
+      l.state === 'bound'
+        ? [l.address, ...(l.prefixes ?? []).map((p) => `${p} delegated`)].filter(Boolean)
+        : [l.state],
+    ),
+    ...(row.addresses ?? []),
+  ].join(', ')
+}
+
 function leaseOf(row, family = '') {
   if (family === '' ? row.ipv4_mode !== 'dhcp' : !row.dhcpv6) return null
   return (

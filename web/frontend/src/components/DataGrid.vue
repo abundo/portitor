@@ -38,6 +38,7 @@ import {
   TextEditorModule,
   TextFilterModule,
   themeQuartz,
+  TooltipModule,
 } from 'ag-grid-community'
 import UButton from '@nuxt/ui/components/Button.vue'
 import SearchInput from '@/components/SearchInput.vue'
@@ -57,6 +58,7 @@ ModuleRegistry.registerModules([
   NumberEditorModule,
   SelectEditorModule,
   CheckboxEditorModule,
+  TooltipModule,
 ])
 
 const props = defineProps({
@@ -84,23 +86,31 @@ const theme = themeQuartz.withParams({
   fontFamily: 'inherit',
   fontSize: 13,
   spacing: 4,
-  rowHeight: 30,
-  headerHeight: 32,
+  rowHeight: 34,
+  headerHeight: 36,
+  headerFontSize: 12,
+  headerFontWeight: 600,
   wrapperBorderRadius: 'var(--ui-radius)',
   borderRadius: 'var(--ui-radius)',
   backgroundColor: 'var(--ui-bg)',
   foregroundColor: 'var(--ui-text)',
-  headerBackgroundColor: 'var(--ui-bg-elevated)',
-  headerTextColor: 'var(--ui-text-highlighted)',
+  headerBackgroundColor: 'color-mix(in oklab, var(--ui-bg-elevated) 60%, var(--ui-bg))',
+  headerTextColor: 'var(--ui-text-muted)',
   borderColor: 'var(--ui-border)',
-  rowHoverColor: 'var(--ui-bg-elevated)',
+  rowBorder: { color: 'color-mix(in oklab, var(--ui-border) 60%, transparent)' },
+  rowHoverColor: 'color-mix(in oklab, var(--ui-primary) 7%, transparent)',
+  selectedRowBackgroundColor: 'color-mix(in oklab, var(--ui-primary) 12%, transparent)',
+  wrapperBorder: { color: 'var(--ui-border)' },
   oddRowBackgroundColor: 'var(--ui-bg)',
   accentColor: 'var(--ui-primary)',
   inputBackgroundColor: 'var(--ui-bg)',
   inputBorder: { color: 'var(--ui-border-accented)' },
   chromeBackgroundColor: 'var(--ui-bg-elevated)',
   menuBackgroundColor: 'var(--ui-bg-elevated)',
-  columnBorder: { color: 'var(--ui-border)' },
+  // Lines between rows, not columns: the headers' handles still resize.
+  columnBorder: false,
+  headerColumnBorder: { color: 'var(--ui-border)' },
+  headerColumnBorderHeight: '40%',
   cellHorizontalPadding: 8,
 })
 
@@ -247,6 +257,8 @@ defineExpose({ api, resetLayout })
       :single-click-edit="false"
       :stop-editing-when-cells-lose-focus="true"
       :enable-cell-text-selection="true"
+      :tooltip-show-delay="400"
+      :tooltip-interaction="true"
       :ensure-dom-order="true"
       :overlay-no-rows-template="`<span class='dg-empty'>${emptyText}</span>`"
       :animate-rows="false"
@@ -286,6 +298,23 @@ defineExpose({ api, resetLayout })
 }
 .dg-clip > * {
   white-space: nowrap;
+}
+/* A cell slot's lines (an interface's addresses) stand side by side, so the
+   row stays one line. They are inline, not inline boxes: the ellipsis cuts
+   text where it no longer fits, but hides a whole box that doesn't. */
+.dg-clip div {
+  display: inline;
+}
+.dg-clip > div + div {
+  margin-inline-start: 0.75rem;
+}
+.dg-clip button {
+  vertical-align: middle;
+}
+/* The column headers in small capitals, as labels. */
+.ag-root-wrapper .ag-header-cell-text {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 .dg-edit-cell {
   display: flex;
