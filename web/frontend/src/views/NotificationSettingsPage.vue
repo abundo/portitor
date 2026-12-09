@@ -3,8 +3,8 @@
 
 <!-- Notifications → Settings: each kind of event's severity and alarm mode
      (the configuration's notifications event list), and where events are
-     sent: mail servers, targets and rules (notifications mail-server,
-     target, rule). Committed like the rest; global admins change them,
+     sent: targets and rules (notifications target, rule; the mail
+     servers are Admin → Mail). Committed like the rest; global admins change them,
      viewers see them. -->
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
@@ -32,47 +32,14 @@ const tabs = [
   { label: 'Event kinds', value: 'kinds', slot: 'kinds', icon: 'i-lucide-list' },
   { label: 'Rules', value: 'rules', slot: 'rules', icon: 'i-lucide-route' },
   { label: 'Targets', value: 'targets', slot: 'targets', icon: 'i-lucide-send' },
-  { label: 'Mail servers', value: 'mail', slot: 'mail', icon: 'i-lucide-mail' },
 ]
 const tab = computed({
   get: () => (tabs.some((t) => t.value === route.query.tab) ? route.query.tab : 'kinds'),
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'kinds' ? undefined : v } }),
 })
 
-// ----- Mail servers.
+// The mail servers' names, for an email target (Admin → Mail).
 const mailServers = treeApi(() => 'notifications/mail-server')
-const securityItems = [
-  { label: 'STARTTLS (port 587)', value: 'starttls' },
-  { label: 'TLS (port 465)', value: 'tls' },
-  { label: 'None: a local relay only', value: 'none' },
-]
-const mailColumns = [
-  { key: 'name', label: 'Name' },
-  { key: 'server', label: 'Server', class: 'font-mono', format: (m) => `${m.server}:${m.port}` },
-  { key: 'security', label: 'Security' },
-  { key: 'from', label: 'Sender' },
-]
-const mailFields = [
-  { key: 'name', label: 'Name', required: true, disabled: (f) => !!f.id },
-  { key: 'server', label: 'Server', required: true, placeholder: 'smtp.example.org' },
-  { key: 'port', label: 'Port', type: 'number' },
-  { key: 'security', label: 'Security', type: 'select', items: securityItems },
-  { key: 'username', label: 'Username', hint: 'Empty: no login.' },
-  {
-    key: 'new_password',
-    label: 'Password',
-    type: 'password',
-  },
-  { key: 'from', label: 'Sender address', required: true, placeholder: 'firewall@example.org' },
-]
-const mailDefaults = {
-  name: '',
-  server: '',
-  port: 587,
-  security: 'starttls',
-  username: '',
-  from: '',
-}
 
 // ----- Targets. The email, signal and telegram containers' leaves are the
 // form's email_*, signal_* and telegram_*; via picks which one the target has.
@@ -475,21 +442,6 @@ async function save() {
           />
         </template>
       </CrudPage>
-    </template>
-    <template #mail>
-      <CrudPage
-        title="Mail servers"
-        description="The SMTP servers email targets send through."
-        :api="mailServers"
-        :columns="mailColumns"
-        :fields="mailFields"
-        :defaults="mailDefaults"
-        shared
-        noun="mail server"
-        new-label="Add mail server"
-        :item-name="(m) => `mail server ${m.name}`"
-        @changed="loadNames"
-      />
     </template>
   </UTabs>
 </template>

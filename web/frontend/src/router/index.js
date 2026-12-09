@@ -122,6 +122,11 @@ const router = createRouter({
           meta: { admin: true },
         },
         {
+          path: 'mail',
+          component: () => import('@/views/MailPage.vue'),
+          meta: { admin: true },
+        },
+        {
           path: 'directory',
           component: () => import('@/views/DirectoryPage.vue'),
           meta: { admin: true },

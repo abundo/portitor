@@ -131,6 +131,7 @@ const sections = computed(() => [
             { label: 'Updates', icon: 'i-lucide-package-check', to: '/updates' },
             { label: 'Backup & restore', icon: 'i-lucide-archive', to: '/backup' },
             { label: 'Directory', icon: 'i-lucide-folder-tree', to: '/directory' },
+            { label: 'Mail', icon: 'i-lucide-mail', to: '/mail' },
           ],
         },
       ]

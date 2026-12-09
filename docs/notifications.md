@@ -118,14 +118,13 @@ tools system firewall fw1 acknowledge-alarm kind ha.failover
 ## Sending notifications
 
 Portitor can send events to people, by email, Signal or Telegram. WhatsApp
-comes later. Set it up under **Notifications → Settings**, as a
-global admin, and commit:
+comes later. Set it up as a global admin, and commit:
 
-1. **Mail servers**: the SMTP server to send through: its name or
+1. **Mail servers** (under **Admin → Mail**, for email): the SMTP server to send through: its name or
    address, its port, the security (STARTTLS on port 587, TLS on 465, or none
    for a relay on the local network), a login if it needs one, and the sender
    address.
-2. **Targets**: where messages go, by email, Signal or Telegram (one per
+2. **Targets** (under **Notifications → Settings**, as are the rules): where messages go, by email, Signal or Telegram (one per
    target).
    Email: a mail server and the addresses to send to. Signal: the URL of a
    [signal-cli REST API](https://github.com/bbernhard/signal-cli-rest-api)
