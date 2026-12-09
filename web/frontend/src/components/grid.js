@@ -86,6 +86,10 @@ export const gridTheme = themeQuartz.withParams({
 
 const storageKey = (key) => `portitor-grid:${key}`
 
+// notEdit leaves out the Edit column (_edit): its width is the page's (its
+// row actions), never a kept layout's, which may be from before a button.
+const notEdit = (c) => c.colId !== '_edit'
+
 // saveGridState keeps the columns' widths, order, visibility and sort and the
 // filters under key.
 export function saveGridState(api, key) {
@@ -93,7 +97,11 @@ export function saveGridState(api, key) {
   try {
     localStorage.setItem(
       storageKey(key),
-      JSON.stringify({ v: 2, columns: api.getColumnState(), filter: api.getFilterModel() }),
+      JSON.stringify({
+        v: 2,
+        columns: api.getColumnState().filter(notEdit),
+        filter: api.getFilterModel(),
+      }),
     )
   } catch {
     // no storage: the layout isn't kept
@@ -106,7 +114,7 @@ export function restoreGridState(api, key) {
   if (!key) return
   try {
     const s = JSON.parse(localStorage.getItem(storageKey(key)) ?? 'null')
-    if (s?.columns) api.applyColumnState({ state: s.columns, applyOrder: true })
+    if (s?.columns) api.applyColumnState({ state: s.columns.filter(notEdit), applyOrder: true })
     if (s?.filter && s.v === 2) api.setFilterModel(s.filter)
   } catch {
     // a broken or missing layout: the default
