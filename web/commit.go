@@ -738,6 +738,25 @@ func (s *Server) handleDeployChanges(c *echo.Context) error {
 		resp.Changed = resp.Changed || changed
 		resp.Problems += problems
 	}
+	if !resp.Changed {
+		// What no firewall's document holds (notifications, mail servers,
+		// certificate authorities) is portitor-config's alone: a change
+		// there is uncommitted too.
+		t, err := s.tree()
+		if err != nil {
+			return err
+		}
+		ctx := c.Request().Context()
+		cand, err := t.store.Candidate(ctx)
+		if err != nil {
+			return err
+		}
+		run, err := t.store.Running(ctx)
+		if err != nil {
+			return err
+		}
+		resp.Changed = !datastore.Equal(run, cand)
+	}
 	return c.JSON(http.StatusOK, resp)
 }
 
