@@ -559,7 +559,7 @@ function ipamBadges(n) {
     )
   if (n.mac) html += badge(`reserved ${formatMac(n.mac)}`, 'outline')
   if (n.dhcp_enabled) {
-    const on = !!store.current?.dhcp_enabled
+    const on = !!store.current?.dhcp_server?.enabled
     html += badge(
       'DHCP server',
       on ? 'success' : 'neutral',
@@ -1236,7 +1236,7 @@ async function removeAddress() {
                       @blur="addr.mac = formatMac(addr.mac)"
                     />
                     <UButton
-                      v-if="store.current?.dhcp_enabled"
+                      v-if="store.current?.dhcp_server?.enabled"
                       type="button"
                       color="neutral"
                       variant="ghost"

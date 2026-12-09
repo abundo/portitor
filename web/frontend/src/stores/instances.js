@@ -18,12 +18,11 @@ async function hostOf(fws) {
     (await config.get('', 'candidate', { shallow: '' }).catch(() => null)) ?? {},
   )
   if (!top.hostname) return null
+  // Its leaves and containers (shallow gives a container's leaves, as for a
+  // virtual firewall's entry), without the global lists' entries.
   const leaves = Object.fromEntries(
     Object.entries(top).filter(
-      ([, v]) =>
-        v === null ||
-        typeof v !== 'object' ||
-        (Array.isArray(v) && v.every((x) => typeof x !== 'object')),
+      ([, v]) => !Array.isArray(v) || v.every((x) => x === null || typeof x !== 'object'),
     ),
   )
   const fw = fws.find((f) => !f.ha_primary_id)?.name ?? ''

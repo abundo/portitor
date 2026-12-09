@@ -147,6 +147,8 @@ const server = reactive({
 })
 const serverForm = usePageForm(server)
 const saving = ref(false)
+// The DHCP server's switch as stored (null until loaded), for the info tab's warning.
+const savedEnabled = ref(null)
 // The virtual firewall's interfaces, without their nested lists.
 const interfaces = vfApi('interface', ['name'], { shallow: true })
 let loaded = new Map() // prefix -> its settings as loaded, to save only what changed
@@ -190,6 +192,7 @@ async function load() {
   walk(tree)
   const served = new Set([...onIface.values()].flat().map((p) => p.id))
   const d = inst.dhcp_server ?? {}
+  savedEnabled.value = d.enabled ?? false
   Object.assign(server, {
     enabled: d.enabled ?? false,
     domain_name: d.domain_name ?? '',
@@ -342,7 +345,7 @@ const autoLeases = useAutoRefresh(loadLeases, { seconds: 10, active: () => tab.v
       <template #info>
         <div class="space-y-4 pt-2">
           <UAlert
-            v-if="store.current && !store.current.dhcp_server?.enabled"
+            v-if="savedEnabled === false"
             color="warning"
             variant="subtle"
             icon="i-lucide-triangle-alert"
