@@ -126,7 +126,7 @@ comes later. Set it up as a global admin, and commit:
    address.
 2. **Targets** (under **Notifications → Settings**, as are the rules): where messages go, by email, Signal or Telegram (one per
    target).
-   Email: a mail server and the addresses to send to. Signal: the URL of a
+   Email: a mail server, the sender address (the mail server's when left empty) and the addresses to send to. Signal: the URL of a
    [signal-cli REST API](https://github.com/bbernhard/signal-cli-rest-api)
    server you run (Signal has no API of its own), the number of the Signal
    account registered or linked on it, which messages come from, and the

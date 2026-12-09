@@ -29,9 +29,11 @@ type MailServer struct {
 	From     string
 }
 
-// Email is a target's mail: through MailServer, to To.
+// Email is a target's mail: through MailServer, from From (the server's when
+// empty), to To.
 type Email struct {
 	MailServer string
+	From       string
 	To         []string
 }
 

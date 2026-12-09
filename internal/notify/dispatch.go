@@ -36,6 +36,9 @@ func Send(ctx context.Context, cfg *Config, t Target, items []Item) error {
 		if !ok {
 			return errors.New("no mail server " + t.Email.MailServer)
 		}
+		if t.Email.From != "" {
+			ms.From = t.Email.From
+		}
 		return SendMail(ctx, ms, t.Email.To, Subject(items), Body(items))
 	case t.Signal != nil:
 		return SendSignal(ctx, *t.Signal, Subject(items)+"\n\n"+Body(items))

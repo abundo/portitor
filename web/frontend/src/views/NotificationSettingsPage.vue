@@ -49,6 +49,7 @@ const flat = (t) => ({
   ...t,
   via: t.telegram ? 'telegram' : t.signal ? 'signal' : 'email',
   email_mail_server: t.email?.mail_server ?? '',
+  email_from: t.email?.from ?? '',
   email_to: t.email?.to ?? [],
   signal_url: t.signal?.url ?? '',
   signal_number: t.signal?.number ?? '',
@@ -61,6 +62,7 @@ const nested = (r) => {
   const {
     via,
     email_mail_server,
+    email_from,
     email_to,
     signal_url,
     signal_number,
@@ -81,7 +83,7 @@ const nested = (r) => {
       ...rest,
       telegram: { new_bot_token: telegram_new_bot_token, chats: telegram_chats },
     }
-  return { ...rest, email: { mail_server: email_mail_server, to: email_to } }
+  return { ...rest, email: { mail_server: email_mail_server, from: email_from, to: email_to } }
 }
 const targets = {
   ...targetTree,
@@ -144,6 +146,12 @@ const targetFields = [
     items: () => mailServerNames.value.map((n) => ({ label: n, value: n })),
   },
   {
+    key: 'email_from',
+    label: 'Email from',
+    placeholder: "The mail server's sender",
+    show: isEmail,
+  },
+  {
     key: 'email_to',
     label: 'Email to',
     type: 'tags',
@@ -193,6 +201,7 @@ const targetDefaults = {
   description: '',
   via: 'email',
   email_mail_server: '',
+  email_from: '',
   email_to: [],
   signal_url: '',
   signal_number: '',

@@ -497,6 +497,10 @@ submodule portitor-system {
             type leafref { path "../../../mail-server/name"; }
             description "The mail server it sends through.";
           }
+          leaf from {
+            type email;
+            description "The sender address of the target's mails. Unset: the mail server's.";
+          }
           leaf-list to {
             type email;
             ordered-by user;

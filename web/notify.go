@@ -42,7 +42,7 @@ func notifyConfig(t *datastore.Tree) *notify.Config {
 	for _, e := range t.Root.ListAt("notifications/target") {
 		tg := notify.Target{Name: e.Leaf("name"), Enabled: e.Leaf("enabled") != "false"}
 		if ms, to := e.LeafAt("email/mail-server"), e.LeafListAt("email/to"); ms != "" || len(to) > 0 {
-			tg.Email = &notify.Email{MailServer: ms, To: to}
+			tg.Email = &notify.Email{MailServer: ms, From: e.LeafAt("email/from"), To: to}
 		}
 		if u, n, r := e.LeafAt("signal/url"), e.LeafAt("signal/number"), e.LeafListAt("signal/recipients"); u != "" || n != "" || len(r) > 0 {
 			tg.Signal = &notify.Signal{URL: u, Number: n, Recipients: r}
