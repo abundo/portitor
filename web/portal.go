@@ -579,10 +579,12 @@ func (p *Portal) Handler() http.Handler {
 }
 
 // portalHeaders are the portal's own pages': what the shell frames is its
-// own origin (the firewalls at /fw/).
+// own origin (the firewalls at /fw/), and blob: URLs, since a firewall's
+// download (a link to a blob, clicked) navigates its frame there, which
+// Firefox checks against the shell's frame-src.
 func portalHeaders(w http.ResponseWriter) {
 	h := w.Header()
-	h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
+	h.Set("Content-Security-Policy", "default-src 'self'; frame-src 'self' blob:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("X-Frame-Options", "DENY")
 	h.Set("Referrer-Policy", "same-origin")

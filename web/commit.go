@@ -1157,9 +1157,16 @@ func (s *Server) handleExportNftables(c *echo.Context) error {
 		return errJSON(c, http.StatusBadRequest, "instance is required")
 	}
 	live := c.QueryParam("from") == "live"
-	only, err := s.chosenScope(currentAccess(c), []string{name}, true)
+	acc := currentAccess(c)
+	only, err := s.chosenScope(acc, []string{name}, true)
 	if err != nil {
 		return writeError(c, err)
+	}
+	// A global admin's is the firewall's whole document, as a commit
+	// builds it (the host is no virtual firewall a partial one could hold);
+	// an instance admin's merges their instance into the live one.
+	if acc.isAdmin() {
+		only = nil
 	}
 	a, fw, err := s.instanceAgent(name)
 	if err != nil {
@@ -1172,6 +1179,9 @@ func (s *Server) handleExportNftables(c *echo.Context) error {
 	doc, err := s.buildDoc(in, fw, fw.Generation+1, only)
 	if err != nil {
 		return problemsResponse(c, err)
+	}
+	if doc == nil {
+		return errJSON(c, http.StatusNotFound, "no nftables ruleset for "+name)
 	}
 	res, err := a.Render(c.Request().Context(), *doc)
 	if err != nil {
