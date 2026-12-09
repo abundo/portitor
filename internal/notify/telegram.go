@@ -101,3 +101,111 @@ func sendTelegram(ctx context.Context, token, chat, text string) error {
 	}
 	return fmt.Errorf("the Bot API answered %s: %s", resp.Status, r.Description)
 }
+
+// TelegramChat is a chat a bot has heard from: its id (what a target's
+// Chats take), its type (private, group, supergroup, channel) and its name.
+type TelegramChat struct {
+	ID    string `json:"id"`
+	Type  string `json:"type"`
+	Title string `json:"title"`
+}
+
+// TelegramBot is what Discover finds out: the bot's @name (without the @)
+// and display name, and the chats it heard from in the updates Telegram
+// keeps (the last 24 hours, unread by anyone else).
+type TelegramBot struct {
+	Username string
+	Name     string
+	Chats    []TelegramChat
+}
+
+// TelegramDiscover asks the Bot API who the bot with token is (getMe) and
+// which chats wrote to it or added it (getUpdates, read without
+// confirming them, so they stay for another reader). The token never
+// appears in an error.
+func TelegramDiscover(ctx context.Context, token string) (TelegramBot, error) {
+	var bot TelegramBot
+	if !ValidTelegramToken(token) {
+		return bot, errors.New("that is not a bot token (123456789:AA...)")
+	}
+	var me struct {
+		Username  string `json:"username"`
+		FirstName string `json:"first_name"`
+	}
+	if err := telegramCall(ctx, token, "getMe", &me); err != nil {
+		return bot, err
+	}
+	bot.Username, bot.Name = me.Username, me.FirstName
+	type chat struct {
+		ID        int64  `json:"id"`
+		Type      string `json:"type"`
+		Title     string `json:"title"`
+		Username  string `json:"username"`
+		FirstName string `json:"first_name"`
+		LastName  string `json:"last_name"`
+	}
+	type withChat struct {
+		Chat *chat `json:"chat"`
+	}
+	var updates []struct {
+		Message           *withChat `json:"message"`
+		EditedMessage     *withChat `json:"edited_message"`
+		ChannelPost       *withChat `json:"channel_post"`
+		EditedChannelPost *withChat `json:"edited_channel_post"`
+		MyChatMember      *withChat `json:"my_chat_member"`
+	}
+	if err := telegramCall(ctx, token, "getUpdates", &updates); err != nil {
+		return bot, err
+	}
+	seen := map[int64]bool{}
+	for _, u := range updates {
+		for _, w := range []*withChat{u.Message, u.EditedMessage, u.ChannelPost, u.EditedChannelPost, u.MyChatMember} {
+			if w == nil || w.Chat == nil || w.Chat.ID == 0 || seen[w.Chat.ID] {
+				continue
+			}
+			c := w.Chat
+			seen[c.ID] = true
+			title := c.Title
+			if title == "" {
+				title = strings.TrimSpace(c.FirstName + " " + c.LastName)
+			}
+			if c.Username != "" {
+				title = strings.TrimSpace(title + " (@" + c.Username + ")")
+			}
+			bot.Chats = append(bot.Chats, TelegramChat{ID: fmt.Sprint(c.ID), Type: c.Type, Title: title})
+		}
+	}
+	return bot, nil
+}
+
+// telegramCall calls a Bot API method without parameters and decodes its
+// result into out.
+func telegramCall(ctx context.Context, token, method string, out any) error {
+	u := telegramAPI + "/bot" + url.PathEscape(token) + "/" + method
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	if err != nil {
+		return errors.New("bad request")
+	}
+	resp, err := telegramClient.Do(req)
+	if err != nil {
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		return fmt.Errorf("telegram %s: %s", method, strings.ReplaceAll(err.Error(), token, "<token>"))
+	}
+	defer resp.Body.Close()
+	msg, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	var r struct {
+		OK          bool            `json:"ok"`
+		Description string          `json:"description"`
+		Result      json.RawMessage `json:"result"`
+	}
+	if json.Unmarshal(msg, &r) != nil || !r.OK || resp.StatusCode/100 != 2 {
+		if r.Description == "" {
+			r.Description = resp.Status
+		}
+		return fmt.Errorf("telegram %s: the Bot API answered %s", method, strings.ReplaceAll(r.Description, token, "<token>"))
+	}
+	return json.Unmarshal(r.Result, out)
+}

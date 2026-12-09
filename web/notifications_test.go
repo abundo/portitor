@@ -218,3 +218,19 @@ func TestNotifyConfig(t *testing.T) {
 		t.Errorf("cursors %v", c)
 	}
 }
+
+// TestTelegramDiscoverAction: the operation runs on the whole list (a
+// target not saved yet), which an entry's operation (test) refuses.
+func TestTelegramDiscoverAction(t *testing.T) {
+	env := newEnv(t)
+	const list = "/api/config/candidate/notifications/target"
+	if rec := env.do("POST", list+"?action=telegram-discover", map[string]any{}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "token is needed") {
+		t.Errorf("no token: %d %s", rec.Code, rec.Body)
+	}
+	if rec := env.do("POST", list+"?action=telegram-discover", map[string]any{"bot-token": "nope"}); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "not a bot token") {
+		t.Errorf("bad token: %d %s", rec.Code, rec.Body)
+	}
+	if rec := env.do("POST", list+"?action=test", map[string]any{}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "runs on an entry") {
+		t.Errorf("test on the list: %d %s", rec.Code, rec.Body)
+	}
+}

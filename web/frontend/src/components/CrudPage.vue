@@ -91,7 +91,8 @@ const props = defineProps({
   blockedReason: { type: String, default: '' },
   // One row in words ("interface", "DNS zone"), for the form's title and
   // the delete prompt; default: the title without its plural s.
-  noun: { type: String, default: '' },
+  // noun: a string, or a function of the form (its title: "New Telegram target").
+  noun: { type: [String, Function], default: '' },
   // itemName(row, rows) names a row in the delete prompt, with what it is
   // ("NAT rule 3"); default: the noun and the row's name.
   itemName: { type: Function, default: null },
@@ -135,7 +136,11 @@ const secretSet = (f, form) => (f.isSet ? !!f.isSet(form) : !!form[secretKey(f, 
 
 const router = useRouter()
 const { confirmDelete } = useConfirm()
-const noun = computed(() => props.noun || props.title.replace(/s$/, '').toLowerCase())
+const noun = computed(
+  () =>
+    (typeof props.noun === 'function' ? props.noun(form) : props.noun) ||
+    props.title.replace(/s$/, '').toLowerCase(),
+)
 const describe = (row) =>
   props.itemName ? props.itemName(row, rows.value) : `${noun.value} ${row.name ?? `#${row.id}`}`
 const formTitle = computed(() => {

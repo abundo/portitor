@@ -543,6 +543,40 @@ submodule portitor-system {
             leaf result { type string; }
           }
         }
+        action telegram-discover {
+          px:action "operation";
+          description "Asks Telegram who the bot is and which chats have written to it or added it in the last 24 hours, for the target's chats. Runs on the whole list too (a target not saved yet), then with the bot token given.";
+          input {
+            leaf bot-token {
+              type string;
+              description "The bot's token; empty on a target: the target's own.";
+            }
+          }
+          output {
+            leaf username {
+              type string;
+              description "The bot's @name, without the @.";
+            }
+            leaf name {
+              type string;
+              description "The bot's display name.";
+            }
+            list chat {
+              key "id";
+              leaf id {
+                type string;
+                description "The chat id, as the target's chats take it.";
+              }
+              leaf type {
+                type string;
+                description "private, group, supergroup or channel.";
+              }
+              leaf title {
+                type string;
+              }
+            }
+          }
+        }
       }
       list rule {
         key "name";

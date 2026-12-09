@@ -193,7 +193,8 @@ app on a phone, and messages come from that account.
      -d '{"message":"test","number":"+46701234567","recipients":["+46709876543"]}'
    ```
 
-5. **Add the target** in Portitor: Send by **Signal**, the server's URL
+5. **Add the target** in Portitor: under **Add target**, click **Signal**,
+   and give the server's URL
    (`http://<server>:8080`), the account's number as From number, and the
    recipients. Then click **Test**.
 
@@ -205,6 +206,15 @@ message requests first.
 Telegram sends through a bot: Portitor talks to Telegram's Bot API at
 `api.telegram.org` over HTTPS, so portitor-config's host must reach the
 internet on port 443. Nothing else needs to run.
+
+The easiest way is the wizard: under **Add target**, click **Telegram**. It
+takes you through the steps below: it checks the token, gives you the links
+to the bot (they open in a new browser tab, which hands over to the Telegram
+app), finds the chats that have written to it, and opens the new target's
+form with the token and the chats you picked. Give it a name, save it, and
+click **Test**. On a target already saved, **Set up with the wizard** under
+Chats does the same; leave the token empty there to use the saved one. The steps, if
+you'd rather do them by hand:
 
 1. **Make a bot.** In Telegram, open a chat with **@BotFather** (the one with
    the blue check mark), send `/newbot`, and answer with a name (shown in
@@ -218,26 +228,21 @@ internet on port 443. Nothing else needs to run.
    - *A group*: add the bot to the group as a member, and send any message
      in the group, such as `/start@<username>`.
    - *A channel*: add the bot as an administrator of the channel, with the
-     right to post messages.
+     right to post messages, and post something.
 
-3. **Find the chat id.** Open
-   `https://api.telegram.org/bot<token>/getUpdates` in a browser (with the
-   token in place of `<token>`) right after step 2. Find `"chat":{"id":...}`:
-   that number is the chat id. A person's is positive, a group's negative,
-   and a supergroup's or channel's starts with `-100`. A public channel can
-   also be named by its `@name`. If the list is empty, send the bot another
-   message and reload. (If a group is upgraded to a supergroup, its id
-   changes: find it again.)
+3. **Find the chat id.** The wizard's **Look for chats** does this. By hand,
+   open `https://api.telegram.org/bot<token>/getUpdates` in a browser (with
+   the token in place of `<token>`) right after step 2. Find
+   `"chat":{"id":...}`: that number is the chat id. A person's is positive,
+   a group's negative, and a supergroup's or channel's starts with `-100`. A
+   public channel can also be named by its `@name`. Telegram keeps these
+   messages for 24 hours: if the list is empty, send the bot another message
+   and look again. A bot with a webhook set has no such list. (If a group is
+   upgraded to a supergroup, its id changes: find it again.)
 
-4. **Try it**, from any computer:
-
-   ```
-   curl -X POST https://api.telegram.org/bot<token>/sendMessage \
-     -d chat_id=<chat id> -d text=test
-   ```
-
-5. **Add the target** in Portitor: Send by **Telegram**, the bot token and
-   the chats. Then click **Test**. The token is stored on the firewall and
+4. **Add the target** in Portitor: under **Add target**, click **Telegram**,
+   then **Fill in by hand** in the wizard, and give the bot token and the
+   chats. Then click **Test**. The token is stored on the firewall and
    never shown again; leave the field empty to keep it when you change the
    target.
 

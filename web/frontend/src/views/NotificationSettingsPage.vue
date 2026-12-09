@@ -13,6 +13,8 @@ import { useToast } from '@nuxt/ui/composables'
 import CrudPage from '@/components/CrudPage.vue'
 import FormHeader from '@/components/FormHeader.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import TagsInput from '@/components/TagsInput.vue'
+import TelegramWizard from '@/components/TelegramWizard.vue'
 import { api } from '@/api'
 import { config, toEntry, treeApi } from '@/api/config'
 import { errMsg } from '@/api/http'
@@ -131,6 +133,8 @@ const targetFields = [
     label: 'Send by',
     type: 'select',
     inline: false,
+    // A new target's kind is picked by its Add button.
+    show: (f) => !!f.id,
     items: [
       { label: 'Email', value: 'email' },
       { label: 'Signal', value: 'signal' },
@@ -190,8 +194,8 @@ const targetFields = [
   {
     key: 'telegram_chats',
     label: 'Chats',
-    type: 'tags',
-    placeholder: 'chat id (-100...) or @channel',
+    type: 'custom',
+    hint: "Chat ids (a group's are negative) or a public channel's @name. The wizard makes the bot and finds the chats.",
     show: isTelegram,
   },
 ]
@@ -208,6 +212,25 @@ const targetDefaults = {
   signal_recipients: [],
   telegram_new_bot_token: '',
   telegram_chats: [],
+}
+// The Telegram wizard's result goes into the form; an empty token keeps
+// the saved one.
+function onTelegramWizard(form, { token, chats }) {
+  if (token) form.telegram_new_bot_token = token
+  form.telegram_chats = chats
+}
+// Add target: a button per kind opens the form for that kind alone;
+// Telegram starts with the wizard, whose result opens the form.
+const targetsPage = ref(null)
+const telegramWizard = ref(null)
+const targetNoun = (f) => `${f.id ? '' : (viaLabel[f.via] ?? 'Email') + ' '}target`
+const addTarget = (via) => targetsPage.value?.openCreate({ via })
+function onNewTelegram({ token, chats }) {
+  targetsPage.value?.openCreate({
+    via: 'telegram',
+    telegram_new_bot_token: token,
+    telegram_chats: chats,
+  })
 }
 const testing = ref('')
 async function testTarget(t) {
@@ -434,12 +457,36 @@ async function save() {
         :fields="targetFields"
         :defaults="targetDefaults"
         shared
-        noun="target"
-        new-label="Add target"
+        ref="targetsPage"
+        :noun="targetNoun"
+        new-label=""
         :item-name="(t) => `target ${t.name}`"
         :actions-width="140"
         @changed="loadNames"
       >
+        <template v-if="!readOnly" #toolbar>
+          <span class="text-sm font-medium">Add target</span>
+          <UButton icon="i-lucide-mail" label="Email" @click="addTarget('email')" />
+          <UButton icon="i-lucide-message-circle" label="Signal" @click="addTarget('signal')" />
+          <UButton icon="i-lucide-send" label="Telegram" @click="telegramWizard?.start()" />
+          <TelegramWizard ref="telegramWizard" :button="false" @done="onNewTelegram" />
+        </template>
+        <template #field-telegram_chats="{ form }">
+          <div class="space-y-2">
+            <TagsInput
+              v-model="form.telegram_chats"
+              placeholder="chat id (-100...) or @channel"
+              :disabled="readOnly"
+            />
+            <TelegramWizard
+              v-if="!readOnly"
+              :target="form.id ? form.name : ''"
+              :has-token="!!form.has_telegram_bot_token"
+              :chats="form.telegram_chats"
+              @done="(r) => onTelegramWizard(form, r)"
+            />
+          </div>
+        </template>
         <template v-if="!readOnly" #row-actions="{ row }">
           <UButton
             size="sm"

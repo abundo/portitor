@@ -66,3 +66,56 @@ func TestTelegramValid(t *testing.T) {
 		t.Error("token check")
 	}
 }
+
+func TestTelegramDiscover(t *testing.T) {
+	const token = "123456:ABCdefGHIjklMNOpqrSTUvwxYZ_0123456"
+	webhook := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/bot" + token + "/getMe":
+			_, _ = w.Write([]byte(`{"ok":true,"result":{"id":123456,"is_bot":true,"first_name":"Alerts","username":"fw_alerts_bot"}}`))
+		case "/bot" + token + "/getUpdates":
+			if webhook {
+				w.WriteHeader(http.StatusConflict)
+				_, _ = w.Write([]byte(`{"ok":false,"description":"Conflict: can't use getUpdates method while webhook is active"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"ok":true,"result":[
+				{"update_id":1,"message":{"chat":{"id":42,"type":"private","first_name":"Ann","last_name":"Ek","username":"annek"}}},
+				{"update_id":2,"message":{"chat":{"id":42,"type":"private","first_name":"Ann"}}},
+				{"update_id":3,"my_chat_member":{"chat":{"id":-1001234,"type":"supergroup","title":"NOC"}}},
+				{"update_id":4,"channel_post":{"chat":{"id":-1005678,"type":"channel","title":"Alarms"}}}]}`))
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(`{"ok":false,"description":"Unauthorized"}`))
+		}
+	}))
+	defer srv.Close()
+	old := telegramAPI
+	telegramAPI = srv.URL
+	defer func() { telegramAPI = old }()
+
+	bot, err := TelegramDiscover(context.Background(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []TelegramChat{{"42", "private", "Ann Ek (@annek)"}, {"-1001234", "supergroup", "NOC"}, {"-1005678", "channel", "Alarms"}}
+	if bot.Username != "fw_alerts_bot" || bot.Name != "Alerts" || len(bot.Chats) != 3 {
+		t.Fatalf("got %+v", bot)
+	}
+	for i := range want {
+		if bot.Chats[i] != want[i] {
+			t.Errorf("chat %d: %+v, want %+v", i, bot.Chats[i], want[i])
+		}
+	}
+	webhook = true
+	if _, err := TelegramDiscover(context.Background(), token); err == nil || !strings.Contains(err.Error(), "webhook") {
+		t.Errorf("webhook: %v", err)
+	}
+	if _, err := TelegramDiscover(context.Background(), "654321:ABCdefGHIjklMNOpqrSTUvwxYZ_0123456"); err == nil || !strings.Contains(err.Error(), "Unauthorized") || strings.Contains(err.Error(), "ABCdef") {
+		t.Errorf("wrong token: %v", err)
+	}
+	if _, err := TelegramDiscover(context.Background(), "nope"); err == nil {
+		t.Error("a bad token was taken")
+	}
+}

@@ -61,8 +61,9 @@ type actionCtx struct {
 	path  datastore.Path
 	entry *datastore.Node
 	body  []byte
-	// list: a view asked of a whole list (its path without keys), whose
-	// entry is the list's parent.
+	// list: a view or list operation asked of a whole list (its path
+	// without keys), whose entry is the list's parent (nil for an
+	// operation when there is none yet).
 	list bool
 	// changed, set by a change, makes it the new candidate.
 	changed bool
@@ -75,6 +76,19 @@ var actionHandlers = map[string]actionHandler{}
 
 func registerAction(listPath, name string, h actionHandler) {
 	actionHandlers[listPath+" "+name] = h
+}
+
+// listOperations are the operations that may also run on a whole list
+// (its path without keys; actionCtx.list, the entry the list's parent),
+// as something done for an entry not made yet (a Telegram target's chats
+// found before it is saved). Any other operation takes an entry.
+var listOperations = map[string]bool{}
+
+// registerListOperation registers an operation's handler that runs on an
+// entry or on the whole list.
+func registerListOperation(listPath, name string, h actionHandler) {
+	registerAction(listPath, name, h)
+	listOperations[listPath+" "+name] = true
 }
 
 // guiAction is one of the GUI's own actions: a view (GET) that answers a
@@ -97,6 +111,8 @@ type resolvedAction struct {
 	write bool         // the user must be allowed to change the entry
 	input *schema.Node // the input's schema; nil for a GUI action
 	run   actionHandler
+	// onList: an operation that may run on the whole list.
+	onList bool
 }
 
 // lookupAction is the action named on the entry (or list) at p, if there
@@ -116,7 +132,7 @@ func lookupAction(t *datastore.Tree, p datastore.Path, name string) (resolvedAct
 		if h == nil {
 			return resolvedAction{}, false
 		}
-		return resolvedAction{kind: a.Kind, write: a.Writes(), input: a.Input, run: h}, true
+		return resolvedAction{kind: a.Kind, write: a.Writes(), input: a.Input, run: h, onList: listOperations[key]}, true
 	}
 	if g, ok := guiActions[key]; ok {
 		return resolvedAction{kind: schema.ActionView, write: g.write, run: g.run}, true
@@ -188,11 +204,16 @@ func (s *Server) runAction(c *echo.Context, ds string, p datastore.Path, name st
 	}
 	if view || op {
 		find, list := p, false
-		if view && len(p) > 0 && p[len(p)-1].Keys == nil {
+		if len(p) > 0 && p[len(p)-1].Keys == nil {
+			if op && !a.onList {
+				return errJSON(c, http.StatusBadRequest, "action "+name+" runs on an entry, not the whole list")
+			}
 			find, list = p[:len(p)-1], true
 		}
 		n, _, err := tree.Find(find)
-		if err != nil || n == nil {
+		// A list operation runs without the list's parent too (the
+		// container not made yet): it acts for an entry not there.
+		if err != nil || (n == nil && !(op && list)) {
 			return errJSON(c, http.StatusNotFound, "not found")
 		}
 		return a.run(s, c, &actionCtx{tree: tree, path: p, entry: n, body: body, list: list})

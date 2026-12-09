@@ -240,7 +240,7 @@ inside the program, units, function or set names; those go in `dev/`.
   `?action=` for rename, move and the entries' actions. An action is declared in
   YANG (`action`, its kind `px:action`: view, operation, change or create; typed input
   and output; `schema.Action`) and handled in `web/configactions.go`
-  (`registerAction`; `TestActionHandlers` holds the two together); `runAction` checks
+  (`registerAction`; an operation that may also run on the whole list, for an entry not saved yet, `registerListOperation`; `TestActionHandlers` holds the two together); `runAction` checks
   the input by its schema (`datastore.ReadValues`) and the user's access, and runs a
   change as an edit (`checkEdit`). The CLI's `tools <path> <action> ...` and NETCONF's
   `<action>` run them through the API in-process (`Env.Action`, `actionAs`). What

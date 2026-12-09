@@ -5,11 +5,13 @@ package web
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"maps"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/abundo/portitor/internal/datastore"
@@ -26,6 +28,7 @@ import (
 
 func init() {
 	registerAction("/notifications/target", "test", testTarget)
+	registerListOperation("/notifications/target", "telegram-discover", telegramDiscover)
 }
 
 // notifyPoll is how often the journals are read.
@@ -161,6 +164,39 @@ func (s *Server) notifyRead(ctx context.Context, cfg *notify.Config, d *notify.D
 // testTarget is a target's test action: a test message now, through the
 // mail server as the datastore asked has it (the candidate's, so a
 // setting can be tried before it is committed).
+// telegramDiscover answers the bot's name and the chats it has heard from
+// (notify.TelegramDiscover), for the GUI's Telegram wizard: with the token
+// given, or on a target the target's own. The token is never answered.
+func telegramDiscover(s *Server, c *echo.Context, a *actionCtx) error {
+	if !currentAccess(c).isAdmin() {
+		return errJSON(c, http.StatusForbidden, "only a global admin may ask Telegram for a target")
+	}
+	var in struct {
+		BotToken string `json:"bot-token"`
+	}
+	if err := json.Unmarshal(a.body, &in); err != nil {
+		return errJSON(c, http.StatusBadRequest, "the body: "+err.Error())
+	}
+	token := strings.TrimSpace(in.BotToken)
+	if token == "" && !a.list {
+		token = a.entry.LeafAt("telegram/bot-token")
+	}
+	if token == "" {
+		return errJSON(c, http.StatusBadRequest, "the bot token is needed")
+	}
+	ctx, cancel := context.WithTimeout(c.Request().Context(), time.Minute)
+	defer cancel()
+	bot, err := notify.TelegramDiscover(ctx, token)
+	if err != nil {
+		return errJSON(c, http.StatusBadGateway, err.Error())
+	}
+	chats := bot.Chats
+	if chats == nil {
+		chats = []notify.TelegramChat{}
+	}
+	return c.JSON(http.StatusOK, map[string]any{"username": bot.Username, "name": bot.Name, "chat": chats})
+}
+
 func testTarget(s *Server, c *echo.Context, a *actionCtx) error {
 	if !currentAccess(c).isAdmin() {
 		return errJSON(c, http.StatusForbidden, "only a global admin may test a notification target")
