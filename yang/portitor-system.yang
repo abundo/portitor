@@ -55,7 +55,7 @@ submodule portitor-system {
       }
       leaf drop-ip-options-input {
         type boolean;
-        description "DropIPOptionsInput and DropIPOptionsForward drop the IPv4 packets with options to the firewall and through it, in every instance (fwconfig.Instance.DropIPOptions).";
+        description "DropIPOptionsInput and DropIPOptionsForward drop the IPv4 packets with options to the firewall and through it, in every instance.";
       }
       leaf drop-ip-options-forward {
         type boolean;
@@ -168,7 +168,7 @@ submodule portitor-system {
       type ip-address;
       ordered-by user;
       max-elements 3;
-      description "ResolverServers: the DNS servers of the host's own resolver (/etc/resolv.conf, fwconfig.Resolver), the default instance only; with resolver-from-dhcp they are used until the lease has DNS servers. Neither this nor resolver-from-dhcp: the file is not Portitor's.";
+      description "ResolverServers: the DNS servers of the host's own resolver (/etc/resolv.conf), the default instance only; with resolver-from-dhcp they are used until the lease has DNS servers. Neither this nor resolver-from-dhcp: the file is not Portitor's.";
     }
     leaf from-dhcp {
       px:moved-from "resolver-from-dhcp";
@@ -184,7 +184,7 @@ submodule portitor-system {
       px:column "dns_upstream";
       type enumeration { enum "forward"; enum "root"; enum "dhcp"; }
       default "forward";
-      description "Where the DNS server resolves what it isn't authoritative for: the forwarders, the root servers, or the DNS servers of the DHCP lease (fwconfig.Upstream*). A new virtual firewall gets root.";
+      description "Where the DNS server resolves what it isn't authoritative for: the forwarders, the root servers, or the DNS servers of the DHCP lease. A new virtual firewall gets root.";
     }
     leaf-list forwarders {
       px:moved-from "dns-forwarders";
@@ -197,7 +197,7 @@ submodule portitor-system {
       px:column "dns_forward_mode";
       type enumeration { enum "first"; enum "only"; }
       default "first";
-      description "fwconfig.ForwardFirst or ForwardOnly";
+      description "first: try the forwarders, then resolve itself. only: forwarders only.";
     }
     leaf-list allow-recursion {
       px:moved-from "dns-allow-recursion";
@@ -210,7 +210,7 @@ submodule portitor-system {
       px:column "dns_dnssec_validation";
       type enumeration { enum "auto"; enum "no"; }
       default "auto";
-      description "fwconfig.DNSSECValidationAuto or No";
+      description "auto: validate DNSSEC. no: do not.";
     }
     leaf dns64 {
       px:moved-from "dns64";
@@ -220,21 +220,21 @@ submodule portitor-system {
       px:moved-from "dns-rate-limit";
       px:column "dns_rate_limit";
       type boolean;
-      description "DnsRateLimit, DhcpRateLimit and NtpRateLimit police what comes in to those servers (fwconfig.ServiceRateLimit) with the instance's rate limit of that service (RateLimit.Service).";
+      description "DnsRateLimit, DhcpRateLimit and NtpRateLimit police what comes in to those servers with the instance's rate limit of that service (RateLimit.Service).";
     }
     leaf-list blocklist-allow {
       px:moved-from "dns-blocklist-allow";
       px:column "dns_blocklist_allow";
       type string;
       ordered-by user;
-      description "DnsBlocklistAllow are domains no DnsBlocklist blocks, nor the names below them (fwconfig.DNSServer.BlocklistAllow).";
+      description "DnsBlocklistAllow are domains no DnsBlocklist blocks, nor the names below them.";
     }
     container query-log {
       leaf enabled {
         px:moved-from "dns-query-log";
         px:column "dns_query_log";
         type boolean;
-        description "DNS query logging, and its filters (fwconfig.DNSQueryLog); clients may name hosts/prefixes.";
+        description "DNS query logging, and its filters; clients may name hosts/prefixes.";
       }
       leaf-list clients {
         px:moved-from "dns-query-log-clients";

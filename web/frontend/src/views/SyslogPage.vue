@@ -239,7 +239,10 @@ const defaults = {
           <CrudPage
             v-if="host"
             title="Syslog servers"
-            :description="`The remote syslog servers firewall ${firewallName} sends its journal to, with rsyslog. They are the firewall's: every virtual firewall's logs go to them. Commit to apply a change. The firewall's output chain lets the messages out to these servers by itself.`"
+            :description="`Remote syslog servers for firewall ${firewallName}.`"
+            info="- All virtual firewalls' logs go to these servers.
+- Traffic to them is allowed automatically.
+- Commit to apply a change."
             :api="servers"
             :params="{ _vf: host.name }"
             :columns="columns"

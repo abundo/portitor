@@ -68,6 +68,7 @@ import { useFormGuard } from '@/composables/useFormGuard'
 import { inlineField, wideModal, widerModal } from '@/utils/form'
 import { formatMac } from '@/utils/mac'
 import { useSearch, valuesText } from '@/utils/search'
+import InfoTip from '@/components/InfoTip.vue'
 
 // Loaded with the first grid: AG Grid is most of its size.
 const DataGrid = defineAsyncComponent(() => import('@/components/DataGrid.vue'))
@@ -167,7 +168,8 @@ const form = reactive({})
 const insertAt = ref(null)
 const NONE = 0
 // The info popover opens on hover, and on a click for touch screens.
-const infoOpen = ref(false)
+// A field's hint longer than a short line goes behind an info button.
+const longHint = (h) => typeof h === 'string' && (h.length > 90 || h.includes('\n'))
 const guard = useFormGuard(form, open)
 
 // While searching, rows can't be dragged: the table's indices are then not
@@ -518,25 +520,7 @@ defineExpose({ reload: load, openEdit, openView, openCreate })
       <div>
         <div v-if="!bare" class="flex items-center gap-1.5">
           <div class="text-lg font-semibold">{{ title }}</div>
-          <UPopover
-            v-if="info"
-            v-model:open="infoOpen"
-            mode="hover"
-            :open-delay="100"
-            :content="{ side: 'bottom', align: 'start' }"
-          >
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-info"
-              aria-label="About this page"
-              @click="infoOpen = true"
-            />
-            <template #content>
-              <p class="max-w-md p-3 text-sm text-muted">{{ info }}</p>
-            </template>
-          </UPopover>
+          <InfoTip v-if="info" :text="info" label="About this page" />
         </div>
         <p v-if="description" class="max-w-3xl text-sm text-muted">{{ description }}</p>
       </div>
@@ -657,10 +641,15 @@ defineExpose({ reload: load, openEdit, openView, openCreate })
               v-else-if="visible(f)"
               :label="f.label"
               :hint="f.hintRight"
-              :help="f.hint"
+              :help="longHint(f.hint) ? undefined : f.hint"
               :required="f.required"
               :ui="inlineField"
             >
+              <template v-if="longHint(f.hint)" #label>
+                <span class="inline-flex items-center gap-1">
+                  {{ f.label }}<InfoTip :text="f.hint" :label="`About ${f.label}`" />
+                </span>
+              </template>
               <slot v-if="f.type === 'custom'" :name="`field-${f.key}`" :form="form" />
               <USwitch
                 v-else-if="f.type === 'switch'"

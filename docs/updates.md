@@ -51,13 +51,16 @@ firewall's configuration. If it can't (for example, *Go back* to a release older
 than the one that last converted the configuration), the update is refused and
 nothing changes.
 
-Each update keeps a copy of the release that was installed, with its
-configuration as it was before the update. After the update, Portitor checks that
-the firewall's services start and answer. If a step or a check fails, it puts the
-previous release and its configuration back, starts them again, and stops: the
-message says which release runs now. With portitor-manager, the firewalls updated
-before the failing one stay on the new release, and those after it are not
-touched.
+Each update keeps a copy of the installed release and its configuration. After
+updating, Portitor checks that the services start and answer. If a step or check
+fails:
+
+1. the previous release and configuration are put back,
+2. they are started again,
+3. the update stops, and the message says which release runs.
+
+With portitor-manager, firewalls updated before the failure stay on the new release.
+Those after it are not touched.
 
 Operating system packages that the update installed stay installed. They don't
 affect the previous release.
@@ -71,12 +74,16 @@ packet or two.
 A reboot works the same way. See
 [Rebooting a firewall for maintenance](cluster-runbook.md#rebooting-a-firewall-for-maintenance).
 
-[Automatic updates](#automatic-updates) do this for you: start them on the
-primary's GUI, or on the cluster in portitor-manager. They only start when the
-cluster can fail over. The standby goes first. The active firewall hands over before
-its turn, once the standby is back and the cluster can fail over again. At the end,
-the firewall that was active before is active again. If the standby fails a step,
-the run stops before it touches the active firewall.
+[Automatic updates](#automatic-updates) do this for you. Start them on the primary's
+GUI, or on the cluster in portitor-manager. They only start when the cluster can fail
+over.
+
+1. The standby is updated first.
+2. The active firewall hands over once the standby is back.
+3. The active firewall is updated.
+4. The firewall that was active before becomes active again.
+
+If the standby fails a step, the run stops before touching the active firewall.
 
 ## Updating firewalls with portitor-manager
 

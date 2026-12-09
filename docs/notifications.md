@@ -120,21 +120,18 @@ tools system firewall fw1 acknowledge-alarm kind ha.failover
 Portitor can send events to people, by email, Signal or Telegram. WhatsApp
 comes later. Set it up as a global admin, and commit:
 
-1. **Mail servers** (under **Admin → Mail**, for email): the SMTP server to send through: its name or
-   address, its port, the security (STARTTLS on port 587, TLS on 465, or none
-   for a relay on the local network), a login if it needs one, and the sender
-   address.
-2. **Targets** (under **Notifications → Settings**, as are the rules): where messages go, by email, Signal or Telegram (one per
-   target).
-   Email: a mail server, the sender address (the mail server's when left empty) and the addresses to send to. Signal: the URL of a
-   [signal-cli REST API](https://github.com/bbernhard/signal-cli-rest-api)
-   server you run (Signal has no API of its own), the number of the Signal
-   account registered or linked on it, which messages come from, and the
-   recipients: phone numbers in international form (`+46701234567`) or group
-   ids as that server lists them (`group.<id>`). Telegram: the token of a
-   bot you make with @BotFather, and the chats it sends to (see
-   [Setting up Telegram](#setting-up-telegram)). **Test** sends a message now, with the target as saved, so you can
-   try it before you commit.
+1. **Mail servers** (**Admin → Mail**, for email): the SMTP server.
+   - name or address, port
+   - security: STARTTLS (587), TLS (465), or none (local relay)
+   - login, if needed, and sender address
+2. **Targets** (**Notifications → Settings**): where messages go.
+   - Email: mail server, sender address (default: the mail server's), recipients.
+   - Signal: URL of your
+     [signal-cli REST API](https://github.com/bbernhard/signal-cli-rest-api) server,
+     its account number, and recipients (`+46701234567` or `group.<id>`).
+   - Telegram: a bot token and chats (see [Setting up Telegram](#setting-up-telegram)).
+
+   **Test** sends a message now, with the saved target, even before a commit.
 3. **Rules**: which events go to which targets:
    - the least severity;
    - the kinds (empty: every kind);
@@ -145,13 +142,11 @@ comes later. Set it up as a global admin, and commit:
    An event goes to the targets of every rule it matches. Acknowledgements
    are never sent.
 
-A target's events are gathered for 30 seconds into one message, so a burst
-(a cluster failing over, an interface going up and down) is one mail. When a
-target can't be reached, its messages wait and are tried again, at longer
-and longer intervals up to every 30 minutes. A `notify.failed` alarm is raised
-while it fails. That alarm goes to the other targets, never to the one that
-failed. At most 1,000 events wait per target; beyond that the oldest go, and
-the next message says how many.
+- Events are batched for 30 seconds per target, so a burst is one message.
+- An unreachable target is retried at growing intervals, up to every 30 minutes.
+- While it fails, a `notify.failed` alarm goes to the other targets.
+- At most 1,000 events wait per target. The oldest are dropped, and the next message
+  says how many.
 
 ### Setting up Signal
 
@@ -207,21 +202,22 @@ Telegram sends through a bot: Portitor talks to Telegram's Bot API at
 `api.telegram.org` over HTTPS, so portitor-config's host must reach the
 internet on port 443. Nothing else needs to run.
 
-The easiest way is the wizard: under **Add target**, click **Telegram**. It
-takes you through the steps below: it checks the token, gives you the links
-to the bot (they open in a new browser tab, which hands over to the Telegram
-app), finds the chats that have written to it, and opens the new target's
-form with the token and the chats you picked. Give it a name, save it, and
-click **Test**. On a target already saved, **Set up with the wizard** under
-Chats does the same; leave the token empty there to use the saved one. The steps, if
-you'd rather do them by hand:
+The easiest way is the wizard: under **Add target**, click **Telegram**. It:
 
-1. **Make a bot.** In Telegram, open a chat with **@BotFather** (the one with
-   the blue check mark), send `/newbot`, and answer with a name (shown in
-   chats, such as *Firewall fw1*) and a username ending in `bot` (such as
-   `fw1_alerts_bot`). BotFather answers with the bot's **token**, such as
-   `123456789:AAH...`. Anyone with the token can send as the bot: keep it
-   secret, and send `/revoke` to BotFather if it leaks.
+1. checks the token,
+2. gives you links to the bot,
+3. finds the chats that wrote to it,
+4. opens the new target's form with the token and chosen chats.
+
+Name it, save it and click **Test**. For a saved target, use **Set up with the
+wizard** under Chats (an empty token keeps the saved one).
+
+To do it by hand:
+
+1. **Make a bot.** In Telegram, chat with **@BotFather** (blue check mark):
+   - send `/newbot`
+   - give a name (*Firewall fw1*) and a username ending in `bot` (`fw1_alerts_bot`)
+   - copy the **token** (`123456789:AAH...`). Keep it secret; `/revoke` if it leaks.
 
 2. **Let the bot reach you.** A bot cannot start a chat. Pick one:
    - *Yourself*: open the bot (`t.me/<username>`) and press **Start**.
@@ -230,21 +226,17 @@ you'd rather do them by hand:
    - *A channel*: add the bot as an administrator of the channel, with the
      right to post messages, and post something.
 
-3. **Find the chat id.** The wizard's **Look for chats** does this. By hand,
-   open `https://api.telegram.org/bot<token>/getUpdates` in a browser (with
-   the token in place of `<token>`) right after step 2. Find
-   `"chat":{"id":...}`: that number is the chat id. A person's is positive,
-   a group's negative, and a supergroup's or channel's starts with `-100`. A
-   public channel can also be named by its `@name`. Telegram keeps these
-   messages for 24 hours: if the list is empty, send the bot another message
-   and look again. A bot with a webhook set has no such list. (If a group is
-   upgraded to a supergroup, its id changes: find it again.)
+3. **Find the chat id.** The wizard's **Look for chats** does this. By hand:
+   - right after step 2, open `https://api.telegram.org/bot<token>/getUpdates`
+   - find `"chat":{"id":...}`. Persons: positive; groups: negative; supergroups and
+     channels: start with `-100`. A public channel can also be `@name`.
+   - Empty list: send the bot another message (messages are kept 24 h). A bot with
+     a webhook has no list.
+   - A group upgraded to a supergroup gets a new id.
 
-4. **Add the target** in Portitor: under **Add target**, click **Telegram**,
-   then **Fill in by hand** in the wizard, and give the bot token and the
-   chats. Then click **Test**. The token is stored on the firewall and
-   never shown again; leave the field empty to keep it when you change the
-   target.
+4. **Add the target**: **Add target** → **Telegram** → **Fill in by hand**. Give the
+   token and chats, then click **Test**. The token is never shown again; leave it
+   empty to keep it.
 
 A message longer than Telegram allows (4,096 characters) is cut short; a
 batch of many events then ends early, and the alarms are in the GUI.

@@ -7,6 +7,7 @@
      servers are Admin → Mail). Committed like the rest; global admins change them,
      viewers see them. -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
@@ -399,10 +400,12 @@ async function save() {
           <UButton v-if="!readOnly" type="submit" :loading="saving">Save</UButton>
         </FormHeader>
         <p class="mb-4 max-w-3xl text-sm text-muted">
-          How each kind of event is kept. An alarm stays on the Alarms page until its condition is
-          gone, it is acknowledged, or both; an event without an alarm is only in the history. The
-          severity is the journal's priority, and what the syslog servers get. A change takes effect
-          when it is committed.
+          How each kind of event is kept. Commit to apply.
+          <InfoTip
+            text="- Alarm: stays on the Alarms page until cleared, acknowledged, or both.
+- No alarm: only in the history.
+- Severity: the journal priority, also sent to syslog servers."
+          />
         </p>
         <div class="mb-2">
           <SearchInput v-model="search" />
@@ -435,7 +438,11 @@ async function save() {
     <template #rules>
       <CrudPage
         title="Rules"
-        description="Which events go to which targets. An event goes to the targets of every rule it matches; an acknowledgement is never sent. A target's events are gathered for 30 seconds into one message. Commit to apply a change."
+        description="Which events go to which targets."
+        info="- An event goes to the targets of every rule it matches.
+- Acknowledgements are never sent.
+- Events for one target are batched for 30 seconds into one message.
+- Commit to apply a change."
         :api="rules"
         :columns="ruleColumns"
         :fields="ruleFields"
@@ -451,7 +458,10 @@ async function save() {
     <template #targets>
       <CrudPage
         title="Targets"
-        description="Where notifications go: email, Signal (through a signal-cli REST server you run) or Telegram (through a bot). Test sends a message now, with the settings as saved (before a commit too)."
+        description="Where notifications are sent: email, Signal or Telegram."
+        info="- Signal needs a signal-cli REST server that you run.
+- Telegram needs a bot.
+- Test sends a message now with the saved settings, even before a commit."
         :api="targets"
         :columns="targetColumns"
         :fields="targetFields"

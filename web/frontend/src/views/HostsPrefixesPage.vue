@@ -1033,24 +1033,18 @@ async function removeAddress() {
               <template #content>
                 <div class="max-w-md space-y-2 p-3 text-sm text-muted">
                   <p>
-                    <b>Hosts</b> are named addresses. Use the name wherever addresses are entered:
-                    rules, NAT, routes, DNS, DHCP and WireGuard. A rule whose addresses include IPv4
-                    and IPv6 is applied to both. Renaming updates every use; a name in use cannot be
-                    deleted.
+                    <b>Hosts</b>: named addresses. Use the name in any address field (rules, NAT,
+                    routes, DNS, DHCP, WireGuard). Renaming updates every use. A host in use cannot
+                    be deleted.
                   </p>
                   <p>
-                    <b>Address lists</b> hold addresses, prefixes and the names of hosts and other
-                    address lists, which they follow as they change. In a rule's source or
-                    destination a list becomes an nftables set (one per IP version) in the virtual
-                    firewall; anywhere else it is used like a host, by its addresses.
+                    <b>Address lists</b>: addresses, prefixes, hosts and other lists. They follow
+                    changes to the names they hold.
                   </p>
                   <p>
-                    <b>IP lists</b> are address lists the firewall downloads: the ban decisions of a
-                    CrowdSec engine, or any list with one address or prefix per line. Use a list as
-                    @name in a rule's source or destination; it becomes an nftables set in each
-                    virtual firewall whose rules use it, and matches IPv4 and IPv6. A list is
-                    downloaded when it is first deployed and whenever a scheduled task says so; the
-                    last download stays in force if a later one fails.
+                    <b>IP lists</b>: downloaded lists (CrowdSec decisions, or one address per line).
+                    Use as @name in a rule. Downloaded at first commit and by scheduled tasks. A
+                    failed download keeps the last list.
                   </p>
                   <p>
                     <b>Folders</b> sort hosts, address lists and IP lists; they mean nothing to the
@@ -1058,24 +1052,16 @@ async function removeAddress() {
                     can be deleted.
                   </p>
                   <p>
-                    <b>Prefixes & IP addresses</b> nest by containment, each VRF's apart: those
-                    outside the VRFs are listed first, each VRF's under its own node, and the same
-                    prefix may be in several VRFs. The addresses of the firewall's interfaces and
-                    their prefixes are listed automatically. DHCP and router advertisements (SLAAC)
-                    are set per interface under DHCP; a prefix they serve shows a badge. An address
-                    with a DNS name gets an A/AAAA record, and with a MAC also a fixed DHCP lease.
-                    The A/AAAA records of the DNS zones are listed under their prefix; editing one
-                    opens its zone. So is the address of an interface that is a DHCP client, from
-                    its lease.
+                    <b>Prefixes & IP addresses</b>: nested by containment, per VRF. Interface
+                    addresses are listed automatically. An address with a DNS name gets an A/AAAA
+                    record; with a MAC also a fixed DHCP lease.
                   </p>
                 </div>
               </template>
             </UPopover>
           </div>
           <p class="max-w-3xl text-sm text-muted">
-            Named hosts and prefixes, address lists, downloaded IP lists, and the virtual firewall's
-            prefixes and addresses with their DNS names. Click a row to show its form beside the
-            tree; right-click it to add to it.
+            Hosts, address lists, IP lists and IPAM. Click a row to edit it, right-click to add.
           </p>
         </div>
         <div v-if="auth.isAdmin || auth.canEdit" class="flex gap-2">

@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
@@ -137,10 +138,14 @@ useUnsaved(() => !deleted.value && dirty.value)
 
     <div class="card space-y-3">
       <p class="text-sm text-muted">
-        Kept up to date on another nameserver by DNS updates ({{ client.name }}); the nameserver or
-        provider, key and interface are under Settings. A and AAAA with an empty value follow the
-        interface's address; TXT with an empty value holds the time of the last update. TTL empty:
-        300. One record per name and type; a name with a CNAME can have no other records.
+        Kept up to date on another nameserver by DNS update ({{ client.name }}).
+        <InfoTip
+          text="- Nameserver, key and interface are under Settings.
+- A/AAAA with an empty value: the interface's address.
+- TXT with an empty value: time of the last update.
+- Empty TTL: 300.
+- One record per name and type. A name with a CNAME has no other records."
+        />
       </p>
       <ZoneRecordsTable v-model="records" :types="types" simple :disabled="!auth.canEdit" />
     </div>

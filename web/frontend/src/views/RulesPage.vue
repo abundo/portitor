@@ -437,7 +437,14 @@ function clean(b) {
     <CrudPage
       ref="page"
       title="Rules"
-      info="Evaluated top to bottom; the first match decides. Edit cells in place (changes save at once), drag the grip to reorder, right-click a row to insert a rule, comment or group. Prerouting and postrouting hold the NAT rules: port forwards, and source NAT and masquerade. A group heads the rows below it up to the next group; its chevron folds them away (only in the view: folded rules still apply). Established connections are allowed, and so is what the configured services (DHCP, DNS, WireGuard) need: those input rules are shown locked and follow the services' settings. In the default virtual firewall the agent's management port and SSH stay open to its allow_from addresses. Port forwards are accepted after the forward rules (the locked row above the last one), so a forward rule can drop what a port forward would let in. Invalid packets (of no known connection) and traffic to or through the firewall that no rule accepts are dropped; the locked rows at the top and bottom of each chain count them."
+      info="- Checked top to bottom. The first match decides.
+- Edit cells in place (saved at once). Drag the grip to reorder. Right-click a row to insert a rule, comment or group.
+- Prerouting and postrouting hold NAT: port forwards, source NAT, masquerade.
+- A group heads the rows below it. Folding hides them in the view only.
+- Always allowed: established connections, and what enabled services need (DHCP, DNS, WireGuard). These rows are locked.
+- Default virtual firewall: the management port and SSH stay open to allow_from addresses.
+- Port forwards are accepted after the forward rules, so a forward rule can drop them.
+- Invalid packets and traffic no rule accepts are dropped. The locked top and bottom rows count them."
       :api="api"
       :params="{ _vf: store.currentName }"
       :columns="[]"

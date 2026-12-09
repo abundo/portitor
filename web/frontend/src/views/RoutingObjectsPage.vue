@@ -244,7 +244,8 @@ const readOnly = computed(() => !auth.canEdit)
       <template #maps>
         <CrudPage
           title="Route maps"
-          description="Match routes by prefix, AS path, community and more, and permit, deny or change them. BGP uses them on neighbours, networks and redistribution."
+          description="Prefix lists, AS path and community lists, and route maps."
+          info="Route maps match routes and permit, deny or change them. BGP uses them on neighbours, networks and redistribution."
           :api="routeMaps"
           wide
           :params="params"

@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { api } from '@/api'
@@ -118,11 +119,12 @@ async function restoreBackup() {
     <div class="card">
       <div class="mb-1 text-lg font-semibold">Restore</div>
       <p class="mb-4 text-sm text-muted">
-        Replaces the configuration with a backup, the users, roles and directory included (you may
-        be logged out if the backup has no such user). The firewalls under Firewalls (agent
-        connection), the deployment history and the sessions stay as they are. Nothing changes on
-        the firewall until you deploy. A backup made by a release before 1.0.0 kept its
-        configuration in a database file: restore it with that release, then update through 1.0.0.
+        Replaces the configuration with a backup. Nothing changes on the firewall until you commit.
+        <InfoTip
+          text="- Users, roles and directory are restored too. You may be logged out if your user is not in the backup.
+- Kept as they are: Firewalls (agent connections), deployment history, sessions.
+- Backups from before 1.0.0: restore with that release, then update through 1.0.0."
+        />
       </p>
       <form class="space-y-3" @submit.prevent="restoreBackup">
         <UFormField label="Backup file">

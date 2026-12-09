@@ -3,11 +3,12 @@
 
 # Firewall clusters
 
-A **firewall cluster** is two firewalls that act as one. One is **active**: it
-forwards the traffic and answers for the cluster's addresses. The other is the
-**standby**: it has the same configuration and the same state, and takes over when
-the active firewall fails. Clients keep their gateway, their DHCP leases and their
-open connections through a failover.
+A **firewall cluster** is two firewalls acting as one.
+
+- **Active**: forwards traffic and answers for the cluster's addresses.
+- **Standby**: same configuration and state; takes over if the active one fails.
+
+Clients keep their gateway, DHCP leases and connections through a failover.
 
 For what to do when something fails, during maintenance, or when neither firewall is
 active, see the [cluster runbook](cluster-runbook.md).
@@ -19,11 +20,9 @@ active, see the [cluster runbook](cluster-runbook.md).
   configuration too if the primary is lost for good.
 - **Every commit goes to both** firewalls. If either one fails to apply it, both
   roll it back.
-- **Active and standby.** The active firewall forwards traffic and answers on the
-  traffic interfaces. The standby is up and in sync, but doesn't forward or answer on
-  the traffic interfaces until it takes over. Either firewall can be the active one:
-  primary and secondary say where the configuration is managed, active and standby
-  say which one forwards.
+- **Active and standby.** The standby is in sync but silent on traffic interfaces
+  until it takes over. Either firewall can be active. *Primary/secondary* is where
+  configuration is managed; *active/standby* is which one forwards.
 - **State follows.** DHCP leases, open connections and certificates are copied to
   the standby as they change.
 - **Never two active firewalls.** A standby only takes over when the active firewall
@@ -144,12 +143,13 @@ The witness is the third vote: a standby needs it to take over when it can't rea
 the active firewall. A cluster has exactly one witness.
 
 - **External** (recommended): portitor-manager on a third machine on the management
-  network, with a gateway of its own there (see
+  network, with its own gateway (see
   [Network and internet access](portitor-manager.md#network-and-internet-access)).
-  When it set up the cluster, it already is the witness. To set it up by
-  hand: on the primary, set *Cluster witness* to *External* under *Admin →
-  Firewalls* and commit, copy the *Witness string*, and add it in portitor-manager
-  under *Admin → Cluster witness*.
+  If it set up the cluster, it already is the witness. By hand:
+  1. On the primary, set *Cluster witness* to *External* (*Admin → Firewalls*) and
+     commit.
+  2. Copy the *Witness string*.
+  3. Add it in portitor-manager under *Admin → Cluster witness*.
 - **The primary itself** (the default without portitor-manager): no third machine is
   needed, but the witness goes down with the primary. When the primary fails, the
   secondary doesn't take over by itself. See the

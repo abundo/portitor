@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
 import { useConfirm } from '@/composables/useConfirm'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
@@ -533,7 +534,7 @@ function copy(text) {
             <UAlert
               icon="i-lucide-key-round"
               title="No WireGuard interface in this virtual firewall"
-              description="Add an interface of kind WireGuard (e.g. wg0, listen port 51820), give it an address (e.g. 10.99.0.1/24), and allow its traffic with firewall rules."
+              description="1. Add an interface of kind WireGuard (e.g. wg0, port 51820). 2. Give it an address (e.g. 10.99.0.1/24). 3. Allow its traffic with firewall rules."
               :actions="[{ label: 'Interfaces', to: '/interfaces' }]"
             />
             <UButton
@@ -763,10 +764,13 @@ function copy(text) {
             >
           </div>
           <p v-if="cfg.site" class="text-xs text-muted">
-            A wg-quick config for the router at the other site: it routes this virtual firewall's
-            networks through the tunnel. On another Portitor, enter the same values instead: a
-            WireGuard interface with the address above, and this firewall as a peer with the public
-            key and endpoint above and this instance's networks (AllowedIPs) as its networks.
+            wg-quick config for the router at the other site.
+            <InfoTip
+              text="On another Portitor, enter the values instead:
+1. A WireGuard interface with the address above.
+2. This firewall as peer, with the public key and endpoint above.
+3. This firewall's networks as its AllowedIPs."
+            />
           </p>
           <p v-else class="text-xs text-muted">
             The config contains the client's private key. Scan it with the WireGuard app, or copy it

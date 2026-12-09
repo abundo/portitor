@@ -32,11 +32,12 @@ A red check means the cluster would not fail over now. Fix it before you need it
 
 ## A firewall fails
 
-**What happens:** if the active firewall loses power, crashes or hangs, the standby
-becomes active within about 6 seconds, with the witness's agreement. A firewall that
-hangs is restarted by its watchdog, and comes back as the standby. Clients keep their
-gateway, their DHCP leases and their connections through the cluster. SSH sessions to
-the firewall itself are cut.
+**What happens:**
+
+- The standby becomes active within about 6 seconds, with the witness's agreement.
+- A hung firewall is restarted by its watchdog and returns as standby.
+- Clients keep their gateway, DHCP leases and connections.
+- SSH sessions to the firewall itself are cut.
 
 If the standby fails, traffic isn't affected. The *Standby* check turns red.
 
@@ -93,9 +94,9 @@ lose a packet or two.
 1. Under *Admin → Firewalls*, check that the cluster **can fail over** (no red checks).
 2. **Do the standby first.** Reboot it, patch it, or shut it down. Traffic isn't
    affected. Wait until it shows *standby* again and the checks are green.
-3. **Then the active firewall.** Reboot it (it hands over on the way down), or move
-   the traffic first with *Switch over* on its form, or `sudo portitor request cluster
-   switchover` on its console.
+3. **Then the active firewall.** Reboot it (it hands over on the way down). Or switch
+   over first: *Switch over* on its form, or `sudo portitor request cluster
+   switchover`.
 4. When it comes back:
    - The primary takes the traffic back after 30 seconds (by default).
    - The secondary stays the standby. Use *Switch over* if you want the traffic on it.
@@ -110,12 +111,13 @@ down.
 
 ## No firewall active: safe manual recovery
 
-Both firewalls show *fenced* (or one is fenced and the other is down), and no traffic
-passes. The cluster is doing what it was designed to do: neither firewall can tell
-whether the other one is still active, so neither takes over. **Two active firewalls
-would both answer for the same IP and MAC addresses**, which is worse than an outage.
-So before you make a firewall active by hand, make sure the other one can't forward
-traffic.
+Both firewalls show *fenced* (or one is fenced and the other down), and no traffic
+passes. This is by design: neither firewall can tell whether the other is still
+active, so neither takes over.
+
+**Two active firewalls would both answer for the same IP and MAC addresses.** That is
+worse than an outage. Before you make a firewall active by hand, make sure the other
+can't forward traffic.
 
 1. **Try the easy fix first.** Restore the cluster link, the management network or
    the witness if you can. The cluster then recovers by itself within seconds.
@@ -130,10 +132,10 @@ traffic.
    sudo portitor request cluster active --minutes 240
    ```
 
-   It becomes active within a few seconds, and the command is logged. It stays active
-   for the minutes you give, at most 24 hours. When the time runs out, it stops
-   forwarding again unless it can reach the other firewall or the witness by then.
-   Run the command again before the time is up if the repair takes longer.
+      - It becomes active within seconds. The command is logged.
+   - It stays active for the minutes given (at most 24 hours).
+   - Then it stops forwarding, unless it reaches the other firewall or the witness.
+   - Run the command again if the repair takes longer.
 5. **Check:** `sudo portitor show cluster` shows *active*, and clients reach the
    Internet.
 6. **Repair**, then bring the other firewall back with its links working. It sees an

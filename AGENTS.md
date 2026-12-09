@@ -1083,6 +1083,10 @@ singular); a custom page uses `SearchInput` above each table,
   button: its icon turns slowly and its label names the interval
   ("Auto · 10 s"). It stops after an hour ("Auto stopped"); a click refreshes
   at once, and starts another hour when stopped.
+- **Help text** is written for a sysadmin: brief, no internals (those go in `dev/`).
+  A page shows one short line; the rest goes behind an info button (`InfoTip.vue`, shown on hover or click;
+  `CrudPage`'s `info`), with `- ` lines for bullets and `1. ` for steps. A field's
+  `hint` over 90 characters is shown behind an info button by `CrudPage` itself.
 - **Messages** (errors, warnings, information) are shown as toasts with
   `useToast().add`, never another way: `AppLayout` copies every toast (title
   and description) into the log panel's Agent log tab (`useLogPanel().note`,

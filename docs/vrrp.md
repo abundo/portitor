@@ -3,18 +3,15 @@
 
 # VRRP
 
-VRRP lets two or more routers on the same
-network share a gateway address. One router, the **master**, holds the address and
-answers for it. The others are **backups**: when the master stops sending
-advertisements, the backup with the highest priority takes the address over, within
-about three advertisement intervals. The hosts keep the same gateway the whole time,
-because the address and its MAC address move together.
+VRRP lets routers on one network share a gateway address.
 
-Portitor runs VRRP with [FRR](https://frrouting.org)'s `vrrpd`, in every virtual
-firewall that has a VRRP. It supports **VRRPv3** (RFC 5798, IPv4 and IPv6)
-and **VRRPv2** (RFC 3768, IPv4 only). FRR starts with the first VRRP at the next
-commit, and stops when there are no VRRPs and neither [BGP](bgp.md)
-nor [OSPF](ospf.md) is on.
+- The **master** holds the address and answers for it.
+- When it stops advertising, the **backup** with the highest priority takes over,
+  within about three intervals.
+- Address and MAC move together, so hosts keep their gateway.
+
+Portitor runs VRRP with [FRR](https://frrouting.org). Supported: **VRRPv3** (RFC
+5798, IPv4 and IPv6) and **VRRPv2** (RFC 3768, IPv4 only).
 
 You set it up under *Network → Routing → VRRP*, in two tabs:
 
@@ -44,9 +41,8 @@ When `fw1` goes down, `fw2` becomes master within about three seconds (with the
 default interval). When `fw1` comes back, it takes over again, as its priority is
 higher, unless *Preempt* is off.
 
-The VRID must be the same on every router of the group, and must not be used by
-another group on the same network: it is part of the VRRP MAC address
-(`00:00:5e:00:01:<id>` for IPv4, `00:00:5e:00:02:<id>` for IPv6).
+The VRID must be the same on all routers of the group, and unique on the network. It
+sets the MAC address (`00:00:5e:00:01:<id>` IPv4, `00:00:5e:00:02:<id>` IPv6).
 
 ## Configuration
 
@@ -67,25 +63,15 @@ VRID; each elects its own master.
 
 ## How it works on the firewall
 
-Each VRRP of each IP version gets a macvlan device on its interface, named
-`vrrp4-<id>-<interface>` or `vrrp6-<id>-<interface>` (with a hash in place of a long
-interface name), with the VRRP MAC address and the shared addresses. FRR turns
-the device on while the firewall is master, and off (*protodown*) while it is
-backup. A new device starts off, so a firewall never answers for the address before
-FRR has decided it is master. Interface names starting with `vrrp4-` or `vrrp6-` are
-reserved for these devices.
+Interface names starting with `vrrp4-` or `vrrp6-` are reserved.
 
-What the hosts send to the gateway arrives on the device, not on the interface.
-Rules, NAT rules and the auto rules that name the interface (or an interface zone
-with it) match on its VRRP devices too, so you write the rules for the interface as
-before.
+Rules that name the interface (or its zone) also match traffic to its VRRP
+addresses. Write rules for the interface as usual.
 
 The firewall lets VRRP advertisements (IP protocol 112) in and out on the interfaces
 with VRRP by itself (*auto* rules); you write no rules for them.
 
-An interface with an IPv4 VRRP answers ARP only for its own addresses
-(`arp_ignore` 1), so the shared addresses are answered by their devices, with the
-VRRP MAC address, and never by a backup's interface.
+A backup never answers ARP for the shared addresses.
 
 A VRRP may be on an interface in a [VRF](vrf.md): its device is put in
 the same VRF.

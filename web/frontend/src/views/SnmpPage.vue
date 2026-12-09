@@ -4,6 +4,7 @@
 <!-- SNMP (net-snmp's snmpd), read-only, for management platforms: the
      agent's settings, the interfaces it answers on and its SNMPv3 users. -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import AddrInput from '@/components/AddrInput.vue'
@@ -164,10 +165,11 @@ const userDefaults = {
             >
           </FormHeader>
           <p class="mb-4 text-sm text-muted">
-            An SNMP agent (net-snmp) lets management platforms monitor this virtual firewall:
-            interfaces and their traffic, addresses and routes, system load, memory and disks. It is
-            read-only. On a virtual firewall other than the default it sees that virtual firewall's
-            own interfaces.
+            Read-only SNMP monitoring of this virtual firewall.
+            <InfoTip
+              text="- Interfaces and traffic, addresses, routes, load, memory, disks.
+- A virtual firewall other than the default sees only its own interfaces."
+            />
           </p>
           <fieldset :disabled="readOnly" class="space-y-3">
             <UFormField label="Enabled" :ui="inlineField">

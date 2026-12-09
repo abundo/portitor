@@ -18,15 +18,13 @@ With HTTP-01:
 - Every domain must resolve (A, and AAAA if it has one) to an address of the
   certificate's *Interface*, the WAN say. A DNS update (DNS, *New DNS update*)
   can keep those records.
-- The firewall opens TCP port 80 on the certificate's interface only while it
-  answers a challenge (the auto rule *acme http-01*); port 80 is closed the rest of
-  the time. A port forward (DNAT) of port 80
-  on that interface takes the CA's requests elsewhere: remove it, or get the
+- Port 80 is opened on the certificate's interface only while a challenge is answered.
+- A port forward of port 80 on that interface breaks this: remove it, or get the
   certificate on the server behind it.
-- A certificate is ordered when it is deployed, when its SANs, common name, CA or key type
-  change, and renewed when two thirds of its lifetime have passed (30 days before the
-  end of a 90-day one). A failed order is tried again after 10 minutes, then after
-  twice as long each time, up to 12 hours.
+- Ordered at deploy, and again when SANs, common name, CA or key type change.
+- Renewed when two thirds of the lifetime have passed (30 days before the end of a
+  90-day certificate).
+- A failed order is retried after 10 minutes, doubling up to 12 hours.
 - The *State* column shows until when the certificate is valid, and the last
   error.
 - Try *Let's Encrypt staging* first: its certificates are not trusted, but its rate
@@ -34,72 +32,68 @@ With HTTP-01:
 
 ### DNS-01
 
-A DNS-01 certificate names a *DNS update client* (*Services → DNS update*) of the
-same virtual firewall, whose provider (RFC 2136 or a DNS hosting provider's API)
-and credentials write the TXT records, in the client's zone. Its records, interface
-and switch don't matter here: a client kept only for certificates can be disabled
-and have no records. While a client is used by a certificate, it can't be deleted.
+A DNS-01 certificate uses a *DNS update client* (*Services → DNS update*) of the
+same virtual firewall. Its provider and credentials write the TXT records in the
+client's zone.
 
-- **Names in another zone (CNAME).** The record is put where
-  `_acme-challenge.<domain>` leads: a CNAME there (or a chain of them) is followed,
-  as the CA follows it. So the zones of your internal names need no API or
-  credentials on the firewall; one CNAME per name, made once, points into a zone
-  the client can write:
+- The client's records, interface and switch don't matter. A client used only for
+  certificates can be disabled and have no records.
+- A client used by a certificate can't be deleted.
+- **Names in another zone (CNAME):** a CNAME at `_acme-challenge.<domain>` is
+  followed. Your internal zones then need no API credentials; one CNAME per name
+  points into a zone the client can write:
 
   ```
   _acme-challenge.nas.corp.example.com.  CNAME  nas.acme.example.net.
   _acme-challenge.corp.example.com.      CNAME  corp.acme.example.net.   ; also *.corp.example.com
   ```
 
-  with the DNS update client's zone `acme.example.net`. Without a CNAME the name
-  `_acme-challenge.<domain>` itself must be in the client's zone. A name that leads
-  elsewhere fails the order with a message naming where the CNAME leads.
-- The CNAMEs are looked up through the firewall host's resolvers
-  (`/etc/resolv.conf`), and the CA looks them up in public DNS: both must see them.
-  So must Let's Encrypt see the TXT record, so the client's zone must be public.
-- A TXT value is added to the name's records and removed when the order is done,
-  so `example.com` and `*.example.com`, which share `_acme-challenge.example.com`,
-  can be in one certificate. The firewall waits up to 5 minutes for the zone's
-  nameservers to have the record before the CA checks it.
-- An RFC 2136 nameserver is reached from the virtual firewall, through its routes and
-  rules, as the client's updates are; a provider's API from the firewall host.
+  Here the client's zone is `acme.example.net`. Without a CNAME,
+  `_acme-challenge.<domain>` must be in the client's zone.
+- Both the firewall host's resolvers and public DNS must see the CNAMEs. The
+  client's zone must be public.
+- `example.com` and `*.example.com` can share one certificate.
+- The firewall waits up to 5 minutes for the record to reach the zone's nameservers.
+- RFC 2136 updates are sent from the virtual firewall; provider APIs are called from
+  the firewall host.
 
 ### The certificate store
 
-The *Certificate store* tab shows the virtual firewall's certificates as a tree by
-their certification path: each certificate under the CA that signed it, from the
-root CA down (*ISRG Root X1* → *R11* → your Let's Encrypt certificate; a CA of the
-firewall → the certificates it signed), so the path a client checks can be seen at
-a glance. The path is read from each certificate's chain; an issuer that is not a
-certificate of the virtual firewall itself is shown by its name, and a certificate
-not got yet is at the top. The arrow before an issuer folds it.
+The *Certificate store* tab shows the certificates as a tree by certification path:
+each certificate under the CA that signed it (*ISRG Root X1* → *R11* → your
+certificate).
+
+- An issuer that is not a certificate of this virtual firewall is shown by name.
+- A certificate not yet obtained is at the top.
+- The arrow before an issuer folds it.
 
 ### Imported certificates
 
-A certificate from another CA is imported with its key: *Import certificate* on the
-*Certificate store* tab takes PEM files (the certificate, its intermediates and the private key;
-one file may hold them all) or pasted PEM. The key must match the certificate; the
-SANs and common name are read from it. It is written to the same directory at the
-next commit, has no challenge and opens no port, and is never renewed: its state
-turns *expired* once past its end. To replace it, edit it on the *ACME certificates* tab and
-paste the new certificate (and a new key, unless it reuses the old one). The key is
-never shown again, and the deployment history keeps it redacted.
+To use a certificate from another CA:
+
+1. On the *Certificate store* tab, click *Import certificate*.
+2. Give the PEM files (certificate, intermediates and private key; one file may hold
+   all), or paste the PEM. The key must match the certificate.
+3. Commit.
+
+- It is never renewed. Its state turns *expired* after its end date.
+- To replace it, edit it on the *ACME certificates* tab and paste the new certificate
+  (and key, unless reused).
+- The key is never shown again, and is redacted in the deployment history.
 
 ### Certificate authorities
 
-A certificate authority (CA) belongs to the **firewall**, not to a virtual firewall:
-the *Certificate authorities* tab shows the firewall's CAs (`certificate-authority`
-in the CLI). A CA stays in Portitor's configuration, key included (on both firewalls of
-a cluster, with the rest of it), and is not deployed: the certificates it signs
-carry it in their chain. Global admins manage CAs.
+Certificate authorities (CAs) belong to the **firewall**, not a virtual firewall
+(*Certificate authorities* tab; `certificate-authority` in the CLI). Only global
+admins manage them.
 
-- **New CA** makes one (a common name, the key type, ten years by default), or
-  imports an existing CA with its key (*Import a CA with its key*), which then signs
-  too. A CA can't be added as a certificate (of a virtual firewall or the host).
-- **Export** on its row downloads its certificate (PEM or DER, without the key).
-  Add it to the trust store of the hosts that should trust what it signs, e.g.
-  `/usr/local/share/ca-certificates/<name>.crt` and `update-ca-certificates` on
-  Debian, or *Trusted Root Certification Authorities* on Windows.
+- A CA is kept in the configuration, key included, and is not deployed. Signed
+  certificates carry it in their chain.
+- **New CA** makes one (ten years by default), or imports one with its key.
+- A CA can't be added as an ordinary certificate.
+- **Export** downloads its certificate (PEM or DER, no key). Add it to clients' trust
+  stores: on Debian, `/usr/local/share/ca-certificates/<name>.crt` and
+  `update-ca-certificates`; on Windows, *Trusted Root Certification Authorities*.
 - **Sign for &lt;VF&gt;** on its row opens *Create certificate* (below) for the
   virtual firewall selected in the top bar, signed by that CA.
 
@@ -107,74 +101,73 @@ Deleting a CA leaves the certificates it signed as they are.
 
 ### Created certificates
 
-*Create certificate* on the *Certificate store* tab makes a new key and a server certificate for
-it in the selected virtual firewall (or host): *Signed by* one of the firewall's
-certificate authorities (global admins only) or self-signed, for the SANs you give (DNS
-names, wildcards and IP addresses), valid for the days you give (825 by default,
-the most Apple's systems accept), but never past its CA's end. Its chain holds its CA after it. It is
-then an imported certificate like any other: deployed at the next commit, never
-renewed, so make a new one before it ends.
+*Create certificate* (*Certificate store* tab) makes a key and server certificate in
+the selected virtual firewall.
+
+- *Signed by* a firewall CA (global admins only), or self-signed.
+- SANs: DNS names, wildcards, IP addresses.
+- Valid 825 days by default (Apple's maximum), never past the CA's end.
+- Deployed at the next commit. Never renewed: make a new one before it ends.
 
 ### The GUI's own certificate
 
-The GUI can use one of these certificates instead of its self-signed one: choose it
-under *Settings → Portitor web*. It takes effect at once, and a renewed certificate is
-used without a restart. The certificate's name must be the name you browse to.
+To serve the GUI with one of these, select it under *Settings → Portitor web*.
+
+- It takes effect at once. Renewals need no restart.
+- Its name must match the address you browse to.
 
 Behind portitor-manager, the browser sees portitor-manager's certificate instead.
 
 ## ACME proxy
 
-The *ACME proxy* tab of *Services → Certificates* is an ACME server for the hosts
-behind the firewall. A host runs its usual ACME client (certbot, Caddy, Traefik,
-lego, acme.sh) with the proxy's directory URL instead of Let's Encrypt's. The client proves control of a name over
-the internal network with HTTP-01, and the firewall gets the certificate from Let's
-Encrypt. Each policy says how Let's Encrypt checks its names for the firewall:
+The *ACME proxy* tab of *Services → Certificates* is an ACME server for hosts behind
+the firewall.
+
+1. The host runs its usual ACME client (certbot, Caddy, Traefik, lego, acme.sh) with
+   the proxy's directory URL instead of Let's Encrypt's.
+2. The client proves control of a name over the internal network (HTTP-01).
+3. The firewall gets the certificate from Let's Encrypt.
+
+Each policy says how Let's Encrypt checks its names:
 
 - **DNS-01**, through a DNS update client. Only the firewall holds the DNS
   credentials, and the hosts need not be reachable from the Internet.
-- **HTTP-01**, answered by the firewall itself on port 80 of an interface (the WAN),
-  as for an [HTTP-01 certificate](#certificates). The names must resolve to that
-  interface's address from the Internet, and port 80 there must not be forwarded to
-  another host. Inside, the names may resolve to the hosts themselves (split DNS).
-  No DNS credentials are needed, and the hosts still need not be reachable.
+- **HTTP-01**, answered by the firewall on port 80 of an interface (the WAN). The
+  names must resolve to that interface from the Internet, and port 80 must not be
+  forwarded. Inside, they may resolve to the hosts (split DNS). No DNS credentials
+  needed.
 
 1. For DNS-01, make a DNS update client (*Services → DNS update*) whose zone holds
    the names' `_acme-challenge` records, or their CNAME targets, as for a
    [DNS-01 certificate](#dns-01).
-2. Add a policy: the names (`nas.lan.example.com`, or `*.lan.example.com` for any
-   name below it), the clients (prefixes, or hosts and prefixes by name; empty is
-   any), the upstream challenge, and the DNS update client (DNS-01) or the
-   interface (HTTP-01).
+2. Add a policy:
+   - names: `nas.lan.example.com`, or `*.lan.example.com` for any name below
+   - clients: prefixes or hosts (empty: any)
+   - upstream challenge, with its DNS update client or interface
 3. Turn the proxy on, pick the interfaces it answers on, and commit. Its status
    shows the directory URLs, such as `https://192.168.1.1:8555/directory`.
 
 When a client orders a name:
 
-- The name must be allowed from the client's address by a policy (tried in name
-  order; the first that matches is used). Otherwise the order is refused.
-- The firewall resolves the name in the virtual firewall (its own DNS, if the
-  firewall serves it), and every address must be in that policy's clients. It then
-  fetches `http://<name>/.well-known/acme-challenge/<token>` from the virtual
-  firewall. It does not follow redirects, so the client must answer on port 80
-  itself, as certbot's standalone and webroot modes, Caddy and Traefik do.
-- As soon as the order is accepted, the firewall has Let's Encrypt check the names
-  with the policy's challenge, while the client answers its own challenge. The
-  names of one order must use the same upstream challenge; an order mixing DNS-01
-  and HTTP-01 names fails, and the client should order them separately. When the client then
-  sends its CSR, Let's Encrypt reuses those checks, so the certificate comes back
-  within seconds. This matters because some clients, such as Traefik and lego, wait
-  only 30 seconds for it.
-- The certificate is for the client's own key: the firewall never sees it. The
-  client renews as usual. Let's Encrypt's rate limits apply to the names as always.
+1. A policy must allow the name from the client's address (first match in name
+   order). Otherwise the order is refused.
+2. Every address the name resolves to (in the virtual firewall) must be in the
+   policy's clients.
+3. The firewall fetches `http://<name>/.well-known/acme-challenge/<token>`. No
+   redirects: the client must answer on port 80 itself (certbot standalone or
+   webroot, Caddy, Traefik).
+4. Meanwhile the firewall has Let's Encrypt check the names upstream, so the
+   certificate arrives within seconds of the CSR (Traefik and lego wait only 30 s).
+
+- All names in one order must use the same upstream challenge.
+- The firewall never sees the client's key. The client renews as usual.
+- Let's Encrypt's rate limits apply.
 
 Wildcard certificates can't be ordered through the proxy, since HTTP-01 can't check
 them; get those as a [DNS-01 certificate](#dns-01) on the firewall.
 
-The proxy listens with HTTPS. Its certificate is either one of the virtual
-firewall's certificates (from *Certificates*), which clients trust as they are, or a
-self-signed one the firewall makes, for the serving interfaces' addresses. That one
-must be downloaded from the status and given to the clients:
+The proxy uses HTTPS, with either a virtual firewall certificate or a self-signed one.
+Clients must be given a self-signed one (download it from the status):
 
 ```sh
 REQUESTS_CA_BUNDLE=/etc/ssl/acme-proxy.pem certbot certonly --standalone \
@@ -182,8 +175,7 @@ REQUESTS_CA_BUNDLE=/etc/ssl/acme-proxy.pem certbot certonly --standalone \
 LEGO_CA_CERTIFICATES=/etc/ssl/acme-proxy.pem lego --server https://192.168.1.1:8555/directory ...
 ```
 
-Traefik takes `LEGO_CA_CERTIFICATES` too, and Caddy takes `acme_ca_root`. The
-*Issued* list shows the latest certificates, with the client, names and the error of
-a failed order. The clients' ACME accounts are kept by the firewall; orders in
-progress are lost when the firewall restarts, and the client orders again.
+- Traefik takes `LEGO_CA_CERTIFICATES` too; Caddy takes `acme_ca_root`.
+- *Issued* lists recent certificates: client, names, and errors.
+- Orders in progress are lost on restart; the client orders again.
 

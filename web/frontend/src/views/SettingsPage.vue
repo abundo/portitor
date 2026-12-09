@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { api } from '@/api'
@@ -103,9 +104,12 @@ async function saveSettings() {
     <div class="card xl:col-span-2">
       <div class="mb-1 text-lg font-semibold">Portitor web</div>
       <p class="mb-4 text-sm text-muted">
-        The certificate the GUI serves HTTPS with, from Services → Certificates. The GUI fetches it
-        from the agent, and again when it is renewed; until it has it, and when none is chosen, it
-        serves <code class="font-mono">tls_cert</code>. Its domain must be the name you browse to.
+        The certificate for the GUI (from Services → Certificates). Its name must match the address
+        you browse to.
+        <InfoTip
+          text="- Reloaded automatically when renewed.
+- Until then, or with none chosen, tls_cert from config.yaml is used."
+        />
       </p>
       <div class="space-y-3">
         <UFormField label="Certificate">
@@ -122,7 +126,7 @@ async function saveSettings() {
           variant="subtle"
           icon="i-lucide-info"
           title="The GUI does not serve HTTPS itself"
-          description="Set tls_cert and tls_key in config.yaml (install.py and the ISO's setup do) and restart it to choose a certificate here; behind portitor-manager or a reverse proxy, give that the certificate instead."
+          description="To pick a certificate here, set tls_cert and tls_key in config.yaml and restart portitor-config. Behind portitor-manager or a reverse proxy, put the certificate there instead."
         />
         <UFormField
           label="Virtual firewalls"
@@ -188,10 +192,11 @@ async function saveSettings() {
     <div class="card">
       <div class="mb-1 text-lg font-semibold">File integrity</div>
       <p class="mb-4 text-sm text-muted">
-        Each firewall's agent checks the files it wrote (configuration files, rulesets) against what
-        it last wrote, and the Debian packages' files, Portitor's own files and the installed
-        packages against how the last update left them. It reports a change made by anything else
-        once, on the Dashboard and in the journal, which Services → Syslog forwards.
+        Reports files changed outside Portitor.
+        <InfoTip
+          text="- Checked: configuration files and rulesets Portitor wrote, Debian package files, Portitor's own files, installed packages.
+- Each change is reported once, on the Dashboard and in the journal (forwarded by Syslog)."
+        />
       </p>
       <div class="space-y-3">
         <UFormField label="Check the files" help="Off: no checks, and no findings.">

@@ -82,10 +82,7 @@ let running = false
 // when the last one goes.
 const users = { panel: 0, page: 0 }
 const shownTabs = () => [
-  ...new Set([
-    ...(users.panel ? [state.tab] : []),
-    ...(users.page ? [state.pageTab] : []),
-  ]),
+  ...new Set([...(users.panel ? [state.tab] : []), ...(users.page ? [state.pageTab] : [])]),
 ]
 let polling = 0 // generation, so a tab switch drops an answer in flight
 

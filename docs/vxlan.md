@@ -7,10 +7,9 @@ A **VXLAN** carries ethernet inside UDP (port 4789) between VTEPs (VXLAN tunnel
 endpoints), so one layer 2 segment can stretch over a routed network. Each
 segment has a **VNI**, a number the same on every VTEP of it.
 
-A VXLAN is an interface of the virtual firewall (kind `vxlan`, a Linux `vxlan`
-device), created under *Network → Interfaces* with the kind *VXLAN*. It is
-used in rules, interface zones and bridges like any other interface. To join a
-LAN to the segment, make a bridge with the LAN port and the VXLAN as members.
+A VXLAN is an interface of kind *VXLAN* (*Network → Interfaces*). Use it in rules,
+zones and bridges like any other interface. To join a LAN to the segment, bridge the
+LAN port and the VXLAN.
 
 The VTEPs are found one of two ways:
 
@@ -40,11 +39,9 @@ Under *Network → Interfaces*, *New interface*, kind *VXLAN*:
   the underlay interface's MTU less that, or 1450 without one. To carry
   1500-byte frames the underlay needs an MTU of 1550 or more.
 
-VXLAN packets from the remote VTEPs (from anyone, with EVPN and no remotes) are
-accepted automatically, on the underlay interface when one is set, and so are
-the packets the VXLAN sends (the auto rules `vxlan vx100`). VXLAN has no
-encryption or authentication: run it over a network you trust, or inside a
-WireGuard tunnel (make the WireGuard interface the underlay).
+VXLAN packets from the remote VTEPs are accepted automatically (from anyone with EVPN
+and no remotes), on the underlay when set. VXLAN has no encryption or authentication:
+use a trusted network, or make a WireGuard interface the underlay.
 
 ## Static VTEPs
 
@@ -70,60 +67,45 @@ EVPN runs in FRR's BGP (see [BGP](bgp.md)).
    IPv4 or IPv6 unicast, or with OSPF.
 5. Commit.
 
-FRR's zebra then reads the VNI from the VXLAN device and bgpd sends a type 3
-route for it (the VTEP), and type 2 routes for the MAC and IP addresses learned
-on the bridge. The VNIs and the routes are shown with
-`vtysh -N <virtual firewall> -c 'show evpn vni'` and `-c 'show bgp l2vpn evpn'`
-(the default instance: without `-N`).
+BGP then announces the VTEP (type 3) and the MAC and IP addresses on the bridge
+(type 2). To see them: `vtysh -N <virtual firewall> -c 'show evpn vni'` and
+`-c 'show bgp l2vpn evpn'` (no `-N` for the default virtual firewall).
 
-Hosts on one layer 2 VNI reach each other through the VXLAN; traffic between
-VNIs or out of the segment is routed by the firewall's interfaces in the
-bridges, like any other LAN. EVPN itself (the sessions and `advertise-all-vni`)
-is the main table's BGP's; a [VRF](vrf.md) joins it with a layer 3 VNI, below.
+- Hosts on one VNI reach each other through the VXLAN.
+- Traffic between VNIs, or out of the segment, is routed by the firewall's bridge
+  interfaces.
+- EVPN sessions belong to the main table's BGP. A [VRF](vrf.md) joins with a layer 3
+  VNI (below).
 
 ## L3VPN (layer 3 VNIs)
 
-A VRF can be an L3VPN over EVPN: its routes are sent to the other VTEPs as EVPN
-type 5 routes (RFC 9136) with a layer 3 VNI, and their routes for the same VRF
-come into its table, routed to them through VXLAN (symmetric IRB). The VRFs of
-one L3VPN at each firewall (or switch) share the VNI and route targets.
+A VRF can be an L3VPN over EVPN (type 5 routes, RFC 9136, symmetric IRB). Its routes
+go to the other VTEPs, and theirs come into its table through VXLAN. All VRFs of one
+L3VPN share the VNI and route targets.
 
 1. Set up EVPN in the main table as above: BGP with **EVPN** on and the
    neighbours that activate *L2VPN EVPN*. No layer 2 VNI is needed.
-2. Under *Routing → VRF*, edit the VRF and give it an **L3VNI** (unique among
-   the virtual firewall's VNIs), the **Local VTEP address** (as for a VXLAN)
-   and, if wanted, the **Underlay interface** and **UDP port**.
-3. Choose what to advertise (**IPv4**, **IPv6**) and, if the defaults don't
-   suit the other end, the **Route distinguisher** and **Import** and **Export
-   route targets** (ASN:NN or IPv4:NN). FRR's defaults are the router id and an
-   index for the RD, and AS:VNI for the route targets, the AS being the VRF's
-   BGP's: give the route targets when that differs from the main table's AS.
-4. What the VRF advertises is what its BGP has: with BGP turned on in the VRF
-   (*Routing → BGP* with the VRF chosen), its networks, redistribution and the
-   routes from its neighbours (PE–CE); without, its connected networks and
-   static routes.
+2. Under *Routing → VRF*, edit the VRF. Set the **L3VNI** (unique in the virtual
+   firewall) and **Local VTEP address**. Optionally set **Underlay interface** and
+   **UDP port**.
+3. Choose what to advertise (**IPv4**, **IPv6**). Set **Route distinguisher** and
+   **Import**/**Export route targets** (ASN:NN or IPv4:NN) if the defaults don't suit
+   the other end. Defaults: RD from the router id, route targets AS:VNI. Set the
+   route targets when the VRF's AS differs from the main table's.
+4. The VRF advertises:
+   - with BGP on in the VRF: its networks, redistribution and neighbours' routes
+     (PE–CE);
+   - without: its connected networks and static routes.
 5. Commit.
 
-The firewall makes, for each such VRF, a VXLAN device `l3vx-<VNI>` (not
-learning) and a bridge `l3br-<VNI>` in the VRF with it as its port; the bridge's
-MAC address is the router MAC the other VTEPs send to. These names may not be
-used for interfaces. FRR gets `vrf <name>` / `vni <VNI>` and, in `router bgp
-<AS> vrf <name>`, the L2VPN EVPN address family with `advertise ipv4 unicast`
-(and IPv6), `rd` and `route-target`. VXLAN packets to the L3VNI's port are
-accepted automatically (on the underlay, when given). The routes are shown with
-`vtysh -N <virtual firewall> -c 'show bgp l2vpn evpn route type prefix'` and
-`-c 'show evpn vni'`, and in the VRF's table under *Routing → Tables*.
+- Interface names starting with `l3vx-` and `l3br-` are reserved.
+- VXLAN packets to the L3VNI's port are accepted automatically.
+- Show the routes with `vtysh -N <virtual firewall> -c 'show bgp l2vpn evpn route type prefix'`
+  and `-c 'show evpn vni'`, or under *Routing → Tables* in the VRF.
 
-A layer 2 VNI's bridge can be put in a VRF with an L3VNI: zebra then ties the
-two together, and the hosts on the segment are routed in the VRF as well.
+Put a layer 2 VNI's bridge in a VRF with an L3VNI to route the segment's hosts in that
+VRF.
 
 ## How it runs
 
-The firewall creates the VXLAN device (`ip link add ... type vxlan id <VNI> local
-<address> dstport <port> dev <underlay>`) in the virtual firewall and
-makes it again when the VNI, local address, port or underlay changes. Without
-EVPN it learns from packets, and the firewall keeps one all-zero forwarding entry
-per remote VTEP (`bridge fdb append 00:00:00:00:00:00 dev vx100 dst <remote>`),
-removing the ones of VTEPs no longer listed. With EVPN the device and its bridge
-port don't learn (`nolearning`, `learning off`), the bridge port suppresses ARP
-and ND (`neigh_suppress on`), and the forwarding entries are zebra's.
+Without EVPN the VXLAN learns from packets. With EVPN, FRR manages forwarding.

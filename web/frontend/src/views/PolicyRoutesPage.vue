@@ -126,8 +126,13 @@ function clean(b) {
     <CrudPage
       title="Policy routes"
       noun="policy route"
-      description="Route forwarded traffic by its source, destination, incoming interface or service, through a gateway or interface of its own instead of the routing table."
-      info="Tried top to bottom; the first match decides, and drag the grip to reorder. A policy route without a gateway or interface is an exception: what it matches keeps the main table. While a policy route's gateway can't be reached (its interface down), its traffic takes the main table. Traffic from the firewall itself, and on interfaces in a VRF, isn't policy-routed. Traffic sent out of a second uplink needs source NAT there (a masquerade NAT rule), so its replies come back the same way. The firewall rules still decide what may pass."
+      description="Route traffic by source, destination, interface or service."
+      info="- Checked top to bottom. The first match decides. Drag the grip to reorder.
+- No gateway or interface: matching traffic keeps the main routing table.
+- Gateway unreachable (interface down): traffic uses the main table.
+- Not policy-routed: the firewall's own traffic, and interfaces in a VRF.
+- Traffic out of a second uplink needs source NAT there (masquerade), so replies return the same way.
+- Firewall rules still decide what may pass."
       :api="api"
       :params="{ _vf: store.currentName }"
       :columns="columns"

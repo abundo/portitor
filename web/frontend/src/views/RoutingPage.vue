@@ -4,6 +4,7 @@
 <!-- Routing: the virtual firewall's IPv4 and IPv6 routes in all its routing
      tables as the kernel has them, with who added each (protocol). -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { computed, ref } from 'vue'
@@ -106,10 +107,10 @@ const columns = [
         <div>
           <div class="text-lg font-semibold">Tables</div>
           <p class="max-w-3xl text-sm text-muted">
-            The IPv4 and IPv6 routes of this virtual firewall in all its routing tables (main, local
-            and any other) as the kernel has them. Protocol is who added the route: connected
-            networks, DHCP and RA, the static routes deployed (portitor), and FRR's BGP, IS-IS, OSPF
-            and static (with BFD) routes.
+            All routes of this virtual firewall, in every table, as the kernel has them.
+            <InfoTip
+              text="Protocol shows who added the route: connected, DHCP, RA, static (portitor), or FRR (BGP, OSPF, IS-IS, static with BFD)."
+            />
           </p>
         </div>
         <AutoRefreshButton :auto="auto" :loading="loading" />

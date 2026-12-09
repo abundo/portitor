@@ -56,10 +56,9 @@ add an exception above it: incoming interfaces `guest`, destination
 
 ## When the gateway is gone
 
-While a policy route's route can't be used (its interface is down, has lost
-its carrier or is not there), its traffic takes the routing table, as without
-the policy route, and it comes back to the policy route when the link does. A
-gateway that stops answering on a link that stays up is not noticed.
+While a policy route's interface is down, has no carrier or is missing, its traffic
+uses the routing table. It returns when the link does. A gateway that stops answering
+on a link that stays up is not noticed.
 
 For the carrier, the firewall sets `ignore_routes_with_linkdown` on the interface
 the route leaves by: the policy route's interface, or the one with an address
@@ -77,11 +76,5 @@ interface with a DHCP address.
 
 ## How it works
 
-The policy routes become an nftables chain in prerouting (after the NAT64
-chain) that marks the packets of each: the first policy route `0x5100`, the
-second `0x5101`, and so on. For each, the firewall adds a routing rule `fwmark
-<mark> lookup <table>` and the policy route's default route in that table (6500
-for the first, 6501 for the second...), both with protocol 99. The routes are
-on the *Routing → Tables* page; on the firewall, `ip rule` and `ip route show
-table all` list both. The forward chain clears the mark again once the packet
-is routed, so the rate limits that shape traffic still mark it.
+On the firewall, `ip rule` and `ip route show table all` list the policy routes
+(tables 6500, 6501, ...). They are also on *Routing → Tables*.

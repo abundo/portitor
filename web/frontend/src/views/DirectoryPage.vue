@@ -7,6 +7,7 @@
      it). A server's tree can be browsed, to map a group to a role
      (Authorization). -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { useRoute, useRouter } from 'vue-router'
@@ -505,10 +506,12 @@ const mappingFields = computed(() => [
             />
           </div>
           <p class="mb-2 text-xs text-muted">
-            A login (the GUI's and OpenVPN's) checks a local user here; a user the firewall doesn't
-            have, or has from a server, at the servers below in this order (drag to change it). One
-            that is down or refuses the password is passed over. A user a server lets in is copied
-            to the users, with no global role and the roles their groups map to (Authorization).
+            Login order for GUI and OpenVPN. Drag to reorder.
+            <InfoTip
+              text="1. Local users are checked here.
+2. Other users are checked at these servers, in order. A server that is down or refuses is skipped.
+3. A user a server accepts is added to Users, with no global role and the roles their groups map to."
+            />
           </p>
           <SearchInput v-model="search" class="mb-2" />
           <div ref="el" class="object-tree min-h-0 flex-1" />
@@ -537,12 +540,11 @@ const mappingFields = computed(() => [
             <div class="text-lg font-semibold">{{ kindLabel[selected.kind] }}</div>
             <p class="text-sm text-muted">
               <template v-if="selected.kind === 'roles'">
-                A role grants its members instances, each member as an admin (changes and deploys
-                them) or a viewer. Select a role in the tree to edit it.
+                A role gives its members admin or viewer access to virtual firewalls. Select one to
+                edit it.
               </template>
               <template v-else>
-                The users and roles of this firewall: local users, and the users copied from the
-                directory servers at their first login. Select one in the tree to edit it.
+                Local users, and directory users added at their first login. Select one to edit it.
               </template>
             </p>
             <div class="flex flex-wrap gap-2">
@@ -805,7 +807,10 @@ const mappingFields = computed(() => [
         <CrudPage
           :key="mappingsKey"
           title="Groups to roles"
-          description="A directory group's members are members of the role, at the level given, from their next login on (the GUI's or OpenVPN's). A user who leaves the group leaves the role at their next login; roles no group maps to are left as you set them."
+          description="Map directory groups to roles."
+          info="- Group members get the role at their next login (GUI or OpenVPN).
+- A user who leaves the group loses the role at their next login.
+- Roles that no group maps to are not changed."
           :api="directoryMappings"
           :columns="mappingColumns"
           :fields="mappingFields"

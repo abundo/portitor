@@ -300,7 +300,7 @@ const tab = computed({
                 variant="subtle"
                 icon="i-lucide-triangle-alert"
                 title="Reload the page"
-                description="The update has not finished after 5 minutes, or the GUI did not come back with a new version. Reload the page (Ctrl+R / Cmd+R) to load the GUI that is running now, and check the update's output below."
+                description="The update has not finished after 5 minutes. Reload the page (Ctrl+R) and check the output below."
               />
             </div>
             <div v-else class="flex items-center gap-3 text-sm">
@@ -384,7 +384,7 @@ const tab = computed({
           :title="
             sys.hostname ? `Reboot required: firewall ${sys.hostname}` : 'Reboot required: firewall'
           "
-          description="An updated kernel or system library has been installed on the firewall (where the agent runs). It takes effect after a reboot; until then the old version is still in use."
+          description="A new kernel or system library is installed. Reboot the firewall to use it."
           :actions="[{ label: 'Reboot now', color: 'warning', onClick: reboot }]"
         />
 

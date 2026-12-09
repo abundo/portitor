@@ -6,6 +6,7 @@
      their password, as to the GUI: the directory's (Admin → Directory), and
      with two-factor login on a code from their authenticator app. -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { useRoute, useRouter } from 'vue-router'
@@ -367,7 +368,7 @@ function downloadConfig() {
             <UAlert
               icon="i-lucide-shield-check"
               title="No OpenVPN server in this virtual firewall"
-              description="Add one: an interface ovpn0 with the tunnel's addresses (adaptive: one prefix for the UDP clients, another for the TCP clients). Its clients get the other addresses of their prefixes. Choose its certificate (under Certificates) and enable it; allow its traffic with firewall rules on ovpn0."
+              description="1. Add an interface ovpn0 with the tunnel addresses (adaptive mode: one prefix for UDP clients, one for TCP). 2. Pick its certificate and enable it. 3. Allow its traffic with firewall rules on ovpn0."
             />
             <UButton
               v-if="auth.canEdit"
@@ -472,9 +473,11 @@ function downloadConfig() {
               <h2 class="border-b border-default pb-1 mt-8 mb-2 text-xl font-semibold">Logins</h2>
               <fieldset :disabled="readOnly" class="space-y-3">
                 <p class="text-sm text-muted">
-                  Users log in with their name and password, as to the GUI: a local user's is
-                  checked here, a directory user's at the directory's servers (Admin → Directory),
-                  which also let in, and copy to the users, a user the firewall doesn't have yet.
+                  Users log in with the same name and password as the GUI.
+                  <InfoTip
+                    text="- Local users are checked here.
+- Directory users are checked at the directory servers (Admin → Directory). New ones are added to Users."
+                  />
                 </p>
                 <UFormField
                   label="Two-factor code"
@@ -566,11 +569,10 @@ function downloadConfig() {
             cfg.config
           }}</pre>
           <p class="text-xs text-muted">
-            For the OpenVPN apps (OpenVPN Connect, the OpenVPN GUI, NetworkManager): the same file
-            for every user, who logs in with their own name and password<template
-              v-if="server?.ovpn_two_factor"
+            One file for all users (OpenVPN Connect, OpenVPN GUI, NetworkManager). Each logs in with
+            their own name and password<template v-if="server?.ovpn_two_factor"
               >, and the code from their authenticator app</template
-            >. It holds the server's tls-crypt key: hand it out to your users only.
+            >. It contains the server's tls-crypt key: give it to your users only.
           </p>
         </div>
       </template>

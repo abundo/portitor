@@ -3,17 +3,15 @@
 
 # Syslog
 
-A firewall keeps its logs in the systemd journal: the firewall's, the firewall's
-services' (BIND, the DHCP server, FRR, OpenVPN, ...) and those of every virtual firewall on it.
-Under **Services → Syslog** you see the journal and send it to remote syslog
-servers (a SIEM, Graylog, a central rsyslog or syslog-ng) with
-[rsyslog](https://www.rsyslog.com/).
+A firewall keeps all its logs in the systemd journal: its own, its services' (BIND,
+DHCP, FRR, OpenVPN, ...) and every virtual firewall's. **Services → Syslog** shows
+the journal and forwards it to remote servers (SIEM, Graylog, rsyslog, syslog-ng).
 
-Syslog is the firewall's, not a virtual firewall's: the page shows the firewall of
-the virtual firewall selected in the top bar, and its servers are the
-configuration's top-level `syslog-server` list (in the CLI). Global admins and viewers see the page; only
-global admins change the servers and follow the journal, which holds every virtual
-firewall's logs. In a firewall cluster both firewalls send their own logs to the servers.
+- Syslog belongs to the firewall, not a virtual firewall (CLI: top-level
+  `syslog-server`).
+- Global admins and viewers see the page. Only global admins change servers and
+  follow the journal.
+- In a cluster, both firewalls send their own logs.
 
 ## Syslog info
 
@@ -38,11 +36,10 @@ Each server has:
 
 A disabled server is left out. Commit to apply a change.
 
-rsyslog reads the journal (imjournal) and sends each server its entries from its own
-queue, so a server that is down holds up neither the others nor the firewall. TCP
-messages wait in the queue (up to 10,000) and are sent when the server answers
-again; UDP messages sent while a server is down are lost. On its first start rsyslog
-sends only what is logged from then on, not the journal's older entries.
+- Each server has its own queue. A server that is down blocks nothing else.
+- TCP: up to 10,000 messages wait and are sent when the server is back.
+- UDP: messages sent while a server is down are lost.
+- On its first start, only new log entries are sent, not older ones.
 
 The firewall's output chain accepts the messages to the servers by itself (the auto
 rule "syslog"), whatever its own rules say.

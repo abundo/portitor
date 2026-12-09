@@ -141,7 +141,7 @@ submodule portitor-interfaces {
       }
       leaf vxlan-vni {
         type uint32;
-        description "A VXLAN's VNI, local VTEP address, underlay interface (empty: as routed), UDP port (0: 4789) and remote VTEPs (fwconfig.VXLAN).";
+        description "A VXLAN's VNI, local VTEP address, underlay interface (empty: as routed), UDP port (0: 4789) and remote VTEPs.";
       }
       leaf vxlan-local {
         type ip-address;
@@ -167,11 +167,11 @@ submodule portitor-interfaces {
       leaf-list peer-addresses {
         type interface-address;
         ordered-by user;
-        description "PeerAddresses are the cluster secondary's static addresses in place of Addresses, one each, in the same prefixes, on the management interface (HaRole management): all else is the same on both hosts. The HA link has neither: its addresses are IPv6 link-local by node (fwconfig.HALinkAddress).";
+        description "PeerAddresses are the cluster secondary's static addresses in place of Addresses, one each, in the same prefixes, on the management interface (HaRole management): all else is the same on both hosts. The HA link has neither: its addresses are IPv6 link-local by node.";
       }
       leaf mss-clamp {
         type boolean;
-        description "MssClamp lowers the MSS of the forwarded TCP SYNs through the interface to MssClampValue (0: from the route's MTU); Rpf drops what comes in from a source not routed back by it (fwconfig.Interface).";
+        description "MssClamp lowers the MSS of the forwarded TCP SYNs through the interface to MssClampValue (0: from the route's MTU); Rpf drops what comes in from a source not routed back by it.";
       }
       leaf mss-clamp-value {
         type int32;
@@ -233,7 +233,7 @@ submodule portitor-interfaces {
       key "interface address";
       px:table "static_neighbours";
       px:parent-column "instance_id";
-      description "StaticNeighbour is a permanent ARP (IPv4 Address) or ND (IPv6) entry on an interface (fwconfig.StaticNeighbour). Disabled, it is left out.";
+      description "StaticNeighbour is a permanent ARP (IPv4 Address) or ND (IPv6) entry on an interface. Disabled, it is left out.";
       leaf interface {
         type leafref { path "../../interface/name"; }
         px:column "interface_id";
@@ -370,7 +370,7 @@ submodule portitor-interfaces {
           px:column "ovpn_mode";
           type enumeration { enum "adaptive"; enum "udp"; enum "tcp"; }
           default "adaptive";
-          description "An OpenVPN server's (fwconfig.OpenVPN): mode, port, the interface clients come in on (empty: any), the TCP tunnel's addresses in the adaptive mode (Addresses are then the UDP tunnel's) and its certificate. Its users are the directory's, with OvpnRequireRole only the members of OvpnRoleID (none when the role is gone). OvpnTlsCrypt is the static key, a secret generated here that clients get in their config. OvpnHost is the name clients connect to. OvpnTwoFactor asks for a TOTP code too (fwconfig.OpenVPNTwoFactors).";
+          description "An OpenVPN server's: mode, port, the interface clients come in on (empty: any), the TCP tunnel's addresses in the adaptive mode (Addresses are then the UDP tunnel's) and its certificate. Its users are the directory's, with OvpnRequireRole only the members of OvpnRoleID (none when the role is gone). OvpnTlsCrypt is the static key, a secret generated here that clients get in their config. OvpnHost is the name clients connect to. OvpnTwoFactor asks for a TOTP code too.";
         }
         leaf port {
           px:column "ovpn_port";
@@ -438,7 +438,7 @@ submodule portitor-interfaces {
       list ipsec {
         key "interface";
         px:same-row-as "interface";
-        description "An IPsec interface's tunnel: route-based IPsec (IKEv2), what is routed to the interface encrypted (fwconfig.IPsec).";
+        description "An IPsec interface's tunnel: route-based IPsec (IKEv2), what is routed to the interface encrypted.";
         leaf interface {
           type leafref { path "../../../interface/name"; }
           description "The interface of type ipsec: these are its settings.";

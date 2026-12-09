@@ -90,26 +90,27 @@ Objects belong to their virtual firewall. Renaming one rewrites everything that 
 it; one in use can't be deleted (the message names what uses it). An object with no
 entries matches nothing.
 
-- **Prefix lists** (IPv4 or IPv6) match prefixes: `10.0.0.0/8` matches exactly that
-  prefix; with *ge* and *le*, the prefixes inside it of those lengths
-  (`10.0.0.0/8 le 24`: /8 to /24); `any` matches every prefix. Entries are tried in
-  sequence order (a new entry gets the next multiple of 5); the first that matches
-  permits or denies, and what none matches is denied.
-- **AS path lists** match the AS path with regular expressions, tried in order: `_`
-  matches a space or the start or end of the path, so `_65001_` is a path through AS
-  65001, `^65001_` one received from it, `_65001$` one that started in it, and `^$`
-  a route of the local AS.
+- **Prefix lists** (IPv4 or IPv6) match prefixes.
+  - `10.0.0.0/8`: exactly that prefix. `10.0.0.0/8 le 24`: /8 to /24 inside it.
+    `any`: every prefix.
+  - Tried in sequence order; the first match permits or denies. No match: denied.
+- **AS path lists** match the AS path by regular expression, in order. `_` matches a
+  space or the start/end:
+  - `_65001_`: through AS 65001
+  - `^65001_`: received from it
+  - `_65001$`: originated in it
+  - `^$`: local routes
 - **Community lists**: *standard* entries match routes that carry all the
   communities listed (`65000:100`, or well-known ones: `no-export`, `no-advertise`,
   `local-AS`, `blackhole`, `graceful-shutdown`, ...); *expanded* entries match the
   communities as text with a regular expression. The large kinds do the same for
   large communities (`65000:1:2`).
-- **Route maps** are a list of entries, tried in sequence order. The first entry
-  whose matches all match permits the route (and sets what it sets: local
-  preference, MED, weight, AS path prepend, communities, next hop, origin) or denies
-  it. *On match next* goes on to the next entry after a permit instead of stopping.
-  A route that no entry matches is denied, so end a route map that should let the
-  rest through with a permit entry that matches anything.
+- **Route maps** are entries tried in sequence order.
+  - The first entry whose matches all match permits (and sets local preference, MED,
+    weight, prepend, communities, next hop, origin) or denies.
+  - *On match next* continues to the next entry after a permit.
+  - No match: denied. To let the rest through, end with a permit that matches
+    anything.
 
 ## In a VRF
 

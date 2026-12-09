@@ -5,6 +5,7 @@
      existing one. An instance's role keeps its name and is deleted with the
      instance. saved gives the saved role, deleted tells it is gone. -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import FormHeader from '@/components/FormHeader.vue'
@@ -103,9 +104,12 @@ async function remove() {
       <UButton type="submit" :loading="saving" :disabled="!guard.dirty()">Save</UButton>
     </FormHeader>
     <p class="mb-3 text-sm text-muted">
-      A role grants its members instances, each member as an admin (changes and deploys them) or a
-      viewer. Each virtual firewall but the host has a role of its own, added, renamed and removed
-      with the virtual firewall. A user with the global role None sees only what their roles grant.
+      A role gives its members access to virtual firewalls.
+      <InfoTip
+        text="- Admin: may change and deploy them. Viewer: read only.
+- Each virtual firewall (except the host) has its own role, created, renamed and removed with it.
+- A user with global role None sees only what their roles grant."
+      />
     </p>
     <div class="space-y-3">
       <UFormField

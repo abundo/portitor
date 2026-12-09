@@ -48,11 +48,9 @@ gateway:
 
 - Not a firewall's management address: that stays on its firewall and doesn't move
   when the other one takes over.
-- Preferably not a route through the cluster either. As the
-  [witness](cluster.md#the-witness), portitor-manager must keep working when the
-  cluster has trouble, and its own traffic shouldn't depend on it. If there is no
-  other way out, use the cluster's shared address on the network it is on, which
-  moves with the active firewall.
+- Preferably not routed through the cluster either: as the
+  [witness](cluster.md#the-witness) it must work when the cluster has trouble. If
+  there is no other way, use the cluster's shared address.
 
 ## The first page
 

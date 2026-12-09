@@ -3,11 +3,12 @@
 
 # Directory
 
-**Admin → Directory** holds who may log in: the firewall's own **users** and
-**roles**, and the **OpenLDAP** and **Active Directory** servers that check the
-passwords of the users the firewall doesn't have. It is one tree: Local (Users,
-Roles), then the servers in the order logins try them. Select a node to edit it
-on the right.
+**Admin → Directory** holds who may log in, as one tree:
+
+- **Local**: the firewall's own **users** and **roles**
+- **OpenLDAP** and **Active Directory** servers, in the order logins try them
+
+Select a node to edit it on the right.
 
 Every login takes the same path, to the GUI and to [OpenVPN](openvpn.md):
 
@@ -16,12 +17,12 @@ Every login takes the same path, to the GUI and to [OpenVPN](openvpn.md):
 2. A **directory user** (copied from a server, below) is checked at the
    servers again, so a disabled or changed directory account takes effect at
    once.
-3. A user the firewall **doesn't have** is checked at each enabled server in
-   turn. A server that is down or doesn't accept the password is passed over;
-   when none accepts it, the login is refused. The first server that accepts it
-   lets the user in, and the user is **copied** to the users: name, email, the
-   server they came from, the global role **none** (no GUI access beyond their
-   roles), and the roles their groups map to.
+3. An **unknown** user is checked at each enabled server in turn. Servers that are
+   down or refuse are skipped. If none accepts, the login is refused. The first
+   that accepts lets the user in, and **adds** them to Users:
+   - name, email, server
+   - global role **none** (only what their roles grant)
+   - the roles their groups map to
 
 A copied user shows their server under Users (**From**). Their password is the
 directory's: they change it there, not here. Two-factor login works for them as
@@ -57,12 +58,12 @@ Selecting a group shows the roles it maps to; pick a role and a level and
 
 ## Authorization
 
-**Groups to roles** makes a directory group's members members of a role, as an
-admin or a viewer of the role's virtual firewalls, and members of a role an
-OpenVPN server requires. The group is its DN, as the users' `memberOf` has it
-(compared without regard to case). A user's roles follow their groups at each of
-their logins: one who leaves the group leaves the role. A role no group maps to
-is left as you set it, for directory users too.
+**Groups to roles** makes a group's members members of a role (admin or viewer, or
+for an OpenVPN required role).
+
+- The group is its DN, as in the users' `memberOf` (case-insensitive).
+- Roles follow groups at each login: leaving the group removes the role.
+- Roles no group maps to are not changed.
 
 ## Computer account (Active Directory)
 

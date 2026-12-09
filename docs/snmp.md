@@ -3,12 +3,13 @@
 
 # SNMP
 
-Under **Services → SNMP**, each virtual firewall can run an SNMP agent
-([net-snmp](http://www.net-snmp.org/)'s snmpd), so management platforms (LibreNMS,
-Zabbix, PRTG, Observium, ...) can monitor it. The firewall is read-only and answers
-the whole tree it has: the system group, interfaces and their counters (IF-MIB),
-addresses, routes and protocol statistics (IP-MIB, IP-FORWARD-MIB, TCP/UDP-MIB),
-and the host's load, memory and disks (HOST-RESOURCES-MIB, UCD-SNMP-MIB).
+Under **Services → SNMP**, each virtual firewall can run a read-only SNMP agent
+([net-snmp](http://www.net-snmp.org/)) for LibreNMS, Zabbix, PRTG, Observium and
+others. It answers:
+
+- system group, interfaces and counters (IF-MIB)
+- addresses, routes, protocol statistics (IP-MIB, IP-FORWARD-MIB, TCP/UDP-MIB)
+- load, memory, disks (HOST-RESOURCES-MIB, UCD-SNMP-MIB)
 
 Each virtual firewall has its own SNMP agent, which shows that virtual firewall's
 interfaces, addresses and routes. The system-wide values (load, memory, disks) are
@@ -16,21 +17,22 @@ the firewall's.
 
 ## Portitor's own state (PORTITOR-MIB)
 
-The default virtual firewall's agent also answers Portitor's state: what the CLI
-shows with `info from state` (the virtual firewalls' interfaces, routes, WireGuard
-peers, DHCP leases, neighbours, rule and rate-limit counters, BGP, OSPF, IS-IS,
-VRRP, BFD, NTP, NAT64, OpenVPN, and the host, and the firewall cluster). It is
-served by Portitor, connected to snmpd over AgentX, from a snapshot no more
-than about 10 seconds old, for every virtual firewall (the host's agent is the
-whole firewall's). A virtual firewall's own agent doesn't answer it.
+The default virtual firewall's agent also answers Portitor's state (what `info from
+state` shows in the CLI) for every virtual firewall:
 
-The MIB is generated from the YANG modules: `sudo portitor mib` prints it (it is
-also `deploy/mib/PORTITOR-MIB.txt`); load it into the management platform. A list
-is a table indexed by its keys and those of the lists around it (a virtual
-firewall's interfaces by the virtual firewall's name and the interface's name, as
-strings); a list without keys by its row number; a list of values is one string,
-the values separated by commas. Numbers keep their meaning across versions: a new
-leaf gets a new number.
+- interfaces, routes, WireGuard peers, DHCP leases, neighbours
+- rule and rate limit counters
+- BGP, OSPF, IS-IS, VRRP, BFD, NTP, NAT64, OpenVPN
+- the host and the cluster
+
+Data is at most about 10 seconds old. Other virtual firewalls' agents don't answer it.
+
+Get the MIB with `sudo portitor mib` and load it into your platform.
+
+- A list is a table indexed by its keys and its parents' keys, as strings.
+- A list without keys is indexed by row number.
+- A list of values is one comma-separated string.
+- Numbers never change between versions.
 
 It is under `1.3.6.1.4.1.8072.9999.9999.1` (net-snmp's arc for experiments) until
 Portitor has an enterprise number; `snmp: {base_oid: ...}` in
@@ -41,10 +43,9 @@ Portitor has an enterprise number; `snmp: {base_oid: ...}` in
 
 - **Location** and **Contact**: `sysLocation` and `sysContact`. `sysName` is the
   host name.
-- **SNMPv2c community**: a read-only community, limited to the allowed clients.
-  It is sent in clear text; use SNMPv3 users where the platform supports them.
-  Leave it empty for SNMPv3 only. Like a password, it is never shown again once
-  saved: leave the field empty to keep it, or turn on **Remove**.
+- **SNMPv2c community**: read-only, limited to allowed clients. Sent in clear text;
+  prefer SNMPv3. Empty: SNMPv3 only. Never shown again; leave empty to keep, or
+  turn on **Remove**.
 
 Turning SNMP on needs a community or at least one SNMPv3 user.
 
@@ -69,9 +70,7 @@ The firewall answers SNMP only on the interfaces turned on in the table
 (**Answer SNMP**): the ruleset accepts UDP port 161 there (the auto rule "snmp"). With
 none, it answers no one.
 
-**Allowed clients** narrows that to the management platforms' prefixes, or hosts and
-prefixes by name: the auto rule matches them as its source (the read-only address
-list `snmp_clients` under Hosts & prefixes), and the community is limited to them
-too. Empty, any client on those interfaces may ask.
+**Allowed clients** limits access (and the community) to your management platforms'
+prefixes or hosts. Empty: any client on those interfaces.
 
 Traps and notifications are not sent; platforms poll.

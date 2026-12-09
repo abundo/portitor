@@ -23,7 +23,7 @@ submodule portitor-types {
     type enumeration {
       enum ec256; enum ec384; enum rsa2048; enum rsa3072; enum rsa4096;
     }
-    description "A certificate's key type (fwconfig.CertKeyTypes).";
+    description "A certificate's key type.";
   }
   typedef name {
     type string { length "1..max"; }
@@ -213,6 +213,6 @@ submodule portitor-types {
       enum "telnet";
       enum "unknown";
     }
-    description "An application protocol Suricata identifies (fwconfig.Applications), or unknown: those it could not identify.";
+    description "An application protocol Suricata identifies, or unknown: those it could not identify.";
   }
 }

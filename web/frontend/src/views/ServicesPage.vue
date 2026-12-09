@@ -102,7 +102,11 @@ const portColumns = [
       <div class="space-y-6">
         <CrudPage
           title="Services"
-          description="What a rule's Service column matches: a protocol with ports (TCP, UDP, SCTP), an ICMP or ICMPv6 type, or an IP protocol number. Next to your own services, the predefined ones below work too. Port names for NAT are under Ports. Renaming updates every rule; a service in use cannot be deleted. A rule's Service cell can also create one."
+          description="Services for a rule's Service column."
+          info="- A service is TCP/UDP/SCTP ports, an ICMP or ICMPv6 type, or an IP protocol number.
+- The predefined services below can be used too.
+- Renaming updates every rule. A service in use cannot be deleted.
+- You can also create one from a rule's Service cell."
           :api="customServices"
           shared
           :columns="columns"
@@ -153,7 +157,9 @@ const portColumns = [
       <div class="space-y-6">
         <CrudPage
           title="Port names"
-          description="Your own names for ports, which NAT port fields accept in place of a number, next to the built-in names below. Renaming updates every NAT rule; a port name in use cannot be deleted."
+          description="Port names for NAT rules."
+          info="- Use them in NAT port fields instead of numbers, next to the built-in names.
+- Renaming updates every NAT rule. A name in use cannot be deleted."
           :api="portNamesApi"
           shared
           :columns="portNameColumns"

@@ -4,6 +4,7 @@
 <script setup>
 // The automatic updates' settings (Settings' maintenance-* leaves), the
 // Configuration tab of Admin → Updates.
+import InfoTip from '@/components/InfoTip.vue'
 import { onMounted, reactive } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { api } from '@/api'
@@ -60,10 +61,12 @@ async function save() {
     </FormHeader>
     <div class="card">
       <p class="mb-4 text-sm text-muted">
-        Upgrades the Debian packages on a schedule, installs Portitor's bug fix releases and
-        reboots. In a firewall cluster one firewall at a time: the standby first, then the other
-        after it has handed over. Takes effect at the next commit. Runs are started and followed on
-        the Updates tab.
+        Scheduled Debian upgrades, Portitor bug fix releases and reboots.
+        <InfoTip
+          text="- In a cluster, one firewall at a time: the standby first, then the other after it hands over.
+- Takes effect at the next commit.
+- Start and follow runs on the Updates tab."
+        />
       </p>
       <div class="space-y-3">
         <UFormField

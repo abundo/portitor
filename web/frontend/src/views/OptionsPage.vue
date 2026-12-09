@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { onMounted, reactive } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { api } from '@/api'
@@ -48,11 +49,14 @@ async function save() {
     <div class="card">
       <div class="mb-1 text-lg font-semibold">IP options</div>
       <p class="mb-4 text-sm text-muted">
-        IPv4 packets with IP options (Record Route, Timestamp, Router Alert, ...: a header longer
-        than 20 bytes). Normal traffic carries none, and they have been the way in for kernel flaws.
-        Dropped first in the chain, before the rules and established connections, in every virtual
-        firewall; the Rules page shows what each drop counted. Source-routed packets are always
-        dropped. Takes effect on the next commit.
+        Drops IPv4 packets with IP options. Normal traffic has none.
+        <InfoTip
+          text="- Examples: Record Route, Timestamp, Router Alert.
+- They have been used to exploit kernel flaws.
+- Dropped before all rules, in every virtual firewall. The Rules page shows the counts.
+- Source-routed packets are always dropped.
+- Takes effect at the next commit."
+        />
       </p>
       <div class="space-y-3">
         <UFormField

@@ -55,7 +55,7 @@ const fields = [
     label: 'Name',
     required: true,
     placeholder: 'blue',
-    hint: 'The name of its Linux vrf device: at most 15 characters, not that of an interface or interface zone. Renaming it keeps its interfaces in it.',
+    hint: 'At most 15 characters. Not an interface or zone name. Renaming keeps its interfaces.',
   },
   {
     key: 'route_table',
@@ -130,7 +130,10 @@ const fields = [
     <CrudPage
       title="VRF"
       noun="VRF"
-      description="VRFs of this virtual firewall: each routes the interfaces in it (Network → Interfaces) by its own table, apart from the main table and the other VRFs. Static routes go in one by their VRF or their interface's. With an L3VNI a VRF is an L3VPN over EVPN/VXLAN with the same VRFs at other VTEPs."
+      description="Separate routing tables for groups of interfaces."
+      info="- Put an interface in a VRF under Network → Interfaces.
+- A static route goes in its VRF, or its interface's VRF.
+- With an L3VNI, the VRF becomes an L3VPN over EVPN/VXLAN."
       :api="vrfs"
       :params="{ _vf: store.currentName }"
       :columns="columns"

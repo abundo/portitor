@@ -54,10 +54,9 @@ The setup made these rules:
 | Forward | LAN to WAN | Everything from the LAN to the Internet. |
 | Postrouting | masquerade to the WAN | Gives traffic to the Internet the WAN address (NAT). |
 
-**A guest network** that may reach the Internet but not the LAN needs a forward rule
-from the guest interface to the WAN. There is no rule from the guests to the LAN, so
-that traffic is dropped. Add a rule on the *Input* tab too if the guests should use
-the firewall's DNS.
+**A guest network** (Internet, not LAN): add a forward rule from the guest interface
+to the WAN. Without a guest → LAN rule, that traffic is dropped. If guests use the
+firewall's DNS, add an *Input* rule too.
 
 Be careful with *management from the LAN*. If you change it so that it no longer
 matches your computer, you lose the GUI. Don't confirm, wait, and the change rolls

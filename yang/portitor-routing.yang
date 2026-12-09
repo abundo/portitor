@@ -19,7 +19,7 @@ submodule portitor-routing {
         key "name";
         px:table "vrfs";
         px:parent-column "instance_id";
-        description "Vrf is a VRF of an instance (fwconfig.VRF): interfaces are put in it by name (Interface.Vrf), static routes by their place (routing static vrf <name>). Its IPAM is ipam vrf <name>.";
+        description "Vrf is a VRF of an instance: interfaces are put in it by name (Interface.Vrf), static routes by their place (routing static vrf <name>). Its IPAM is ipam vrf <name>.";
         leaf name {
           type ifname;
         }
@@ -32,7 +32,7 @@ submodule portitor-routing {
         }
         leaf evpn-vni {
           type uint32;
-          description "L3VPN over EVPN/VXLAN (fwconfig.VRFEVPN); EvpnVni 0 is off.";
+          description "L3VPN over EVPN/VXLAN; EvpnVni 0 is off.";
         }
         leaf evpn-local {
           type ip-address;
@@ -98,7 +98,7 @@ submodule portitor-routing {
             }
             leaf bfd {
               type boolean;
-              description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
+              description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD.";
             }
           }
           list interface {
@@ -125,7 +125,7 @@ submodule portitor-routing {
             }
             leaf bfd {
               type boolean;
-              description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
+              description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD.";
             }
           }
         }
@@ -170,7 +170,7 @@ submodule portitor-routing {
               }
               leaf bfd {
                 type boolean;
-                description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
+                description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD.";
               }
             }
             list interface {
@@ -197,7 +197,7 @@ submodule portitor-routing {
               }
               leaf bfd {
                 type boolean;
-                description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD (fwconfig.Route.BFD).";
+                description "Bfd: withdrawn while the BFD session to the gateway is down, when the gateway's interface has BFD.";
               }
             }
           }
@@ -568,7 +568,7 @@ submodule portitor-routing {
           }
           leaf interface {
             type union { type leafref { path "../../../../interface/name"; } type string; }
-            description "Interface is set for a link-local address (fwconfig.BGPPeer.Interface).";
+            description "Interface is set for a link-local address.";
           }
           leaf bfd {
             type boolean;
@@ -953,7 +953,7 @@ submodule portitor-routing {
             }
             leaf interface {
               type union { type leafref { path "../../../../../interface/name"; } type string; }
-              description "Interface is set for a link-local address (fwconfig.BGPPeer.Interface).";
+              description "Interface is set for a link-local address.";
             }
             leaf bfd {
               type boolean;
@@ -1637,7 +1637,7 @@ submodule portitor-routing {
         }
         leaf net-interface {
           type union { type leafref { path "../../../interface/name"; } type string; }
-          description "NetInterface makes the NET from that interface's first IPv4 address, in the area NetArea (fwconfig.ISISNetFromIPv4); empty: Net is entered.";
+          description "NetInterface makes the NET from that interface's first IPv4 address, in the area NetArea; empty: Net is entered.";
         }
         leaf net-area {
           type string;
@@ -1785,7 +1785,7 @@ submodule portitor-routing {
           }
           leaf net-interface {
             type union { type leafref { path "../../../../interface/name"; } type string; }
-            description "NetInterface makes the NET from that interface's first IPv4 address, in the area NetArea (fwconfig.ISISNetFromIPv4); empty: Net is entered.";
+            description "NetInterface makes the NET from that interface's first IPv4 address, in the area NetArea; empty: Net is entered.";
           }
           leaf net-area {
             type string;
@@ -1850,7 +1850,7 @@ submodule portitor-routing {
         px:position "position";
         px:table "policy_routes";
         px:parent-column "instance_id";
-        description "PolicyRoute routes the forwarded traffic it matches by a gateway and/or interface of its own (fwconfig.PolicyRoute); with neither it is an exception that keeps the main table. The instance's are tried by Position. The lists hold names, as a rule's do.";
+        description "PolicyRoute routes the forwarded traffic it matches by a gateway and/or interface of its own; with neither it is an exception that keeps the main table. The instance's are tried by Position. The lists hold names, as a rule's do.";
         leaf id {
           type uint32;
         }
@@ -1962,7 +1962,7 @@ submodule portitor-routing {
         leaf kind {
           type enumeration { enum "standard"; enum "expanded"; enum "large-standard"; enum "large-expanded"; }
           default "standard";
-          description "fwconfig.Community*";
+          description "Community list kind.";
         }
         leaf description {
           type text;

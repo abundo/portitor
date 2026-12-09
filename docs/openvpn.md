@@ -4,13 +4,14 @@
 # OpenVPN
 
 Under **VPN → OpenVPN**, each virtual firewall can run an
-[OpenVPN](https://openvpn.net/) server for remote users. They log in with a user
-name and password, over IPv4 or IPv6, with any OpenVPN client: OpenVPN Connect,
-the OpenVPN GUI on Windows, Tunnelblick, NetworkManager, or `openvpn` itself. The
-firewall checks the password as it checks a login to the GUI: its own users, and
-the OpenLDAP and Active Directory servers of the [directory](directory.md).
-Clients are not given certificates of their own: everyone gets the same client
-config.
+[OpenVPN](https://openvpn.net/) server for remote users.
+
+- Login with user name and password, over IPv4 or IPv6.
+- Any client works: OpenVPN Connect, OpenVPN GUI, Tunnelblick, NetworkManager,
+  `openvpn`.
+- Passwords are checked like GUI logins: local users and the
+  [directory](directory.md) servers.
+- No client certificates: all users get the same config.
 
 The server is an interface of kind **OpenVPN server** (`ovpn0`): firewall rules,
 interface zones, NAT, DNS and the other services treat it like any interface.
@@ -39,19 +40,15 @@ themselves); changing who may log in does not.
 ## Settings
 
 - **Mode**:
-  - **Adaptive** (the default): the server listens on UDP and on TCP, on the same
-    port. Clients try UDP first and fall back to TCP within seconds where UDP is
-    blocked (hotel and guest networks often let only TCP out). UDP and TCP
-    clients each have a tunnel of their own, with its own prefixes (**UDP tunnel
-    addresses** and **TCP tunnel addresses**), and each side's clients get a route
-    to the other's: a second device, `ovt-ovpn0`, carries the TCP clients, and
-    rules, zones and services naming `ovpn0` cover it too.
+    - **Adaptive** (default): UDP and TCP on the same port. Clients try UDP, and fall
+    back to TCP where it's blocked (hotels, guest networks).
+    - UDP and TCP clients get separate prefixes (**UDP/TCP tunnel addresses**).
+    - TCP clients use a second device, `ovt-ovpn0`. Rules naming `ovpn0` cover it.
   - **UDP only** or **TCP only**: one process, one tunnel.
-- **Tunnel addresses** (**UDP tunnel addresses** in the adaptive mode): the
-  firewall's address in the tunnel, one IPv4 and/or one IPv6 address with its
-  prefix length. Clients get the other addresses of the prefixes. IPv4 prefixes
-  may be /16 to /30. IPv6: /64 is usual; at most /112, and without an IPv4
-  address, when OpenVPN reserves 65536 addresses, at most /111.
+- **Tunnel addresses** (**UDP tunnel addresses** in adaptive mode): the firewall's
+  address in the tunnel, IPv4 and/or IPv6 with prefix length. Clients get the rest.
+  - IPv4: /16 to /30.
+  - IPv6: /64 is usual; at most /112 (/111 without IPv4).
 - **TCP tunnel addresses** (adaptive mode only): the same for the TCP clients'
   tunnel, in prefixes of their own, apart from the UDP tunnel's: `10.9.0.1/24`,
   `fd00:9::1/64`.
@@ -68,20 +65,20 @@ themselves); changing who may log in does not.
 
 ### Logins
 
-Users log in to OpenVPN as to the GUI ([Directory](directory.md)): a local
-user's password is checked against its hash; a directory user's, and a user the
-firewall doesn't have yet, at the directory's servers in their order. A user a
-server lets in is copied to the users within half a minute, with no global role,
-as a first login to the GUI would.
+Users log in as to the GUI ([Directory](directory.md)):
 
-- **Required role**: only the role's members may log in, and the directory users
-  in a group mapped to the role (**Admin → Directory → Authorization**), first
-  logins included. Make a role "VPN users" and add its members, or map a
-  directory group to it. A user who only uses the VPN gets the global role
-  **none**: they cannot use the GUI. Without a required role, every user of the
-  directory may log in. If the required role is deleted, no one logs in until
-  another is chosen. On a virtual firewall whose admin is not a global admin, the
-  users are always the members of that virtual firewall's role.
+- local users: checked here
+- directory users and unknown users: checked at the directory servers, in order
+- new users are added to Users within 30 s, with no global role
+
+- **Required role**: only its members (and mapped directory groups, **Admin →
+  Directory → Authorization**) may log in.
+  - E.g. make a role "VPN users", or map a directory group to it.
+  - VPN-only users get global role **none** (no GUI access).
+  - No required role: every directory user may log in.
+  - Role deleted: nobody logs in until another is chosen.
+  - On a virtual firewall managed by a non-global admin, it is always that virtual
+    firewall's role.
 
 The firewall checks each password itself: no password is written to a file. A
 refused login is answered after two seconds, and logged in the firewall's log with
@@ -97,14 +94,11 @@ the user name and the client's address.
   - **Required**: everyone gives a code, and a user without two-factor login is
     refused, a directory user too until they have set it up in the GUI.
 
-  The client config then has `static-challenge`, so the client asks for the
-  code with the password: hand your users the new config. OpenVPN Connect, the
-  OpenVPN GUI, Tunnelblick, Viscosity and `openvpn` support it; check
-  NetworkManager's OpenVPN plugin on your clients' versions before requiring
-  it. A code is good once. The code is asked for when connecting; the session
-  then renews itself with a token, without asking again, until it ends. The
-  users' TOTP secrets are part of the deployed configuration: a user who turns two-factor
-  login on or off is asked for a code from the next commit.
+  The client then asks for the code with the password. Give users the new config.
+  - Supported: OpenVPN Connect, OpenVPN GUI, Tunnelblick, Viscosity, `openvpn`.
+    Check NetworkManager's plugin version first.
+  - A code is valid once. The session then renews with a token, without asking again.
+  - Turning two-factor on or off for a user takes effect at the next commit.
 
 When a local user may no longer log in (removed from the role, deleted), or a
 directory server they logged in through is removed, their sessions end when the
@@ -123,13 +117,12 @@ change is committed.
 
 ## Client config
 
-**Client config** on the Info tab shows the `.ovpn` file to download or copy:
-the server (UDP first, then TCP in the adaptive mode), the CA that signed the
-server's certificate, the name to check, and the server's **tls-crypt key**.
-The key keeps anyone without the file from even starting a handshake, so the
-server doesn't answer port scans; hand the file to your users only. It holds no
-password: the client asks for the user name and password (and, with a
-two-factor code, the code).
+**Client config** (Info tab): the `.ovpn` file to download or copy.
+
+- Holds the server, its CA, and the **tls-crypt key**.
+- Without the key nobody can start a handshake, so port scans get no answer. Give
+  the file to your users only.
+- No password inside: the client asks for it (and the two-factor code).
 
 The CA is the root of the certificate's chain: the system CA that signed an ACME
 certificate (ISRG Root X1 for Let's Encrypt), or the certificate itself when it

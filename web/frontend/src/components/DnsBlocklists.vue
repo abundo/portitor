@@ -156,7 +156,7 @@ const fields = [
     label: 'Download',
     type: 'select',
     items: refreshes,
-    hint: 'Asks only for changes; BIND reloads the list when it changed.',
+    hint: 'How often to check for a new version. Only changes are downloaded.',
   },
 ]
 const defaults = () => ({
@@ -210,7 +210,11 @@ async function saveAllow() {
       ref="page"
       title="DNS blocklists"
       noun="DNS blocklist"
-      description="Domains of malware, phishing and scams that this virtual firewall's DNS server does not resolve: response policy zones (RPZ) in BIND, which the firewall downloads and keeps current. A name in a list blocks the names below it too. Blocked queries are logged in the DNS server's log. Commit to deploy a change; the firewall downloads a new list at once."
+      description="Domains this DNS server refuses to resolve (malware, phishing, scams)."
+      info="- Lists are response policy zones (RPZ), downloaded and kept current by the firewall.
+- A listed name also blocks the names below it.
+- Blocked queries appear in the DNS log.
+- Commit to deploy. A new list is downloaded at once."
       :api="dnsBlocklists"
       :params="params"
       :columns="columns"

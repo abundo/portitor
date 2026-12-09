@@ -195,7 +195,13 @@ const fields = [
   <NeedInstance>
     <CrudPage
       title="Rate limits"
-      description="Rates a rule can name (Rate limit in the rule's form). When the rule matches, its traffic goes through the rate limit. Police drops what is over the rate, in Mbit/s or packets per second: of the whole connections the rule accepts, both ways, or only of the packets the rule matches (on an accept rule, the new connections, as against SSH or ping floods). Shape queues the traffic of the connections the rule accepts to the rate, each way, where it leaves the firewall. Rules that name the same rate limit share it. The DNS, DHCP and NTP servers each have one of their own, 1 Mbit/s to start with, which polices every packet that comes in to them while Rate limit is on on their page."
+      description="Rate limits that firewall rules can use."
+      info="Pick one in a rule's Rate limit field. Rules with the same rate limit share it.
+
+- Police: drops traffic over the rate (Mbit/s or packets/s). Applies to whole connections, or only to the packets the rule matches (e.g. new connections, against SSH or ping floods).
+- Shape: queues traffic to the rate, each way, where it leaves the firewall.
+
+The DNS, DHCP and NTP servers have their own rate limit (1 Mbit/s by default), set on their pages."
       :api="api"
       :params="{ _vf: store.currentName }"
       :columns="columns"

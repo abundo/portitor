@@ -9,9 +9,12 @@ how to build a rule set that is easy to read and safe to change.
 
 ## The chains
 
-Each virtual firewall has five tabs, one per netfilter hook, in the order a packet
-passes them: prerouting, then input (to the firewall) or forward (through it), output
-for what the firewall itself sends, and postrouting last.
+Each virtual firewall has five tabs, in the order a packet passes them:
+
+1. prerouting
+2. input (to the firewall) or forward (through it)
+3. output (sent by the firewall)
+4. postrouting
 
 | Chain | Traffic | Typical use |
 |---|---|---|
@@ -31,27 +34,24 @@ A packet is checked against one filter chain only. Traffic from your LAN to the 
 ## How a chain is evaluated
 
 Rules are evaluated **top to bottom, and the first match decides**. A packet that no
-rule accepts is dropped by the chain's policy. Each chain runs in this order; the
-locked rows show where the built-in parts sit. Before any chain, packets that fail an
-interface's [reverse path check](#reverse-path-check) are dropped (a locked row in
-input and forward).
+rule accepts is dropped by the chain's policy. Locked rows show the built-in parts.
+
+Before any chain, packets that fail the [reverse path check](#reverse-path-check) are
+dropped. Then each chain runs in this order:
 
 1. **IP options** (input and forward, when switched on under Firewall → Options): IPv4 packets
    with IP options are dropped, before anything else. See [IP options](#ip-options).
-2. **Established connections** are allowed. Rules only decide the *first* packet of a
-   connection; the replies and the rest of the connection follow automatically. You
-   never need a rule for return traffic.
+2. **Established connections** are allowed. Rules decide only the *first* packet of a
+   connection. You never need a rule for return traffic.
 3. **Invalid packets** (of no known connection) are dropped (a locked row at the top).
 4. Loopback and the ICMP that IPv4 and IPv6 need to work are allowed.
-5. **Auto rules** (input only, locked): what the configured services need, such as
-   DHCP and DNS on the interfaces that serve them, WireGuard's port and ACME's port 80.
-   In the default virtual firewall SSH and the GUI stay open to the firewall's
-   anti-lockout addresses. They come before your rules, so
-   a rule that closes an interface to the firewall still keeps DHCP and DNS working on it.
+5. **Auto rules** (input only, locked): what enabled services need (DHCP, DNS,
+   WireGuard, ACME port 80). In the default virtual firewall, SSH and the GUI stay open
+   to the anti-lockout addresses. They come before your rules, so closing an interface
+   still keeps DHCP and DNS working.
 6. **Your rules**, in the order shown.
-7. **Port forwards** (forward only, locked): connections a NAT port forward redirected
-   are accepted *after* your rules, so a forward rule can still drop them, for example
-   to allow a port forward from a few addresses only.
+7. **Port forwards** (forward only, locked): accepted *after* your rules, so a forward
+   rule can still drop them (e.g. to allow a port forward from a few addresses only).
 8. **The policy** (locked row at the bottom): everything else is dropped and counted.
 
 ## Fields of a rule
@@ -78,9 +78,11 @@ All fields of a rule must match for the rule to match. Within one field, any ent
 may match: `Incoming interfaces: lan, guest` matches traffic from either.
 
 **Empty means any.** An empty interface, service or address field does not limit the
-rule at all. Interface lists are kept honest for you: renaming an interface or zone
-updates the rules, and deleting one a rule uses is refused. A rule whose interface
-list names only disabled interfaces is skipped rather than widened to *any*.
+rule.
+
+- Renaming an interface or zone updates the rules.
+- Deleting one a rule uses is refused.
+- A rule naming only disabled interfaces is skipped, never widened to *any*.
 
 ### IPv4 and IPv6
 
@@ -95,12 +97,9 @@ A host in *Hosts & prefixes* with both an IPv4 and an IPv6 address covers both.
   of its zone.
 - **Hosts & prefixes** give addresses names: `nas` instead of `192.168.1.10`. Change
   the address once and every rule follows on the next deploy.
-- **Address lists** (*Hosts & prefixes*) name a group: addresses, prefixes, hosts by
-  name and other address lists, IPv4 and IPv6 together. In a rule's source or
-  destination a list becomes one set, so a long
-  list is one fast lookup and one rule; a rule with an IPv4-only list is not rendered
-  for IPv6. Used anywhere else (NAT, routes, DNS) a list stands for its addresses,
-  like a host.
+- **Address lists** (*Hosts & prefixes*) name a group of addresses, prefixes, hosts
+  and other lists, IPv4 and IPv6 together. In a rule, a long list is still one fast
+  lookup. Elsewhere (NAT, routes, DNS) it stands for its addresses.
 - **Services** (*Firewall → Services*) name protocols and ports. Predefined ones cover
   the common cases (`ssh`, `dns`, `https`, `ping`, `gre`); add your own for an
   application's ports. You can create one from the Service column's search too.
@@ -112,49 +111,41 @@ A host in *Hosts & prefixes* with both an IPv4 and an IPv6 address covers both.
 
 ## Rate limits
 
-A rate limit (*Firewall → Rate limits*) is a rate a rule names in its *Rate limit*
-field. When the rule matches, its traffic goes through the rate limit. Its *Mode*
-says what happens to the traffic over the rate:
+A rate limit (*Firewall → Rate limits*) is selected in a rule's *Rate limit* field.
+Its *Mode* decides what happens to traffic over the rate:
 
 - **Police** drops it.
 - **Shape** queues it, so the connections slow down without losing packets; see
   [Traffic shaping](shaping.md#shaping-a-rule). Mbit/s or kbit/s.
 
-Police counts **Mbit/s** (bandwidth) or **packets per second**, with a burst: what
-is allowed at once above the rate, in the same unit (0 is the default). It applies
-to one of two things:
+Police counts **Mbit/s** or **packets per second**, with a burst (allowed at once
+above the rate; 0 is the default). It applies to either:
 
-- **Whole connections** (the default): all the traffic, both ways, of the
-  connections the rule accepts. Only an accept rule can name it. Use it to cap a
-  host, a network or a service: "each guest at most 20 Mbit/s".
-- **The packets the rule matches**, with *Whole connections* off. Established
-  connections are accepted before the rules, so on an accept rule these are the
-  **new connections**: slowing down SSH password guessing, or ping and connection
-  floods. In packets per second.
+- **Whole connections** (default): all traffic, both ways, of accepted connections.
+  Accept rules only. Use it to cap a host, network or service ("each guest at most
+  20 Mbit/s").
+- **Matched packets** (*Whole connections* off): on an accept rule, these are the
+  **new connections**. Use it against SSH password guessing and floods.
 
-- **Per source address** gives each source address its own rate, so one noisy
-  client doesn't use up everyone's. For whole connections the address is the one
-  that opened the connection, so a guest's downloads count against that guest. Off,
-  all the traffic shares one rate.
+Other settings:
+
+- **Per source address**: each source gets its own rate. For whole connections,
+  that is the address that opened the connection. Off: all traffic shares one rate.
 - Rules that name the same rate limit share it.
 - Renaming a rate limit updates the rules; deleting one a rule uses is refused.
 
 The page shows each rate limit's traffic since the last commit, refreshed every 5
 seconds:
 
-- **Traffic**: what went through it, added up over the rules that name it. *In* is
-  sent by the side that opened the connections and *out* is the replies, as on the
-  rules list. Each comes with its rate over the last 5 seconds.
-- **Dropped**: the packets a policer dropped for being over the rate. For a shaper,
-  the packets its queues dropped. Hover over the cell for bytes and, for a shaper,
-  the figures for each interface.
-- A shaper's form lists its queue on each interface it sends on: what it sent and
-  dropped, how many times it held packets back for being over the rate, and what
-  is queued now. The rate applies on each interface separately.
+- **Traffic**: summed over the rules using it. *In*: from the side that opened the
+  connection. *Out*: replies. With the rate over the last 5 seconds.
+- **Dropped**: packets dropped for being over the rate. Hover for bytes and, for a
+  shaper, per-interface figures.
+- A shaper's form shows its queue per interface: sent, dropped, delayed, queued now.
+  The rate applies per interface.
 
-Policing drops: TCP slows down when it loses packets, but it gets there by losing
-them. To queue instead, use *Shape*, or shape the whole interface; see
-[Traffic shaping](shaping.md).
+Policing makes TCP slow down by losing packets. To queue instead, use *Shape*, or
+shape the whole interface; see [Traffic shaping](shaping.md).
 
 Example: at most 1 new SSH connection a second from each address on the WAN (input),
 with *ssh* policing 1 packet/s, burst 3, per source address, *Whole connections*
@@ -173,78 +164,60 @@ Example: each guest at most 20 Mbit/s (forward), with *guest host* policing
 
 ### The services' rate limits
 
-The DNS, DHCP and NTP servers answer anyone on the subnets they serve, so a
-flood, a misbehaving client or an L2 loop on one subnet could keep them, and the
-firewall, busy. Each has a rate limit of its own that polices
-**every packet that comes in to it**, ahead of the established accept, so a
-flow's later packets and a loop's copies count too. A virtual firewall starts
-with one for each, *dns server*, *dhcp server* and *ntp server*, policing
-1 Mbit/s, switched on by *Rate limit* on the DNS, DHCP and NTP pages. Tune them on
-the Rate limits page (a rename is fine): the rate, the burst, or *Per source
-address* so one client can't use up everyone's rate. The automatic rules on the
-rules list (*Input*) show the rate limit next to *accept*, and *Dropped* on the
-Rate limits page counts what it drops. A service's rate limit always polices; it
-can't shape, and it can be deleted only while it is switched off (switching it on
-again makes a new one).
+The DNS, DHCP and NTP servers answer anyone on their subnets. A flood or L2 loop
+could keep them busy. Each has its own rate limit that polices **every incoming
+packet**.
+
+- Defaults: *dns server*, *dhcp server*, *ntp server*, 1 Mbit/s each.
+- Switch on with *Rate limit* on the DNS, DHCP and NTP pages.
+- Tune on the Rate limits page: rate, burst, or *Per source address*.
+- *Dropped* on the Rate limits page counts drops.
+- It always polices, never shapes.
+- It can be deleted only while switched off.
 
 ## Matching by application
 
-A rule can match a connection by its **application protocol** rather than its port:
-*Applications: tls* accepts TLS to the web servers on 443 and on 9000 alike, and
-*Applications: ssh* on a rule to a server accepts SSH, but not something else
-someone runs on port 22. The firewall's own copy of Suricata (apart from the IDS;
-the IDS need not be on) identifies the protocol from the connection's first packets.
+A rule can match a connection by its **application protocol** rather than its port.
+
+- *Applications: tls* accepts TLS on 443 and 9000 alike.
+- *Applications: ssh* accepts SSH, but not something else on port 22.
+
+A separate Suricata identifies the protocol from the first packets. The IDS need not
+be on.
 
 How it works, and what follows from it:
 
-- **The first few packets pass before the application is known.** The rule accepts
-  a connection on its other fields (interfaces, addresses, services), and it is
-  identified a few packets later: TLS after the client's hello, SSH after the
-  banner. The handshake has passed by then, so a connection the rule refuses is
-  cut afterwards, with a TCP reset.
-- **Another application falls through** to the rules after it, as if the rule had
-  not matched: with *accept tls to 10.0.0.5* first and *accept ssh to 10.0.0.5*
-  after it, SSH to 10.0.0.5 is accepted by the second rule. When no rule after it
-  accepts the connection, it is dropped, counted as *app* in the rule's counters
-  and logged as *app-drop* when the rule logs. This holds for port forwards too:
-  a port-forwarded connection that a rule with applications accepted is not let
-  through by the *port forwards* row when it turns out to be another application.
-- **Not identified:** Suricata gives up on a protocol it doesn't know.
-  *If not identified* decides then: drop (the default) or accept. A connection
-  that never sends data is never identified, and stays accepted.
-- Combine it with services to narrow it: *Services: https* and *Applications: tls*
-  is TLS on 443 alone. A rule with applications matches TCP and UDP; ICMP and the
-  other protocols go to the rules after it.
+- **The first few packets pass** before the application is known (TLS after the
+  client hello, SSH after the banner). A refused connection is then cut with a TCP
+  reset.
+- **Another application falls through** to the next rules, as if the rule had not
+  matched. If no later rule accepts it, it is dropped, counted as *app* and logged
+  as *app-drop*. This applies to port forwards too.
+- **Not identified** (unknown protocol): *If not identified* decides, drop (default)
+  or accept. A connection that never sends data stays accepted.
+- Combine with services to narrow it: *https* + *tls* is TLS on 443 only.
+- It matches TCP and UDP. Other protocols go to the next rules.
 - Accept rules in input and forward only, and not with a SYN proxy.
-- What the firewall's own services accept by themselves (DNS, DHCP or NTP turned on
-  for an interface) is accepted before the rules, so an input rule with applications
-  doesn't see it.
-- **When Suricata doesn't run** (a restart, a crash), the connections of these rules are accepted
-  unidentified, or dropped with *Fail closed* (Firewall → IDS, Application
-  matching). The connections waiting at that moment are accepted.
-- The connections being identified go through Suricata, a few packets each, which
-  takes CPU and lowers the rate of new connections the firewall handles. Use
-  applications where they matter rather than on every rule.
+- Traffic auto-accepted for the firewall's services (DNS, DHCP, NTP) never reaches
+  these rules.
+- **When Suricata is not running**, connections are accepted unidentified, or dropped
+  with *Fail closed* (Firewall → IDS, Application matching).
+- Identification costs CPU and lowers the new-connection rate. Use it where it
+  matters, not on every rule.
 - The Connections page shows each connection's application.
-- In a [firewall cluster](cluster.md) the decision survives a takeover, except for
-  connections still being identified at that moment, which the other firewall
-  identifies from the middle of the connection or accepts unidentified.
+- In a [firewall cluster](cluster.md) decisions survive a takeover. Connections still
+  being identified are accepted unidentified or identified mid-stream.
 
 ## SYN flood protection
 
-A SYN flood sends a server a stream of connection requests (TCP SYNs), often from
-forged addresses, that never complete the handshake. Each one takes up a place in
-the server's queue and an entry in the firewall's connection table.
+A SYN flood sends many TCP SYNs, often from forged addresses, that never complete
+the handshake. Each fills the server's queue and the firewall's connection table.
 
-**The firewall itself** is protected by SYN cookies, always on: when the queue of
-one of its own services (the GUI, SSH, DNS over TCP) is full, it answers with a
-cookie and keeps no state until the client answers.
-
-**Servers behind the firewall** are protected by a rule's **SYN proxy**. The firewall
-answers each SYN itself with a SYN cookie. Only when the client completes the
-handshake does the firewall open the connection to the server and join the two. A
-forged source never answers, so the server never sees it, and no connection entry
-is made for it.
+- **The firewall itself** always uses SYN cookies for its own services.
+- **Servers behind the firewall** are protected by a rule's **SYN proxy**:
+  1. The firewall answers each SYN with a SYN cookie.
+  2. Only when the client completes the handshake, the firewall connects to the server.
+  3. Forged sources never answer, so the server never sees them.
 
 Switch on *SYN proxy* in a forward rule that accepts:
 
@@ -252,34 +225,26 @@ Switch on *SYN proxy* in a forward rule that accepts:
 |---|---|---|---|---|---|---|
 | wan | | https | | web server | accept | SYN proxy |
 
-- It applies to the rule's **TCP** services. The rule's other services (UDP 443 of
-  *https*, for HTTP/3) are accepted as they would be without it. The rule needs at
-  least one TCP service.
-- The rule can't have **outgoing interfaces**: the firewall answers the SYN before it
-  is routed. Narrow it by incoming interface and destination address instead.
-- **Not for port forwards.** A port forward's connections are to an address of the
-  firewall, which a SYN proxy leaves alone. Use it for servers with addresses of their
-  own (routed, or in a DMZ).
-- **MSS** and **window scale** are what the firewall tells the client about the
-  server, so they must match the server. The MSS is 1460 by default (IPv4; IPv6 gets
-  20 less): lower it when the server's link has a smaller MTU (1452 over PPPoE). The
-  window scale is 7 by default, which suits Linux and most others; use 8 for Windows
-  servers. A window scale lower than the server's makes transfers slower; a higher one
-  loses packets.
-- The rule counts, logs and rate-limits the proxied connections as usual. A rate
-  limit must be one for whole connections, or a shaper.
-- With a SYN proxy in a virtual firewall, its connection table no longer takes up a
-  TCP connection it hasn't seen from the start. An established connection that
-  wasn't in the table, after a reboot say, has to reconnect. In a firewall cluster, the
-  connections copied to the other firewall carry on after a switch-over, but
-  handshakes in progress during it fail and are retried by the client.
+- It applies to the rule's **TCP** services; others (UDP 443 for HTTP/3) are accepted
+  as usual. At least one TCP service is needed.
+- No **outgoing interfaces**: the SYN is answered before routing. Narrow by incoming
+  interface and destination instead.
+- **Not for port forwards.** Use it for servers with their own addresses (routed, DMZ).
+- **MSS** and **window scale** must match the server:
+  - MSS: default 1460 (IPv6: 20 less). Lower it for small MTUs (1452 over PPPoE).
+  - Window scale: default 7 (Linux and most others), 8 for Windows. Too low is slow;
+    too high loses packets.
+- Counting, logging and rate limits work as usual. A rate limit must be for whole
+  connections, or a shaper.
+- With a SYN proxy, connections not seen from the start (e.g. after a reboot) must
+  reconnect. In a cluster, copied connections survive a switchover; handshakes in
+  progress are retried by the client.
 
 ## IP options
 
-An IPv4 header is 20 bytes; options (Record Route, Timestamp, Router Alert, Security,
-...) make it longer. Normal traffic carries none, and options have been the way in for
-kernel flaws. Source-routed packets (the LSRR and SSRR options) are always dropped;
-the others are let through unless you switch on, under **Admin → Settings → IP
+IPv4 options (Record Route, Timestamp, Router Alert, ...) are rare in normal traffic
+and have been used to exploit kernel flaws. Source-routed packets (LSRR, SSRR) are
+always dropped. Others pass unless you switch on, under **Admin → Settings → IP
 options**:
 
 - **Drop packets with options to the firewall**: in the input chain. IGMP's membership
@@ -287,81 +252,58 @@ options**:
 - **Drop packets with options when forwarding**: in the forward chain, to and from the
   hosts behind the firewall.
 
-Both apply to every virtual firewall, from the next commit. The drop comes first in the
-chain, before established connections are accepted, so it takes packets with options
-in any connection, and no rule can let them through. A locked row *IP options* at the top
-of the chain counts what it dropped.
+- Both apply to every virtual firewall, from the next commit.
+- The drop comes first, before established connections, so no rule can let them
+  through.
+- The locked row *IP options* counts the drops.
 
 ## Reverse path check
 
-Switch on **Reverse path check** on an interface (Network → Interfaces) to drop packets
-that come in on it from a source address the virtual firewall would not route back out
-of it: a host on the LAN pretending to be on the Internet, or packets from the Internet
-claiming a LAN address. This is strict *unicast reverse path forwarding* (uRPF), PF's
-`urpf-failed`.
+Switch on **Reverse path check** on an interface (Network → Interfaces) to drop
+spoofed packets: those from a source that would not be routed back out of that
+interface. This is strict uRPF (PF's `urpf-failed`).
 
-- The check comes first, before connection tracking, NAT and the chains, so no rule can
-  let such a packet through and it never opens a connection. A locked row *reverse path*
-  in the input and forward chains counts what it dropped (one counter for both).
-- The route back is looked up as for any packet, in the interface's VRF if it is in one.
-  A source with no route at all fails too, so an interface whose networks aren't routed
-  (a LAN behind another router without a static route for it) drops their traffic.
+- It runs before everything else; no rule can override it. The locked row *reverse
+  path* counts the drops.
+- The route back is looked up in the interface's VRF. A source with no route fails
+  too: add static routes for networks behind other routers.
 - Packets to a VRRP virtual router (Routing → VRRP) arrive on its device and must route
   back by its interface. The check is not available on an interface with VRRP in a VRF.
 - DHCP clients asking for an address (from `0.0.0.0`), IPv6 duplicate address detection
   (from `::`), router advertisements and neighbour solicitations always pass.
-- **Leave it off where routing is asymmetric on purpose**: a second uplink that is not
-  the default route (replies to its traffic are routed out by the first), policy routes
-  for traffic that comes in, or a network that reaches you by one path and is reached by
-  another.
+- **Leave it off where routing is asymmetric on purpose**:
+  - a second uplink that is not the default route
+  - policy routes for incoming traffic
+  - a network reached by one path and reaching you by another
 
 ## MSS clamping
 
-A TCP connection agrees on the largest segment each side will send (the MSS) in its
-handshake, from each host's own link, usually 1460 bytes for a 1500-byte ethernet. When
-a link on the way is smaller (a WireGuard, 6in4 or OpenVPN tunnel, a PPPoE uplink at
-1492) the hosts are meant to find out by *path MTU discovery*, from the ICMP *too big*
-messages; when something on the way filters ICMP, connections hang as soon as a full
-packet is sent (a page that never finishes loading, an SSH session that stalls).
+TCP hosts agree on a maximum segment size (MSS) from their own links, usually 1460
+bytes. A smaller link on the way (WireGuard, 6in4, OpenVPN, PPPoE at 1492) should be
+found by path MTU discovery. If ICMP is filtered somewhere, connections hang once a
+full packet is sent (pages that never load, stalled SSH).
 
-Switch on **Clamp TCP MSS** on the interface with the small MTU (Network → Interfaces):
-the firewall lowers the MSS in the handshakes it forwards through it, so neither side
-ever sends packets too big for it.
+Fix: switch on **Clamp TCP MSS** on the small-MTU interface (Network → Interfaces).
+The firewall lowers the MSS in forwarded handshakes, so packets always fit.
 
-- **MSS 0** (the default) takes it from the MTU of the route each handshake leaves by,
-  less the headers. Handshakes that come in on the interface are lowered to what its own
-  MTU leaves, when that is known: set as the interface's MTU, or a WireGuard's (1420) or
-  6in4 tunnel's (1480) default.
-- **A fixed MSS**, the IPv4 one (IPv6 gets 20 bytes less), applies both ways: 1452 for
-  PPPoE, 1380 for a WireGuard tunnel over IPv4.
-- The MSS is only ever lowered, in both directions of a connection, whatever the rules
-  decide. Connections to and from the firewall itself don't need it: its own TCP knows its
-  links' MTUs.
+- **MSS 0** (default): from the outgoing route's MTU. Incoming handshakes use the
+  interface's MTU when known (set, or WireGuard 1420, 6in4 1480).
+- **Fixed MSS** (IPv4; IPv6 gets 20 less), both ways: 1452 for PPPoE, 1380 for
+  WireGuard over IPv4.
+- The MSS is only ever lowered. The firewall's own connections don't need it.
 
 ## Fragmented packets
 
-A packet too big for a link on its way may arrive in fragments, and only the first
-fragment carries the TCP or UDP header with the ports. The firewall **reassembles
-fragments before any rule sees them**: connection tracking needs whole packets, so the
-kernel puts the fragments back together as they arrive, before NAT, the SYN proxy and
-the chains. Every rule, in every chain, sees the whole packet, so services and ports
-match fragmented traffic like any other, and no rule for fragments is needed.
+Fragments are **reassembled before any rule sees them**. Every rule sees whole
+packets, so ports match fragmented traffic too. No rule for fragments is needed.
 
-- **Forwarded packets leave in fragments again.** After the forward chain the kernel
-  splits the packet up: IPv4 into fragments no bigger than the largest one that came
-  in, IPv6 into the sizes it came in. An IPv4 packet with *don't fragment* set that is
-  too big for the outgoing link is dropped with an ICMP *fragmentation needed* to its
-  sender; IPv6 is never fragmented by a router, so a packet too big gets an ICMPv6
-  *packet too big*. Both kinds of ICMP are always allowed (see
-  [How a chain is evaluated](#how-a-chain-is-evaluated)).
-- **Incomplete fragments are dropped silently.** A packet whose fragments don't all
-  arrive in time (30 seconds for IPv4, 60 for IPv6), or whose fragments overlap, is
-  dropped before the chains: no rule, counter or packet log sees it. Each virtual
-  firewall has its own memory for reassembly, so fragments sent to one can't fill up
-  another's.
-- **What sees fragments:** a packet capture shows the packets as they are on the wire,
-  in fragments. Traffic shaping of received traffic sees the fragments as they come
-  in, and shaping of sent traffic the fragments that leave.
+- **Forwarded packets are fragmented again** on the way out, as they came in.
+  Too-big packets with *don't fragment* (and all IPv6) get an ICMP error to the
+  sender. That ICMP is always allowed.
+- **Incomplete or overlapping fragments are dropped silently** (after 30 s for IPv4,
+  60 s for IPv6). No rule, counter or log sees them.
+- Each virtual firewall has its own reassembly memory.
+- Packet capture and traffic shaping see the fragments as on the wire.
 
 ## Working on the Rules page
 
@@ -381,18 +323,16 @@ match fragmented traffic like any other, and no rule for fragments is needed.
 
 ## Exporting and importing nftables
 
-**Export nftables** on the Rules page downloads the virtual firewall's ruleset as
-`<name>.nft`. You can download the live ruleset or the one with your uncommitted changes.
-It is the whole file the firewall loads, the locked rows included. Rules that use an
-IP list `include` the list's file on the firewall, so the file loads as it is only there.
+**Export nftables** downloads the ruleset as `<name>.nft`: live, or with your
+uncommitted changes. It is the complete file, locked rows included. Rules using IP
+lists `include` files that exist only on the firewall.
 
 **Import nftables** (for administrators) reads an nftables file, such as
 `/etc/nftables.conf` from another firewall, into this virtual firewall:
 
-1. Choose the file or paste it, then click *Preview*. The firewall reads it with
-   `nft` apart from the running rules, so variables (`define`) work and syntax
-   errors show with their line. `include` statements are refused: paste the included
-   files in their place.
+1. Choose the file or paste it, then click *Preview*. Variables (`define`) work, and
+   syntax errors show with their line. `include` is refused: paste the included
+   files instead.
 2. Map the file's interface names to this virtual firewall's interfaces or zones.
    Rules on an interface you leave unmapped are left out.
 3. Check what would be created and the list of what is left out, each with the
@@ -409,11 +349,9 @@ What is imported:
 - Matches on interfaces (`iifname`, `oifname`), addresses, destination ports, protocols,
   ICMP types and the IP version; `accept`, `drop`, `reject` and `log`. A rule's
   comment becomes its description.
-- Regular chains reached by `jump` or `goto`, in place: each of their rules gets the
-  jumping rule's matches too, and they go in a group of their own, named after the
-  chain. After a `goto`, a rule applies the chain's policy to what went there, since
-  it doesn't come back. A rule can't match the same field twice (an interface in
-  both the jump and the rule, say); such a rule is left out.
+- Chains reached by `jump` or `goto` are inlined, in a group named after the chain.
+  Their rules get the jumping rule's matches too. A rule that would match the same
+  field twice is left out.
 - `dnat` in prerouting and `snat` and `masquerade` in postrouting nat chains, as
   port forwards and source NAT.
 - A named set of addresses becomes a host/prefix of the same name. If a different one
@@ -421,10 +359,14 @@ What is imported:
   become predefined services where one fits exactly (`ssh`, `dns`), and new services
   otherwise (`tcp-8080`).
 
-What is left out: `ct state established,related accept`, `ct state invalid drop` and
-loopback accepts, which Portitor adds itself; chains no imported chain jumps to; a
-`return` with matches, and the rest of its chain; negated matches (`!=`); source ports; `limit` (use a [rate limit](#rate-limits));
-interface wildcards; dynamic sets, maps and other statements.
+What is left out:
+
+- established/related, invalid and loopback rules (Portitor adds these itself)
+- chains nothing jumps to
+- a `return` with matches, and the rest of its chain
+- negated matches (`!=`), source ports, interface wildcards
+- `limit` (use a [rate limit](#rate-limits))
+- dynamic sets, maps and other statements
 
 ## Examples
 
@@ -502,11 +444,9 @@ would stop matching after the change.
 
 ## Port forwards from inside: hairpin NAT
 
-A port forward (on the *Prerouting* tab) normally works only from outside: it
-matches traffic that comes in on its incoming interfaces, usually the WAN. A LAN
-client that uses the server's public name, say `nas.example.com`, which resolves to the
-WAN address, reaches the firewall itself instead, and the connection fails. *Hairpin*
-makes the port forward work from the inside too.
+A port forward normally works only from outside. A LAN client using the public name
+(`nas.example.com`, resolving to the WAN address) reaches the firewall instead, and
+fails. *Hairpin* makes the port forward work from inside too.
 
 ### How to set it up
 
@@ -515,27 +455,25 @@ makes the port forward work from the inside too.
 2. Turn on **Hairpin** and save.
 3. Deploy.
 
-No filter rule is needed: hairpinned connections are accepted by the locked *port
-forwards* row in the forward chain, like those from outside. As with any port forward,
-a forward rule above that row can still stop them. In the guest example above,
-`guest → lan reject` also stops guests from reaching the NAS through its public address,
-which is usually what you want; add an accept above it if not.
+No filter rule is needed: the locked *port forwards* row accepts hairpinned
+connections. A forward rule above it can still stop them. In the guest example,
+`guest → lan reject` also blocks the NAS's public address; add an accept above it if
+needed.
 
 ### What happens
 
 Take a port forward `wan, tcp 443 → 192.168.1.10:443` with Hairpin on, and a LAN client
 `192.168.1.50` that connects to the WAN address `203.0.113.7` on port 443:
 
-1. The connection comes in on `lan`, not `wan`, so the ordinary port forward doesn't
-   match. The hairpin copy of it does: it matches the same protocol, ports and
-   addresses on **every other interface**, but only when the destination is one of the
-   **firewall's own addresses**. It rewrites the destination to `192.168.1.10:443`.
-2. The firewall forwards the connection to the NAS and **masquerades** it: the NAS sees
-   it coming from the firewall's LAN address, not from `192.168.1.50`.
-3. Without the masquerade, the NAS would answer `192.168.1.50` directly, on the same
-   LAN, and the client would drop a reply from an address it never contacted. With it,
-   the reply goes back through the firewall, which undoes both rewrites, and the client
-   sees an answer from `203.0.113.7`.
+1. It comes in on `lan`, so the ordinary port forward doesn't match. The hairpin copy
+   does: same protocol and ports, on **every other interface**, to the **firewall's
+   own addresses**. The destination becomes `192.168.1.10:443`.
+2. The firewall **masquerades** it: the NAS sees the firewall's LAN address as source.
+3. The NAS replies through the firewall, which undoes both rewrites. The client sees
+   an answer from `203.0.113.7`.
+
+Without the masquerade, the NAS would answer the client directly, and the client
+would drop the reply.
 
 Connections from outside are not affected: they still match the ordinary port forward
 and keep their real source address.
@@ -549,9 +487,9 @@ and keep their real source address.
   addresses and the forward should apply to one only.
 - Hairpin needs *Incoming interfaces* on the port forward; without them the forward
   already matches every interface, and the firewall can't tell inside from outside.
-- Split DNS (the public name resolving to the server's inside address on the LAN, set
-  in the DNS zones) avoids the detour and keeps the client's address. Hairpin is the
-  simpler choice when the public address changes or you don't run the LAN's DNS.
+- Alternative: split DNS (the public name resolves to the inside address on the LAN).
+  It keeps the client's address. Hairpin is simpler when the public address changes
+  or you don't run the LAN's DNS.
 
 ## Good practice
 
@@ -570,8 +508,8 @@ and keep their real source address.
 
 ## Deploying safely
 
-Changes take effect only when you commit (see
-[Committing changes](gui.md#committing-changes)). With *auto-rollback*, the firewall restores
-the last confirmed configuration unless you click *Confirm* in time, so a rule that
-locks you out undoes itself. The *Deploy* page previews the generated nftables ruleset
-before you apply it.
+- Changes take effect only when you commit (see
+  [Committing changes](gui.md#committing-changes)).
+- With *auto-rollback*, the last confirmed configuration returns unless you click
+  *Confirm* in time. A rule that locks you out undoes itself.
+- The *Deploy* page previews the generated ruleset.

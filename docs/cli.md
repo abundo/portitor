@@ -3,26 +3,31 @@
 
 # Command line and NETCONF
 
-The whole configuration can be read and changed from a command line, on the console
-or over SSH, in the style of Nokia SR Linux, and by NETCONF. The commands follow the configuration's
-YANG model, so every setting the GUI has is there, by the same names. The CLI and the
-GUI work on the same configuration: what you commit in one is in the other.
+The whole configuration can be read and changed from a command line (console or SSH,
+in the style of Nokia SR Linux) and by NETCONF.
+
+- Every GUI setting is there, by the same names.
+- CLI and GUI share one configuration.
 
 ## Starting it
 
 - **On the console** (or an SSH login to the firewall's own shell):
   `sudo portitor cli`. You are the console admin and may change everything.
-- **Over SSH**, with a GUI user's name and password: set `ssh_listen` in
-  `/etc/portitor/config.yaml` (for example `ssh_listen: ":2222"`), restart
-  Portitor, open the port with an input rule, and run
-  `ssh -p 2222 admin@<firewall>`. A user with two-factor login is asked for the
-  code. The port is separate from the firewall's own SSH (port 22), which stays the
-  Linux login.
+- **Over SSH**, with a GUI user's login:
+  1. Set `ssh_listen` in `/etc/portitor/config.yaml` (e.g. `ssh_listen: ":2222"`).
+  2. Restart portitor-config.
+  3. Open the port with an input rule.
+  4. Run `ssh -p 2222 admin@<firewall>`. Two-factor users are asked for the code.
 
-A user sees and changes what they may in the GUI: global admins everything, global
-viewers everything read-only, and an instance admin their virtual firewalls (and
-reads the shared hosts, lists and services). Secrets (keys, passwords) can be set but
-are never shown.
+  Port 22 stays the Linux login.
+
+Access is as in the GUI:
+
+- global admins: everything
+- global viewers: everything, read-only
+- virtual firewall admins: their virtual firewalls, and the shared objects read-only
+
+Secrets can be set but are never shown.
 
 ## Modes
 
@@ -85,23 +90,31 @@ certificates { certificate <name> { } acme { proxy { } policy <name> { } } }
 dns-update <name> { }
 ```
 
-A block's `vrf <name>` is that VRF's: BGP is one process with the VRFs inside it;
-OSPF, OSPFv3 and IS-IS are a process per VRF, and an interface is in the block of its
-VRF. A WireGuard or OpenVPN interface is an `interface` (its addresses, MTU, VRF,
-zones) with its keys, port, peers or server under `vpn`, by its name.
+- A block's `vrf <name>` is that VRF's settings. An interface is in its VRF's block.
+- A WireGuard or OpenVPN interface is an `interface` (addresses, MTU, VRF, zones).
+  Its keys, port, peers or server are under `vpn`, by interface name.
 
-At the top only: `settings`, `link <name>`, `task <name>`, `system { firewall <name> }`
-(the firewalls), `objects` (`host`, `address-list`, `ip-list`, `service`,
-`port-name`, `folder`), `aaa` (`user`, `role`, `directory { server role-map }`), the
-firewall's syslog servers (`log syslog-server`), CAs (`certificates authority`) and
-DNS templates (`dns-server soa-template`, `dnssec-policy`, `template`).
+At the top only:
 
-**Paths of 1.0.0** are taken until 1.2.0, with a warning naming the new path:
-`instance <name>` is `virtual-firewall <name>` (the host's own: leave the step out),
-`rule 7` is `firewall rules rule 7`, `ntp-enabled true` is `ntp enabled true`, `bgp
-red` is `routing bgp vrf red`, `ospf 3 main` is `routing ospf3`, `vrf red ipam-prefix
-...` is `ipam vrf red prefix ...`, and so on. A static route was keyed by an id:
-give it by its destination, `routing static route 10.0.0.0/8 next-hop 192.0.2.1`.
+- `settings`, `link <name>`, `task <name>`
+- `system { firewall <name> }`: the firewalls
+- `objects`: `host`, `address-list`, `ip-list`, `service`, `port-name`, `folder`
+- `aaa`: `user`, `role`, `directory { server role-map }`
+- `log syslog-server`: the firewall's syslog servers
+- `certificates authority`: CAs
+- `dns-server soa-template`, `dnssec-policy`, `template`: DNS templates
+
+**Paths of 1.0.0** work until 1.2.0, with a warning naming the new path:
+
+| Old | New |
+|---|---|
+| `instance <name>` | `virtual-firewall <name>` (the host: leave the step out) |
+| `rule 7` | `firewall rules rule 7` |
+| `ntp-enabled true` | `ntp enabled true` |
+| `bgp red` | `routing bgp vrf red` |
+| `ospf 3 main` | `routing ospf3` |
+| `vrf red ipam-prefix ...` | `ipam vrf red prefix ...` |
+| static route by id | `routing static route 10.0.0.0/8 next-hop 192.0.2.1` |
 
 - A path to a leaf and a value sets it:
   `interface wan0 mtu 1500`
@@ -182,23 +195,25 @@ leaves (`public-key ...`).
 | `schedule schedule <cron>` | objects ip-list | adds a task that downloads it on schedule |
 | `run` | task | runs the task now |
 
-A change (`rekey`, `move-to`, `generate`, `schedule`) edits the candidate, so it
-needs candidate mode and a commit, like `set`. A view (`next-free`, `chain`,
-`next-free`) reads the mode's configuration, and an operation (`renew`, `update`,
-`run`) has the firewall do it now, in either mode. What gives a file (a WireGuard
-peer's or OpenVPN client's config, a certificate download, a virtual firewall's
-bundle) is the GUI's alone.
+- **Change** (`rekey`, `move-to`, `generate`, `schedule`): edits the candidate. Needs
+  candidate mode and a commit.
+- **View** (`next-free`, `chain`): reads the current mode's configuration.
+- **Operation** (`renew`, `update`, `run`): runs now, in either mode.
+- File downloads (client configs, certificates, bundles) are in the GUI only.
 
 ## State
 
 What the firewall runs and sees is under `state` in each virtual firewall, and
-`system` at the top: interfaces with their state, addresses and counters, the
-routes, WireGuard peers, the daemons, DHCP leases (client and server), ARP/ND and
-LLDP neighbours, each rule's and rate limit's traffic, BGP, OSPF and IS-IS
-(neighbours, interfaces, areas), VRRP routers, BFD peers, NTP sources, NAT64 sessions
-and OpenVPN clients, and the firewall and machine (version, the commit it runs, a commit
-waiting for confirmation, memory, CPU, load, disks, and a firewall cluster's state).
-It is read-only and read from the firewalls when shown:
+`system` at the top. It is read-only and fetched when shown. It includes:
+
+- interfaces (state, addresses, counters), routes, WireGuard peers, daemons
+- DHCP leases (client and server), ARP/ND and LLDP neighbours
+- rule and rate limit traffic
+- BGP, OSPF, IS-IS, VRRP, BFD, NTP sources, NAT64 sessions, OpenVPN clients
+- the firewall and machine: version, running commit, pending commit, memory, CPU,
+  load, disks, cluster state
+
+For example:
 
 ```
 info from state / state interfaces
@@ -215,14 +230,10 @@ that doesn't answer).
 
 ## Committing
 
-`commit` checks the candidate against the model (types, required settings, names that
-must exist), writes it into the configuration and deploys it as the GUI's commit
-does, with the same confirm window from Settings. If the deploy fails, the
-configuration is left as it was and the candidate keeps your changes.
+`commit` validates the candidate and deploys it like the GUI, with the same confirm
+window. If the deploy fails, nothing changes and the candidate keeps your edits.
 
-The GUI and the CLI share the configuration: an edit saved in the GUI but not
-committed is also committed by a commit from the CLI, as it is by a commit from the
-GUI.
+GUI edits not yet committed are included in a CLI commit, and the other way round.
 
 ## Pasting and scripts
 

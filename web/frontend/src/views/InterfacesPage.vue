@@ -291,14 +291,14 @@ const fields = [
     label: 'Shape upload (Mbit/s)',
     type: 'number',
     show: (f) => f.type !== 'loopback',
-    hint: 'Shapes what the interface sends with CAKE, a little below the line speed (95%), so the queue stays here instead of in the modem; 0 is off. When rules use a rate limit that shapes, an HTB tree at this rate replaces CAKE.',
+    hint: 'Outgoing line speed. Traffic is shaped at 95% of it so queues stay here, not in the modem. 0: off.',
   },
   {
     key: 'shape_ingress',
     label: 'Shape download (Mbit/s)',
     type: 'number',
     show: (f) => f.type !== 'loopback',
-    hint: 'Shapes what the interface receives (through an IFB device, ifb-<name>); 0 is off.',
+    hint: 'Incoming line speed, for shaping received traffic. 0: off.',
   },
   {
     key: 'mss_clamp',
@@ -528,7 +528,8 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
   <NeedInstance>
     <CrudPage
       title="Interfaces"
-      description="Physical ports, VLANs, bridges, loopbacks, WireGuard, 6in4 tunnels (such as Hurricane Electric's tunnel broker) and VXLANs of this virtual firewall."
+      description="Ports, VLANs, bridges, loopbacks and tunnels of this virtual firewall."
+      info="Kinds: physical, VLAN, bridge, loopback, WireGuard, 6in4 (such as Hurricane Electric's tunnel broker), VXLAN, OpenVPN and IPsec."
       :api="interfaces"
       :params="{ _vf: store.currentName }"
       :columns="columns"

@@ -146,8 +146,7 @@ async function save() {
               <div>
                 <div class="text-lg font-semibold">NAT64 sessions</div>
                 <p class="max-w-3xl text-sm text-muted">
-                  The translations of this virtual firewall: the IPv6 client and the address it sent
-                  to in the NAT64 prefix, and the IPv4 addresses they are translated to.
+                  Active translations: IPv6 client and destination, and the IPv4 addresses used.
                   <template v-if="mine && !mine.error">
                     Prefix <span class="font-mono">{{ mine.prefix }}</span
                     ><template v-if="mine.pool4.length">

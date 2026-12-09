@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { computed, reactive, ref, watch } from 'vue'
@@ -423,12 +424,12 @@ const autoLeases = useAutoRefresh(loadLeases, { seconds: 10, active: () => tab.v
               <UButton v-if="!readOnly" type="submit" :loading="saving">Save</UButton>
             </FormHeader>
             <p class="mb-4 text-sm text-muted">
-              Portitor's DHCPv4 and DHCPv6 server, for the clients on this virtual firewall's
-              interfaces. DHCP is served per prefix of an interface address; several on one
-              interface are served together, and clients get addresses from all of them. In a
-              firewall cluster pair the standby has every lease, so clients keep their addresses
-              after a failover. Fixed leases are addresses with a MAC and a DNS name under
-              <RouterLink to="/hosts-prefixes" class="text-primary">Hosts & prefixes</RouterLink>.
+              DHCPv4 and DHCPv6 for clients on this virtual firewall.
+              <InfoTip
+                text="- DHCP is served per prefix of an interface address. Several prefixes on one interface are served together.
+- In a cluster the standby has every lease, so clients keep their addresses after a failover.
+- Fixed leases: addresses with a MAC and DNS name under Hosts & prefixes."
+              />
             </p>
             <fieldset :disabled="readOnly" class="space-y-3">
               <UFormField label="DHCP server" :ui="inlineField">
@@ -750,9 +751,11 @@ const autoLeases = useAutoRefresh(loadLeases, { seconds: 10, active: () => tab.v
                 <span class="ms-2 text-sm text-muted">in a delegated prefix</span>
               </div>
               <p class="text-sm text-muted">
-                The interface's addresses in a prefix delegated to another interface are announced
-                with router advertisements, so they follow when the ISP delegates a new prefix. The
-                DNS server announced is the firewall, when its DNS server answers on this interface.
+                Addresses in a delegated prefix are announced by router advertisements.
+                <InfoTip
+                  text="- They follow when the ISP delegates a new prefix.
+- The firewall is announced as DNS server when its DNS server answers on this interface."
+                />
               </p>
               <UFormField :ui="inlineField" label="SLAAC: clients pick their own address">
                 <USwitch v-model="detail.iface.delegated_slaac" />

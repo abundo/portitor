@@ -197,7 +197,7 @@ const fields = computed(() => [
     required: true,
     placeholder: 'ipsec0',
     disabled: (f) => !!f.id,
-    hint: 'The Linux interface name; renamed under Interfaces.',
+    hint: 'Rename it under Interfaces.',
   },
   { key: 'label', label: 'Label' },
   { key: 'description', label: 'Description' },

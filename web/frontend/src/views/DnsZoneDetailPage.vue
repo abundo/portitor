@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
@@ -380,10 +381,12 @@ useUnsaved(() => !deleted.value && (!!dirty.value || recordsDirty.value))
           <div class="pt-4">
             <template v-if="isForward">
               <p class="mb-3 text-sm text-muted">
-                Leave TTL empty to use the template default ({{ effective.default_ttl }}). SOA and
-                NS for @ come from the DNS template and are skipped on import. IPAM addresses with a
-                DNS name are added automatically and are not listed here. Type ; in an empty name
-                for a comment; right-click for more.
+                Empty TTL: template default ({{ effective.default_ttl }}).
+                <InfoTip
+                  text="- SOA and NS for @ come from the DNS template and are skipped on import.
+- IPAM addresses with a DNS name are added automatically and not listed here.
+- Type ; in an empty name for a comment. Right-click for more."
+                />
               </p>
               <ZoneRecordsTable
                 v-model="records"

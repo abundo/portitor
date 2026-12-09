@@ -74,10 +74,9 @@ one; leaving the field empty keeps the stored key.
 *Firewall → Rules*. Put the rules near the top of their chain, since the first match
 decides:
 
-- an **input** rule: incoming interface your WAN (`wan` or its interface zone), source
-  `@crowdsec`, action drop. This protects the firewall itself. The locked rows at the
-  top of the input chain come first: the WireGuard port and the WAN DHCP client stay
-  open to listed addresses (WireGuard answers only peers with a valid key).
+- an **input** rule: incoming `wan`, source `@crowdsec`, drop. Protects the firewall
+  itself. The WireGuard port and WAN DHCP stay open (locked rows come first);
+  WireGuard answers only peers with a valid key.
 - a **forward** rule: the same, for port forwards and anything else reaching your
   network. Port forwards are accepted after your rules, so this rule drops them too.
 
@@ -141,11 +140,12 @@ Restart crowdsec, and allow only the firewall to reach that port. In Portitor, u
 and signed by a CA in the firewall's trust store (`/usr/local/share/ca-certificates`,
 then `update-ca-certificates`).
 
-Portitor refuses an `http://` URL with a key or password unless it is a loopback
-address (`127.0.0.1`, `::1`, `localhost`). For an engine without TLS, reach it
-through a tunnel (WireGuard, say) and still use https, or run the engine on the
-firewall. A download never follows a redirect from https to http, or to another
-host while it carries a key or password.
+- An `http://` URL with a key or password is refused, except loopback (`127.0.0.1`,
+  `::1`, `localhost`).
+- For an engine without TLS, use a tunnel (e.g. WireGuard), or run it on the
+  firewall.
+- Redirects from https to http, or to another host with credentials, are not
+  followed.
 
 The firewall host downloads the list through its own routes, so it needs a route to
 the engine.
@@ -179,13 +179,14 @@ Hosts & prefixes shows, under IP lists, the last error of each list:
 - *not deployed* in the State column, and a disabled refresh button: the list isn't in
   the deployed configuration yet. Deploy first.
 
-A failed download keeps the last good list in force, including across an agent
-restart, so a CrowdSec outage doesn't open the firewall. A download that is not a
-list counts as failed too: an HTML page (a login or error page served with 200 OK),
-text with no address in it, or JSON that is not a decision stream. A valid answer
-without decisions empties the list, since the engine has no bans left.
+A failed download keeps the last good list, also across an agent restart. A CrowdSec
+outage doesn't open the firewall.
 
-Until the first download succeeds, a new list is empty. The State column says *ok*
-once the list is loaded into the rulesets; a download that could not be loaded shows
-`load: ...` as its error, and the counts are then those of the file on disk, which the
-next deploy or agent restart loads.
+- Counted as failed: an HTML page (even with 200 OK), text with no addresses, or JSON
+  that is not a decision stream.
+- A valid answer without decisions empties the list.
+
+- A new list is empty until its first download.
+- *State* shows *ok* once loaded.
+- `load: ...` means downloaded but not loaded. The next commit or agent restart
+  loads it.

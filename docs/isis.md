@@ -28,11 +28,12 @@ BGP.
    for those without IS-IS routers on them (a LAN, a loopback). Save.
 3. Commit. *IS-IS info* shows the adjacency *Up* and the routes learnt.
 
-IS-IS is not IP: its packets are layer 2 (LLC) frames on the link, so the firewall's
-rules never see them, and you write no rules for it. For the same reason it can't
-run over a WireGuard or 6in4 tunnel, which carry IP alone; such an interface can
-only be passive, to announce its networks. Physical interfaces, VLANs, bridges,
-VXLANs and the link ends between virtual firewalls all work.
+IS-IS runs on layer 2, not IP:
+
+- Firewall rules never see it; none are needed.
+- On WireGuard or 6in4 it can only be passive (announce networks).
+- Physical interfaces, VLANs, bridges, VXLANs and links between virtual firewalls
+  work.
 
 ## Configuration
 

@@ -194,7 +194,7 @@ const fields = [
     key: 'agent_url',
     label: 'Agent URL',
     placeholder: 'https://192.168.1.1:8443',
-    hint: "Its address on the network, which its cluster peer and the witness use too: in a cluster, its management address (not 127.0.0.1). The GUI reaches its own host's agent at the agent_url in its config.yaml.",
+    hint: "The host's network address. In a cluster, use its management address, not 127.0.0.1: the peer and witness use it too.",
   },
   {
     key: 'ha_witness',
@@ -251,7 +251,9 @@ const fields = [
   <div class="space-y-6">
     <CrudPage
       title="Firewalls"
-      description="This firewall and its cluster secondary, each through its agent: the GUI deploys to its own firewall and its secondary only. portitor-agent init on a host prints its agent's token and certificate fingerprint. The firewall's host is a virtual firewall of its own."
+      description="This firewall and its cluster secondary."
+      info="- The GUI deploys only to these.
+- Run portitor-agent init on a host to print its token and certificate fingerprint."
       :api="firewalls"
       shared
       noun="firewall"

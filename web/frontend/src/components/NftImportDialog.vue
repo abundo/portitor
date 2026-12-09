@@ -6,6 +6,7 @@
 // firewall. Preview asks the agent to read the file (nft, in a network
 // namespace of its own) and shows what would be created and what is left
 // out; Import writes it as uncommitted changes.
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { api } from '@/api'
@@ -120,11 +121,14 @@ const { search, filtered } = useSearch(skipped, (s) => `${s.where} ${s.text} ${s
     <template #body>
       <div class="space-y-4">
         <p class="text-sm text-muted">
-          Rules of the input, forward and output filter chains, and dnat, snat and masquerade of the
-          nat chains, become rules and NAT rules of this virtual firewall; named address sets become
-          hosts/prefixes, ports and ICMP types services. What Portitor can't express is left out and
-          listed with the reason. The import is an uncommitted change: review it, then commit or
-          revert.
+          Imports an nftables ruleset into this virtual firewall as an uncommitted change.
+          <InfoTip
+            text="- Input, forward and output rules become firewall rules.
+- dnat, snat and masquerade become NAT rules.
+- Named address sets become hosts/prefixes. Ports and ICMP types become services.
+- What cannot be expressed is left out and listed with the reason.
+- Review the result, then commit or revert."
+          />
         </p>
         <UFormField :ui="inlineField" label="File">
           <div class="flex items-center gap-2">

@@ -69,14 +69,14 @@ const fields = [
     type: 'select',
     items: () => listItems.value,
     show: (f) => f.kind === 'iplist',
-    hint: 'Downloaded again, and its sets reloaded in every virtual firewall whose rules use it.',
+    hint: 'Downloads the list again. Rules using it get the new list at once.',
   },
   {
     key: 'command',
     label: 'Command',
     type: 'textarea',
     show: (f) => f.kind === 'command',
-    hint: "Run with /bin/bash -c on the firewall host as the agent's console user (console_user in agent.yaml), in its home directory. Refused when the console is off.",
+    hint: 'Runs with /bin/bash -c on the firewall as the console user (console_user in agent.yaml), in its home directory.\nRefused when the console is off.',
   },
   {
     key: 'timeout',
@@ -110,7 +110,10 @@ async function runNow(row) {
   <CrudPage
     title="Scheduled tasks"
     noun="task"
-    description="Jobs the firewall runs on a cron schedule, in the firewall's local time zone (set at install): download an IP list or the IDS ruleset again, or run a shell command. Tasks take effect when deployed; Next and Last run are what the firewall reports."
+    description="Scheduled jobs on the firewall."
+    info="- Kinds: update an IP list, update the IDS ruleset, run a shell command.
+- The schedule is cron syntax, in the firewall's local time zone.
+- Tasks run once committed. Next and Last run come from the firewall."
     :api="tasks"
     shared
     :columns="columns"

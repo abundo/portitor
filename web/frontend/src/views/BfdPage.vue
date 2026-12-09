@@ -288,7 +288,10 @@ const defaults = {
         </div>
         <CrudPage
           title="BFD interfaces"
-          description="BFD on the interfaces of this virtual firewall: fast detection of a lost neighbour. Static routes (their gateway), OSPF and IS-IS interfaces and BGP neighbours turn BFD on in their own settings, and use it on the interfaces listed and enabled here, with these timers (empty: the default timers above)."
+          description="Fast detection of a lost neighbour, per interface."
+          info="- Turn BFD on in the static route, OSPF or IS-IS interface, or BGP neighbour.
+- It is used only on interfaces listed and enabled here.
+- Empty timers use the defaults above."
           :api="bfdInterfaces"
           :params="{ _vf: store.currentName }"
           :columns="columns"

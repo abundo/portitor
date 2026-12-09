@@ -682,7 +682,12 @@ const fields = computed(() => [
         <CrudPage
           title="Certificates"
           noun="certificate"
-          description="TLS certificates from Let's Encrypt (ACME), got by the firewall and renewed when two thirds of their lifetime have passed. The CA checks each domain over HTTP on port 80 (HTTP-01), which the firewall opens on the certificate's interface only while it answers, or by a TXT record the firewall writes through a DNS update client (DNS-01), which also works for internal names and wildcards. A certificate from elsewhere is imported with its key on the Certificate store tab, and is never renewed. To serve the GUI itself with one, choose it under Settings → Portitor web."
+          description="Certificates from Let's Encrypt (ACME), renewed automatically."
+          info="- Renewed when two thirds of the lifetime have passed.
+- HTTP-01: the CA checks over port 80. The firewall opens it on the certificate's interface only while validating.
+- DNS-01: the firewall writes a TXT record through a DNS update client. Works for internal names and wildcards.
+- To use a certificate from elsewhere, import it with its key on the Certificate store tab. It is not renewed.
+- To serve the GUI with one, select it under Settings → Portitor web."
           :api="acmeAPI"
           :params="{ _vf: store.currentName }"
           :columns="columns"
@@ -744,7 +749,11 @@ const fields = computed(() => [
           ref="caPage"
           title="Certificate authorities"
           noun="certificate authority"
-          description="The firewall's certificate authorities. They stay in Portitor's configuration (on both firewalls of a cluster) and are not deployed; they sign the server certificates of the host and its virtual firewalls (Sign, or Create certificate on the Certificate store tab). Export a CA and add it to the trust store of the hosts that should trust those certificates. Global admins manage them."
+          description="The firewall's certificate authorities."
+          info="- They sign server certificates for the host and its virtual firewalls.
+- They are kept in the configuration (on both cluster firewalls) and not deployed.
+- Export a CA and add it to the trust store of the clients that should trust it.
+- Only global admins manage them."
           :api="caAPI"
           shared
           :columns="caColumns"
@@ -916,11 +925,10 @@ const fields = computed(() => [
       <template #body>
         <form id="cert-gen-form" class="space-y-3" @submit.prevent="saveGenerate">
           <p class="text-sm text-muted">
-            A new key and a server certificate for it in virtual firewall
+            A new key and server certificate in virtual firewall
             <strong>{{ store.current?.name }}</strong
-            >, made now: self-signed, or signed by a certificate authority of its firewall. Clients
-            trust it once it (or its CA) is in their trust store. It is stored like an imported
-            certificate and never renewed: make a new one before it expires.
+            >: self-signed, or signed by one of the firewall's CAs. Not renewed: make a new one
+            before it expires.
           </p>
           <UFormField :ui="inlineField" label="Name" required>
             <UInput v-model="genForm.name" class="w-full" placeholder="www" required />

@@ -7,18 +7,17 @@ Under **Services → NTP**, each virtual firewall can run [chrony](https://chron
 an NTP client that keeps the time from the servers you list, and an NTP server for
 the clients behind it.
 
-- On the **default virtual firewall** (the host itself) chrony sets the firewall's
-  clock. Its config replaces `/etc/chrony/chrony.conf` (the original is kept as
-  `chrony.conf.portitor-orig`). With NTP turned off there, Portitor leaves the
-  distribution's chrony alone; turned off after having been on, chrony is stopped,
-  and the clock is no longer kept.
+- On the **default virtual firewall** (the host), chrony sets the clock. Its config
+  replaces `/etc/chrony/chrony.conf` (original kept as `chrony.conf.portitor-orig`).
+  - Never turned on: the distribution's chrony is left alone.
+  - Turned off after being on: chrony stops, and the clock is no longer kept.
 - On **another virtual firewall** chrony keeps the time in the virtual firewall's
   own network, through its own interfaces, but never sets the clock, which is
   the host's. It is there to serve the time to the virtual firewall's clients.
 
-The page has two tabs: **NTP info** shows the time sources as chrony has them (state,
-stratum, reach, offset, NTS), how it keeps time (tracking) and what it has served,
-refreshed every 5 seconds; **NTP config** holds the settings below.
+- **NTP info**: time sources (state, stratum, reach, offset, NTS), tracking, and
+  clients served. Refreshed every 5 seconds.
+- **NTP config**: the settings below.
 
 ## Servers
 
@@ -33,9 +32,8 @@ Each server is an IP address or a host name, with:
 
 ## Serving the time
 
-The firewall answers NTP clients only on the interfaces turned on in the table
-(**Answer NTP clients**): the ruleset accepts UDP port 123 there (the auto rule
-"ntp server"), as it does DNS. With none, it serves no one.
+The firewall answers NTP clients only on interfaces with **Answer NTP clients** on.
+UDP 123 is allowed there automatically.
 
 **Allowed clients** narrows that further to prefixes, or hosts and prefixes by name.
 Empty, any client on those interfaces gets the time.

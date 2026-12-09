@@ -177,7 +177,9 @@ const defaults = {
       <template #routers>
         <CrudPage
           title="VRRP"
-          description="VRRP: addresses shared with other routers on the same network, held by the master and taken over by a backup when it fails. Rules and auto rules on an interface also match what is sent to its VRRP addresses."
+          description="Addresses shared with other routers on the same network."
+          info="- The master holds the address. A backup takes over when it fails.
+- Rules on an interface also match traffic to its VRRP addresses."
           :api="vrrpRouters"
           :params="{ _vf: store.currentName }"
           :columns="columns"

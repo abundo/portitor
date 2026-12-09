@@ -6,6 +6,7 @@
      inspects is chosen on the rules (Inspect (IDS)); its alerts are the log
      panel's IDS alerts tab. -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import AddrInput from '@/components/AddrInput.vue'
@@ -116,11 +117,12 @@ function showAlerts() {
             >
           </FormHeader>
           <p class="mb-4 text-sm text-muted">
-            Suricata inspects a copy of the connections that the firewall rules with
-            <b>Inspect (IDS)</b> let in, and reports what the ruleset matches: attacks, malware,
-            scans and policy violations. It never blocks anything; its alerts show in the log
-            panel's IDS alerts tab. It takes CPU in proportion to the traffic inspected, and some
-            500 MB of memory per virtual firewall.
+            Suricata inspects traffic and raises alerts. It never blocks.
+            <InfoTip
+              text="- It sees connections let in by rules with Inspect (IDS).
+- Alerts show in the log panel's IDS alerts tab.
+- CPU use grows with traffic. About 500 MB memory per virtual firewall."
+            />
           </p>
           <fieldset :disabled="readOnly" class="space-y-3">
             <UFormField label="Enabled" :ui="inlineField">
@@ -149,10 +151,11 @@ function showAlerts() {
             Application matching
           </h2>
           <p class="mb-4 text-sm text-muted">
-            A rule with <b>Applications</b> matches a connection by its application protocol (TLS,
-            SSH, DNS, ...) whatever the port. Its own Suricata, apart from the IDS, identifies the
-            protocol from the first packets of each connection the rule accepts, which pass
-            meanwhile. It runs whenever a rule has applications; the IDS need not be on.
+            Rules with Applications match by protocol (TLS, SSH, DNS...), on any port.
+            <InfoTip
+              text="- A separate Suricata identifies the protocol from the first packets. They pass meanwhile.
+- It runs whenever a rule uses applications. The IDS need not be on."
+            />
           </p>
           <fieldset :disabled="readOnly" class="space-y-3">
             <UFormField label="Rules with applications" :ui="inlineField">
@@ -173,11 +176,9 @@ function showAlerts() {
           <template v-if="isHost">
             <h2 class="border-b border-default pb-1 mt-8 mb-2 text-xl font-semibold">Ruleset</h2>
             <p class="mb-4 text-sm text-muted">
-              Every virtual firewall's IDS uses the firewall's ruleset. The firewall downloads it
-              when it changes here; to download new versions, add a scheduled task of the kind
-              <b>Download the IDS ruleset</b>
-              (<RouterLink to="/scheduled-tasks" class="text-primary">Scheduled tasks</RouterLink>,
-              for example <code>@daily</code>).
+              Shared by all virtual firewalls. To keep it current, add a
+              <RouterLink to="/scheduled-tasks" class="text-primary">scheduled task</RouterLink>
+              of kind <b>Download the IDS ruleset</b> (e.g. <code>@daily</code>).
             </p>
             <fieldset :disabled="!rulesetEditable || readOnly" class="space-y-3">
               <UFormField

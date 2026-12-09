@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { hosts as addressObjects } from '@/api/config'
@@ -484,9 +485,11 @@ function onMove(e) {
     </form>
 
     <p v-if="form.protocol === 'udp' && !running && !stats.sent" class="text-sm text-muted">
-      A UDP probe succeeds when the service answers the datagram; an ICMP port unreachable counts as
-      refused. Many services ignore what they don't understand, so no answer may only mean the
-      payload was wrong.
+      UDP: success means the service answered.
+      <InfoTip
+        text="- ICMP port unreachable counts as refused.
+- No answer may only mean the service ignored the payload."
+      />
     </p>
 
     <p v-if="form.protocol === 'arp' && !running && !stats.sent" class="text-sm text-muted">

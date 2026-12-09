@@ -52,9 +52,8 @@ step, where the setup applies your answers.
 
 1. **Keyboard layout.** Type to search, for example `se`.
 2. **Machine type.** See [What to install](#what-to-install).
-3. **Interfaces.** The network interfaces are listed with their MAC addresses and
-   whether a cable is plugged in. *Reload interfaces* updates the list, so you can plug
-   in cables one at a time and watch which interface is which. Pick an interface and
+3. **Interfaces.** Each is listed with its MAC address and link state. Plug cables in
+   one at a time and click *Reload interfaces* to see which is which. Pick one and
    press the number of its role: **WAN** or **LAN**.
 4. **Addresses.**
    - **LAN:** a static address such as `192.168.1.1/24` (the default), or DHCP.
@@ -94,10 +93,13 @@ Next: [A basic LAN/WAN firewall](first-firewall.md).
 
 ## Changing the network later
 
-Run `sudo portitor setup` again on the console to change the LAN and WAN
-interfaces, their addresses, the LAN DHCP server, the gateway, the DNS servers, the
-time zone, the keyboard layout or the password. Your answers from last time are
-filled in. Everything else in the configuration stays as it is.
+Run `sudo portitor setup` again to change:
+
+- LAN and WAN interfaces and addresses, LAN DHCP server
+- gateway, DNS servers
+- time zone, keyboard layout, password
+
+Previous answers are filled in. The rest of the configuration is kept.
 
 Use the console rather than SSH: an SSH session over the old LAN address drops.
 
@@ -106,10 +108,10 @@ This is also the way back in when a change in the GUI has locked you out. See
 
 ## Serial console
 
-The installed system has a serial console on the first serial port (115200 baud),
-with the boot menu and a login prompt. The first-boot setup runs on the screen only.
-In Proxmox VE, add a serial port to the VM and open its console as **xterm.js**, which
-supports copy and paste.
+- Serial console: first serial port, 115200 baud (boot menu and login).
+- The first-boot setup runs on the screen only.
+- Proxmox VE: add a serial port and open the console as **xterm.js** (copy and
+  paste works).
 
 ## Installing without the ISO
 

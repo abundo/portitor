@@ -77,19 +77,18 @@ address. It sends the firewall's address when that is public; behind NAT (or wit
 a private or carrier-grade NAT address) it sends none, and Hurricane Electric
 takes the address the request comes from.
 
-The *Endpoint update* column of the interfaces list shows the state: `ok` with the address Hurricane
-Electric has, or `error` and why. A wrong user name or update key, an unknown
-tunnel id or a block for too many updates is not retried until the address or the
-settings change. "IP is not ICMP pingable" means Hurricane Electric's ping did
-not get through.
+The *Endpoint update* column shows `ok` with the address Hurricane Electric has, or
+`error` and why.
+
+- A wrong user name, key or tunnel id, or a rate-limit block, is not retried until
+  the address or settings change.
+- "IP is not ICMP pingable": Hurricane Electric's ping did not get through.
 
 ## The ping check
 
-Hurricane Electric pings a new endpoint before it takes it, from an address it
-doesn't publish. No rule is needed for it: while the firewall sends an update, the
-auto rule `tunnel broker ping` answers pings to the address being sent, from
-anyone, for 45 seconds (the `tunnelbroker_ping` set), and only then. Behind NAT,
-the router in front must pass the ping on to the firewall as well.
+Hurricane Electric pings a new endpoint before accepting it. No rule is needed: the
+firewall answers pings for 45 seconds around each update. Behind NAT, the router in
+front must pass the ping on.
 
 ## Behind NAT
 

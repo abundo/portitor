@@ -6,6 +6,7 @@
 // OSPFv3, IPv6) of the chosen VRF (useVrfChoice; the page keys it by the
 // VRF): OSPF itself (one row per instance, version and VRF, made on the
 // first save) and the interfaces it runs on, those in the VRF.
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import CrudPage from '@/components/CrudPage.vue'
@@ -362,9 +363,12 @@ const ifDefaults = computed(() => ({
 
         <div class="border-b border-default pt-2 pb-1 text-sm font-semibold">Redistribute</div>
         <p class="text-sm text-muted">
-          Announces these routes into OSPF as external routes. A route map filters or changes them.
-          The metric (empty: 20) is their cost; type 2 keeps it as it is, type 1 adds the cost of
-          the path to this router.
+          Announces these routes into OSPF as external routes.
+          <InfoTip
+            text="- A route map filters or changes them.
+- Metric: their cost (empty: 20).
+- Type 2 keeps the metric. Type 1 adds the path cost to this router."
+          />
         </p>
         <UFormField
           v-for="s in sources"

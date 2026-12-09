@@ -4,15 +4,12 @@
 # DNS blocklists
 
 A DNS blocklist is a public list of domains known for malware, phishing, scams or
-command-and-control servers. With one in place, the DNS server of a virtual firewall
-won't resolve those names. A client that looks one up gets "no such name" and never
-connects. In BIND this is a *response policy zone* (RPZ). Portitor downloads the list,
-keeps it current and loads it into BIND.
+command-and-control. The DNS server won't resolve them: clients get "no such name".
+Portitor downloads the list (an RPZ) and keeps it current.
 
-A blocklist works only for clients that use the firewall as their DNS server: the
-interfaces where *Respond to DNS queries* is on, under *Services → DNS → DNS server*.
-To stop clients from going around it, add a forward rule that drops DNS (port 53) and
-DNS over TLS (853) to anywhere but the firewall.
+It works only for clients using the firewall as DNS server (*Respond to DNS queries*
+under *Services → DNS → DNS server*). To stop bypassing, add a forward rule that drops
+DNS (53) and DNS over TLS (853) to anywhere else.
 
 ## The lists
 
@@ -44,11 +41,10 @@ Check each list's licence before you use it commercially.
    it again at the chosen interval, asking only for changes. BIND reloads the list when
    it has changed.
 
-The *State* column shows how the last download went, *Entries* how many names the list
-has and *Updated* when it was last checked. Hover over the state to see the error, or
-when the next download is due. The download button next to Edit fetches the list now.
-A failed download keeps the last good list in force and is tried again within 15
-minutes.
+- *State*: last download result. Hover for the error or the next download.
+- *Entries*: names in the list. *Updated*: last check.
+- The download button fetches the list now.
+- A failed download keeps the last good list, and is retried within 15 minutes.
 
 A name in a list also blocks the names below it: blocking `bad.example` blocks
 `www.bad.example` too.
@@ -100,7 +96,6 @@ reaches BIND, so a list can't do anything but block names.
 
 ## Memory
 
-Every entry costs BIND memory, in each virtual firewall that uses the list, on both
-firewalls of a cluster: about 500 MB per million entries. Hagezi's TIF mini (some 425 000
-entries) takes about 230 MB, the full list over 2 GB. Watch the memory on the dashboard
-after adding a large list.
+Memory: about 500 MB per million entries, per virtual firewall using the list. Hagezi
+TIF mini (~425,000 entries) takes about 230 MB; the full list over 2 GB. Watch memory
+on the dashboard after adding a large list.

@@ -6,6 +6,7 @@
      neighbours (Configuration). Each VRF has a BGP of its own, chosen at
      the top. -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { computed, reactive, ref, watch } from 'vue'
@@ -702,10 +703,14 @@ const neighborFields = computed(() => [
                 Redistribute
               </div>
               <p class="text-sm text-muted">
-                Connected: the networks of the interfaces. Static: the static routes (Network &gt;
-                Routing &gt; Static). OSPF: OSPFv2's routes into IPv4, OSPFv3's into IPv6 (Network
-                &gt; Routing &gt; OSPF). IS-IS: its routes of the IP version (Routing &gt; IS-IS). A
-                route map filters or changes what is redistributed.
+                Routes to announce into BGP.
+                <InfoTip
+                  text="- Connected: the interfaces' networks.
+- Static: static routes.
+- OSPF: OSPFv2 into IPv4, OSPFv3 into IPv6.
+- IS-IS: its routes of the same IP version.
+- A route map filters or changes them."
+                />
               </p>
               <UFormField
                 v-for="r in redistributions"

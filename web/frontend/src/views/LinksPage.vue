@@ -48,7 +48,10 @@ const fields = [
 <template>
   <CrudPage
     title="Links"
-    description="Internal point-to-point links between virtual firewalls (a veth pair). Add a route in each virtual firewall through the other side's address, and firewall rules for the link's interfaces (each end is an interface of its virtual firewall)."
+    description="Point-to-point links between virtual firewalls."
+    info="1. Add the link.
+2. In each virtual firewall, add a route via the other side's address.
+3. Add firewall rules for the link's interfaces."
     :api="links"
     shared
     :columns="columns"

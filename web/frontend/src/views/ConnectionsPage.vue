@@ -6,6 +6,7 @@
      interval, the largest connections first; of all VRFs or one, chosen
      at the top (the agent filters them by the VRF label the ruleset sets). -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import NeedInstance from '@/components/NeedInstance.vue'
 import SearchInput from '@/components/SearchInput.vue'
@@ -230,10 +231,12 @@ const updated = computed(() => (snapshot.value ? clock(snapshot.value.time) : ''
         <div>
           <div class="text-lg font-semibold">Connections</div>
           <p class="max-w-3xl text-sm text-muted">
-            The connection tracking table of this virtual firewall, updated live, the largest
-            connections first. Rule is the rule that accepted the connection; Application, for a
-            rule with applications, the application protocol identified. Its VRFs share the table;
-            VRF is the one a connection came in on (or left by, from the firewall).
+            Live connection table of this virtual firewall, largest first.
+            <InfoTip
+              text="- Rule: the rule that accepted the connection.
+- Application: the protocol identified, for rules with applications.
+- VRF: where the connection came in (or left, for the firewall's own traffic)."
+            />
           </p>
         </div>
         <div class="flex flex-wrap items-end gap-3">

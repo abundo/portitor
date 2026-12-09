@@ -39,7 +39,7 @@ submodule portitor-objects {
         px:moved-from "host";
         key "name";
         px:table "address_objects";
-        description "AddressObject is a named host or prefix. Its name can stand in for addresses wherever an address list is entered; the builder expands it. Addresses may mix IPv4 and IPv6 (a host with both, say).";
+        description "A named host or prefix. Use its name in any address field. IPv4 and IPv6 may be mixed.";
         leaf name {
           type name;
         }
@@ -106,7 +106,7 @@ submodule portitor-objects {
           }
         }
         px:table "ip_lists";
-        description "IpList is an address list the agent downloads (fwconfig.IPList). Rules use it by name as \"@name\" in their address lists.";
+        description "An address list the firewall downloads. Rules use it as \"@name\" in their address lists.";
         leaf name {
           type string;
         }
@@ -116,7 +116,7 @@ submodule portitor-objects {
         leaf source {
           type enumeration { enum "crowdsec"; enum "url"; enum "country"; }
           default "url";
-          description "fwconfig.IPList*";
+          description "Where the list comes from: a URL, CrowdSec, or countries.";
         }
         leaf url {
           type string;
@@ -147,7 +147,7 @@ submodule portitor-objects {
         px:moved-from "service";
         key "name";
         px:table "services";
-        description "Service is a named protocol match that rules refer to by name, next to the predefined ones (netobj.Predefined); the builder expands the names. Type says which fields apply: Ports (tcp, udp, sctp), IcmpType and IcmpCode (icmp, icmp6), or IpProtocol (ip).";
+        description "A named protocol match for rules, next to the predefined services. The type decides the fields: ports (tcp, udp, sctp), ICMP type and code (icmp, icmp6), or IP protocol number (ip).";
         leaf name {
           type lowercase-name;
         }
@@ -196,7 +196,7 @@ submodule portitor-objects {
         px:moved-from "port-name";
         key "name";
         px:table "port_names";
-        description "PortName is a custom port name NAT port fields take next to the built-in ones (fwconfig.Services); the builder writes its number.";
+        description "A port name that NAT port fields accept, next to the built-in names.";
         leaf name {
           type lowercase-name;
         }
@@ -222,7 +222,7 @@ submodule portitor-objects {
         }
       }
       px:table "tasks";
-      description "Task runs on the firewall on a cron schedule (fwconfig.Task): it downloads IpListID, or runs Command as the agent's console user.";
+      description "A job the firewall runs on a cron schedule: update an IP list or the IDS ruleset, or run a command as the console user.";
       leaf name {
         type string;
       }
@@ -240,7 +240,7 @@ submodule portitor-objects {
       leaf kind {
         type string;
         mandatory true;
-        description "fwconfig.Task*";
+        description "What the task does.";
       }
       leaf ip-list {
         type leafref { path "/objects/ip-list/name"; }

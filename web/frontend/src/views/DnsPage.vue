@@ -317,7 +317,11 @@ const tab = computed({
             ref="zonesPage"
             title="DNS zones"
             noun="DNS zone"
-            description="Zones served by this virtual firewall's DNS server (BIND). Names of IPAM addresses go into the matching forward zone; PTRs in reverse zones are generated. Open a zone to edit its records. A forward-only zone has no records: its queries go to its forwarders. A DNS update keeps the A and AAAA records of a name in a zone on another server following an interface's addresses, at the zone's primary server (RFC 2136) or through a DNS hosting provider's API."
+            description="Zones served by this virtual firewall."
+            info="- IPAM address names go into the matching forward zone. Reverse PTRs are generated.
+- Open a zone to edit its records.
+- A forward-only zone has no records. Its queries go to its forwarders.
+- DNS update keeps a name's A/AAAA records on another server in step with an interface's addresses (RFC 2136 or a DNS provider's API)."
             :api="zonesApi"
             :params="{ _vf: store.currentName }"
             :columns="zoneColumns"

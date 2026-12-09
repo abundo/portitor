@@ -6,6 +6,7 @@
      HTTP-01. Its settings and interfaces, its policies, and what it has
      issued. -->
 <script setup>
+import InfoTip from '@/components/InfoTip.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
@@ -259,13 +260,16 @@ const policyFields = computed(() => [
           >
         </FormHeader>
         <p class="mb-4 text-sm text-muted">
-          An ACME server for the hosts behind the firewall. Point certbot, Caddy, Traefik or another
-          ACME client at its directory URL: it proves control of a name over the internal network
-          (HTTP-01, which the firewall checks from this virtual firewall), and the firewall gets the
-          certificate from Let's Encrypt, by DNS-01 or by HTTP-01 answered on the firewall itself,
-          as each policy says. Only the firewall holds the DNS credentials and the ACME account, and
-          the hosts need not be reachable from the Internet. Policies decide which hosts may ask for
-          which names.
+          An ACME server for hosts behind the firewall.
+          <InfoTip
+            text="1. Point certbot, Caddy, Traefik or another ACME client at the directory URL.
+2. The client proves control of a name over the internal network (HTTP-01).
+3. The firewall gets the certificate from Let's Encrypt, by DNS-01 or HTTP-01, as the policy says.
+
+- Only the firewall holds the DNS credentials and the ACME account.
+- The hosts need not be reachable from the Internet.
+- Policies decide which hosts may ask for which names."
+          />
         </p>
         <fieldset :disabled="readOnly" class="space-y-3">
           <UFormField label="Enabled" :ui="inlineField">
@@ -347,7 +351,9 @@ const policyFields = computed(() => [
 
     <CrudPage
       title="Policies"
-      description="Which hosts may get certificates for which names, and how the firewall answers Let's Encrypt for them: by DNS-01 through a DNS update client, or by HTTP-01 on an interface. A name is looked up in the policies by name order; the first that allows it from the client is used."
+      description="Which hosts may get certificates for which names."
+      info="- Policies are checked in name order. The first that allows the name from the client is used.
+- The firewall answers Let's Encrypt by DNS-01 (through a DNS update client) or HTTP-01 (on an interface)."
       :api="acmeProxyPolicies"
       :params="{ _vf: store.currentName }"
       :columns="policyColumns"

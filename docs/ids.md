@@ -15,16 +15,12 @@ an address to an IP list, or a DNS blocklist.
 
 ## Choosing what is inspected
 
-What the IDS sees is chosen on the firewall rules, as security profiles are on
-other firewalls' policies: an **accept** rule of the input or forward chain has an
-**Inspect (IDS)** switch. Every connection that rule lets in is inspected, in both
-directions, for as long as it lasts. A connection no such rule let in is never
-inspected.
+What the IDS inspects is chosen per rule: input and forward **accept** rules have an
+**Inspect (IDS)** switch. Connections those rules accept are inspected both ways.
+Others never are.
 
-So you can inspect exactly what matters: the port forwards to your servers, the
-guest network's traffic to the internet, or connections from one country's
-addresses, with the rule's interfaces, addresses and services. Rules with Inspect
-show an **IDS** badge in the rules list.
+Inspect what matters: port forwards to servers, guest traffic, a country's
+addresses. Such rules show an **IDS** badge.
 
 ## Turning it on
 
@@ -56,30 +52,29 @@ IDS page) and pick the **IDS alerts** tab. Each alert shows:
 | Signature | what the rule says it found |
 | Category, SID | the rule's class and number, to look it up |
 
-An alert on what a connection carried can come only once Suricata has the
-connection's data together, which may be when the connection ends or about a
-minute after its last packet. The panel keeps the latest 2000 alerts of the
-firewall. Type in the filter box to
-show only the alerts that contain every word typed (`192.168.1.10 trojan`). An
-administrator of a virtual firewall sees that virtual firewall's alerts only.
+- An alert on a connection's content may come only when the connection ends, or
+  about a minute after its last packet.
+- The panel keeps the latest 2000 alerts.
+- The filter box shows alerts containing every word typed (`192.168.1.10 trojan`).
+- A virtual firewall admin sees only that virtual firewall's alerts.
 
 Alerts also go to the firewall's journal, at severity *info*, so
 [Syslog](syslog.md) servers whose severity includes *info* receive them too.
 
 ## The ruleset
 
-Every virtual firewall's IDS uses the firewall's ruleset. It is set on the host
-(the firewall's own virtual firewall), by an administrator of the whole firewall:
-**Ruleset URL** is where it is downloaded from, a `.tar.gz` of `.rules` files or a
-single `.rules` file. Empty, it is
-[Emerging Threats Open](https://rules.emergingthreats.net/), a free ruleset of some
-40,000 rules.
+All virtual firewalls use the firewall's ruleset. A global admin sets it on the host:
 
-The firewall downloads the ruleset when an IDS is first turned on and when the URL
-changes. To keep it up to date, add a task under **Services → Scheduled tasks**
-of the kind **Download the IDS ruleset**, for example with the schedule `@daily`.
-A new version is loaded without stopping the IDS. **Run now** on the task, or this
-on the firewall's console, downloads it at once:
+- **Ruleset URL**: a `.tar.gz` of `.rules` files, or one `.rules` file.
+- Empty: [Emerging Threats Open](https://rules.emergingthreats.net/), free, about
+  40,000 rules.
+
+The ruleset is downloaded when the IDS is first turned on and when the URL changes.
+
+- To keep it current, add a scheduled task **Download the IDS ruleset** (e.g.
+  `@daily`).
+- New versions load without stopping the IDS.
+- To download now, use **Run now** on the task, or on the console:
 
     portitor request ids ruleset update
 
@@ -91,14 +86,15 @@ refused, and the previous one stays.
 
 ## What it costs
 
-Suricata takes CPU in proportion to the traffic it inspects, and some 500 MB of
-memory per virtual firewall with the default ruleset; loading the rules takes
-some 25 seconds, at each start and commit that changes the IDS. The copies go to
-Suricata through the kernel's logging interface, one packet at a time, which
-drops copies when Suricata can't keep up: it then misses parts of connections and their alerts, while the traffic
-itself is never slowed. The IDS page counts the lost copies (since Suricata
-last started); when the count grows, inspect fewer connections. Inspect what matters rather than everything, and watch
-the dashboard's CPU and memory as you turn rules on.
+- CPU use grows with the traffic inspected.
+- Memory: about 500 MB per virtual firewall with the default ruleset.
+- Loading the rules takes about 25 seconds, at each start and each commit that
+  changes the IDS.
+- When Suricata can't keep up, it misses copies (and alerts). Traffic is never
+  slowed. The IDS page counts lost copies.
+
+Inspect what matters, not everything. Watch CPU and memory on the dashboard as you
+turn rules on.
 
 ## Application matching
 

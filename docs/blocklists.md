@@ -3,12 +3,12 @@
 
 # Blocklists
 
-A blocklist is a public list of addresses known for attacks, botnets or spam. Portitor
-downloads it into an IP list and refreshes it on a schedule. Your rules then use the
-list as `@name`. The lists below are free and need no account. For CrowdSec, which
-needs an engine or a Console account, see [Blocking with CrowdSec](crowdsec.md). To
-block malware and phishing domains in the DNS server instead, see
-[DNS blocklists](dns-blocklists.md).
+A blocklist is a public list of addresses known for attacks, botnets or spam.
+Portitor downloads it into an IP list and refreshes it on a schedule. Rules use it as
+`@name`. The lists below are free and need no account.
+
+- CrowdSec: see [Blocking with CrowdSec](crowdsec.md).
+- Malware and phishing domains: see [DNS blocklists](dns-blocklists.md).
 
 ## The lists
 
@@ -93,7 +93,6 @@ Know what a country list can do:
 - It **doesn't stop a DDoS attack**. Botnets and rented servers are in every country,
   and a flood that fills your Internet connection does so before the firewall drops it;
   only your ISP or a scrubbing service can help there.
-- It does cut the background noise: most password guessing and scanning of an open
-  port comes from a few places. An *allow* list of your own countries for SSH, VPN
-  and management ports gives the most; blocking a few countries gives less, since the
-  rest of the world stays open.
+- It cuts background noise: most scanning and password guessing comes from a few
+  places. Allowing only your own countries on SSH, VPN and management ports helps
+  most; blocking a few countries helps less.

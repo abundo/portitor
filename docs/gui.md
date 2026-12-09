@@ -51,11 +51,12 @@ On *Deploy*:
 2. *Preview* shows exactly what will change on the firewall.
 3. *Commit* applies the change. Its log is shown below.
 
-**Auto-rollback.** After a commit the yellow banner counts down. Click *Confirm* to
-keep the change. If you do nothing, the firewall goes back to the configuration it
-ran before when the time runs out. So if a change locks you out, just wait. The
-default time is set under *Settings*; the field on *Deploy* overrides it for one
-commit. Only one commit can wait for confirmation at a time.
+**Auto-rollback.** After a commit, the yellow banner counts down.
+
+- Click *Confirm* to keep the change.
+- Do nothing, and the previous configuration returns. Locked out? Just wait.
+- Default time: *Settings*. Override per commit on *Deploy*.
+- Only one commit can wait for confirmation at a time.
 
 *History* lists every commit, with who made it and what happened to it.
 
@@ -70,11 +71,13 @@ A user's own role is **admin**, **viewer** or **none**.
   name and password.
 - **None** gives no access of its own, only what the user's roles grant.
 
-**Roles** (*Admin → Directory*) grant users access to virtual firewalls, as an admin
-or a viewer of each. Every virtual firewall has a role of its own, `vf-<name>`. A
-virtual firewall admin changes and commits their virtual firewall, and sees nothing
-of the others. Shared objects (named hosts and prefixes, address lists, services, IP
-lists) are read by everyone and changed by global admins.
+**Roles** (*Admin → Directory*) give users admin or viewer access to virtual
+firewalls.
+
+- Each virtual firewall has its own role, `vf-<name>`.
+- A virtual firewall admin changes and commits theirs, and sees no others.
+- Shared objects (hosts, address lists, services, IP lists): everyone reads, global
+  admins change.
 
 An admin resets another user's password from the user's form. Your own password and
 name are under the user menu, top right.
@@ -95,18 +98,21 @@ admin opens the user and chooses *Reset 2FA*.
 
 ## Sessions
 
-A login lasts 12 hours, or 30 days with *Remember me*. Changing your password ends
-your other sessions. Deleting a user, changing their role or resetting their password
-ends theirs. *Log out* ends the session in that browser only; to end every session of
-a user at once, change their password.
+- A login lasts 12 hours, or 30 days with *Remember me*.
+- Changing your password ends your other sessions.
+- Deleting a user, or changing their role or password, ends their sessions.
+- *Log out* ends only that browser's session.
 
 ## Secrets
 
-Keys and passwords in the configuration (VPN keys, certificate keys, passwords for
-other servers) are never shown again once saved. Their fields stay empty when you open
-a form, and a badge at the end of the field says what is there: *Stored* (a value is
-saved and hidden), *Not set*, or, as you type, *Replaces stored*. Leave the field
-empty to keep the saved value, or enter a new one to replace it.
+Keys and passwords (VPN keys, certificate keys, passwords for other servers) are
+never shown again once saved. The field stays empty, with a badge:
+
+- *Stored*: a value is saved.
+- *Not set*: no value.
+- *Replaces stored*: shown while you type.
+
+Leave the field empty to keep the saved value.
 
 Two things do hold secrets: an encrypted [backup](backup.md), and a WireGuard
 peer's config file, which holds the peer's private key. Treat that file like a

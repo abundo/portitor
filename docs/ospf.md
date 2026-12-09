@@ -90,6 +90,7 @@ the adjacencies up.
 *Static* in *Redistribute* means the static routes Portitor installs: FRR's
 `redistribute kernel`.
 
-On the firewall, as root, `vtysh` (`vtysh -N <name>` for a virtual firewall) shows
-everything FRR has: `show ip ospf neighbor`, `show ip ospf interface`, `show ip ospf
-database`, `show ip ospf route`, and for OSPFv3 the same with `show ipv6 ospf6`.
+On the firewall, as root, run `vtysh` (`vtysh -N <name>` for a virtual firewall):
+
+- `show ip ospf neighbor`, `interface`, `database`, `route`
+- OSPFv3: the same with `show ipv6 ospf6`
