@@ -213,9 +213,10 @@ const severityLabel = (s) => ({ 1: 'high', 2: 'medium', 3: 'low' })[s] ?? 'info'
 const severityClass = (s) => ({ 1: 'text-error', 2: 'text-warning' })[s] ?? 'text-muted'
 
 // The row that logged: a rule by number, or a locked row (policy,
-// invalid, or an auto rule by service).
+// invalid, or an auto rule by service), named as the Rules page names it.
 function ruleLabel(p) {
   if (p.rule) return `rule ${p.rule}`
+  if (p.builtin === 'policy') return 'default drop'
   return p.builtin === 'auto' ? `auto: ${p.service}` : p.builtin
 }
 
