@@ -17,6 +17,13 @@ const { state, close, clear, togglePause, setHeight, start, stop, setFirewall } 
 // embedded: shown as a page (Notifications → Logs), filling it, without
 // the bottom panel's resize bar and close button.
 const props = defineProps({ embedded: { type: Boolean, default: false } })
+// The page's tab is its own: switching it leaves the bottom panel's alone.
+const tabKey = props.embedded ? 'pageTab' : 'tab'
+const tab = computed({
+  get: () => state[tabKey],
+  set: (v) => (state[tabKey] = v),
+})
+const kind = props.embedded ? 'page' : 'panel'
 
 const tabs = [
   { value: 'log', label: 'Agent log', icon: 'i-lucide-terminal' },
@@ -50,8 +57,8 @@ const body = ref(null)
 // A filter per tab that has one.
 const filters = ref({ log: '', packets: '', dns: '', ids: '', events: '' })
 const filter = computed({
-  get: () => filters.value[state.tab] ?? '',
-  set: (v) => (filters.value[state.tab] = v),
+  get: () => filters.value[tab.value] ?? '',
+  set: (v) => (filters.value[tab.value] = v),
 })
 const placeholders = {
   log: 'Filter: warn instance=office',
@@ -65,7 +72,7 @@ const placeholders = {
 // keeps following once the buffer is full; the filter and the tab change
 // what is shown, so they scroll too.
 watch(
-  () => [state.tab, state[state.tab].lines.at(-1)?.id, filter.value],
+  () => [tab.value, state[tab.value].lines.at(-1)?.id, filter.value],
   () => {
     if (!state.paused && body.value) body.value.scrollTop = body.value.scrollHeight
   },
@@ -105,7 +112,7 @@ async function loadIfaces() {
   }
 }
 watch(
-  () => state.tab === 'packets',
+  () => tab.value === 'packets',
   (on) => on && loadIfaces(),
   { immediate: true },
 )
@@ -196,7 +203,7 @@ const shown = computed(
       dns: queries.value,
       ids: alerts.value,
       events: eventsShown.value,
-    })[state.tab],
+    })[tab.value],
 )
 const total = computed(
   () =>
@@ -206,7 +213,7 @@ const total = computed(
       dns: dnsLines.value,
       ids: idsLines.value,
       events: eventLines.value,
-    })[state.tab].length,
+    })[tab.value].length,
 )
 // Suricata's severity: its rule's class priority, 1 the highest.
 const severityLabel = (s) => ({ 1: 'high', 2: 'medium', 3: 'low' })[s] ?? 'info'
@@ -257,9 +264,9 @@ function attrs(line) {
 
 onMounted(() => {
   if (!props.embedded) setHeight(state.height)
-  start()
+  start(kind)
 })
-onUnmounted(stop)
+onUnmounted(() => stop(kind))
 </script>
 
 <template>
@@ -283,14 +290,14 @@ onUnmounted(stop)
           v-for="t in tabs"
           :key="t.value"
           role="tab"
-          :aria-selected="state.tab === t.value"
+          :aria-selected="tab === t.value"
           :icon="t.icon"
           :label="t.label"
           :title="t.title"
-          :variant="state.tab === t.value ? 'soft' : 'ghost'"
-          :color="state.tab === t.value ? 'primary' : 'neutral'"
+          :variant="tab === t.value ? 'soft' : 'ghost'"
+          :color="tab === t.value ? 'primary' : 'neutral'"
           size="xs"
-          @click="state.tab = t.value"
+          @click="tab = t.value"
         />
       </div>
       <USelect
@@ -302,7 +309,7 @@ onUnmounted(stop)
         title="The firewall whose logs show"
         @update:model-value="setFirewall"
       />
-      <SearchInput v-model="filter" :placeholder="placeholders[state.tab]" size="xs" class="w-56" />
+      <SearchInput v-model="filter" :placeholder="placeholders[tab]" size="xs" class="w-56" />
       <span v-if="filter" class="text-xs text-muted">{{ shown.length }} of {{ total }}</span>
       <UTooltip v-if="state.error" :text="state.error">
         <UBadge color="error" variant="subtle" size="sm" label="agent unreachable" />
@@ -323,7 +330,7 @@ onUnmounted(stop)
           color="neutral"
           size="xs"
           title="Clear"
-          @click="clear"
+          @click="clear(tab)"
         />
         <UButton
           v-if="!embedded"
@@ -337,7 +344,7 @@ onUnmounted(stop)
       </div>
     </div>
     <div
-      v-if="state.tab === 'packets'"
+      v-if="tab === 'packets'"
       ref="body"
       class="min-h-0 flex-1 overflow-auto font-mono text-xs [overflow-anchor:none]"
     >
@@ -390,7 +397,7 @@ onUnmounted(stop)
       </table>
     </div>
     <div
-      v-else-if="state.tab === 'dns'"
+      v-else-if="tab === 'dns'"
       ref="body"
       class="min-h-0 flex-1 overflow-auto font-mono text-xs [overflow-anchor:none]"
     >
@@ -435,7 +442,7 @@ onUnmounted(stop)
       </table>
     </div>
     <div
-      v-else-if="state.tab === 'ids'"
+      v-else-if="tab === 'ids'"
       ref="body"
       class="min-h-0 flex-1 overflow-auto font-mono text-xs [overflow-anchor:none]"
     >
@@ -484,7 +491,7 @@ onUnmounted(stop)
       </table>
     </div>
     <div
-      v-else-if="state.tab === 'events'"
+      v-else-if="tab === 'events'"
       ref="body"
       class="min-h-0 flex-1 overflow-auto font-mono text-xs [overflow-anchor:none]"
     >

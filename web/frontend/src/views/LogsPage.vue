@@ -3,7 +3,7 @@
 
 <!-- Notifications → Logs: the log panel's logs (the agent's log, logged
      packets, DNS queries, IDS alerts and events) as a page, each with its
-     filter. It shares the bottom panel's lines and tab. -->
+     filter. It shares the bottom panel's lines, with a tab of its own. -->
 <script setup>
 import AppLogPanel from '@/layout/AppLogPanel.vue'
 </script>

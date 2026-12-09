@@ -36,12 +36,15 @@ function save(key, value) {
 // A tab's entries and the id to poll after.
 const feed = () => ({ lines: [], after: 0 })
 
+const TABS = ['log', 'packets', 'dns', 'ids', 'events']
+const loadTab = (key) => (TABS.includes(load(key, 'log')) ? load(key, 'log') : 'log')
+
 const state = reactive({
   open: load('logPanel.open', false),
   height: load('logPanel.height', 240),
-  tab: ['packets', 'dns', 'ids', 'events'].includes(load('logPanel.tab', 'log'))
-    ? load('logPanel.tab', 'log')
-    : 'log',
+  tab: loadTab('logPanel.tab'),
+  // Notifications → Logs has its own tab, apart from the bottom panel's.
+  pageTab: loadTab('logPanel.pageTab'),
   log: feed(),
   packets: feed(),
   dns: feed(),
@@ -74,9 +77,16 @@ const fetchers = {
 
 let timer = null
 let running = false
-// users counts the panels shown (the bottom one, Notifications → Logs):
-// polling stops when the last one goes.
-let users = 0
+// The panels shown (the bottom one, 'panel'; Notifications → Logs, 'page')
+// and how many of each: the tabs they show are polled, and polling stops
+// when the last one goes.
+const users = { panel: 0, page: 0 }
+const shownTabs = () => [
+  ...new Set([
+    ...(users.panel ? [state.tab] : []),
+    ...(users.page ? [state.pageTab] : []),
+  ]),
+]
 let polling = 0 // generation, so a tab switch drops an answer in flight
 
 watch(
@@ -84,9 +94,13 @@ watch(
   (v) => save('logPanel.open', v),
 )
 watch(
-  () => state.tab,
-  (v) => {
-    save('logPanel.tab', v)
+  () => state.pageTab,
+  (v) => save('logPanel.pageTab', v),
+)
+watch(
+  () => [state.tab, state.pageTab],
+  () => {
+    save('logPanel.tab', state.tab)
     // Catch up with the tab now rather than at the next poll.
     if (running) {
       clearTimeout(timer)
@@ -99,22 +113,24 @@ async function poll() {
   timer = null
   if (!running) return
   const gen = ++polling
-  const f = state[state.tab]
   let delay = POLL_MS
-  try {
-    const res = await fetchers[state.tab](f.after)
-    if (gen !== polling) return
-    state.error = null
-    const entries = res.entries ?? []
-    if (entries.length) {
-      f.lines.push(...entries)
-      if (f.lines.length > MAX_LINES) f.lines.splice(0, f.lines.length - MAX_LINES)
-      f.after = entries.at(-1).id
+  for (const tab of shownTabs()) {
+    const f = state[tab]
+    try {
+      const res = await fetchers[tab](f.after)
+      if (gen !== polling) return
+      state.error = null
+      const entries = res.entries ?? []
+      if (entries.length) {
+        f.lines.push(...entries)
+        if (f.lines.length > MAX_LINES) f.lines.splice(0, f.lines.length - MAX_LINES)
+        f.after = entries.at(-1).id
+      }
+    } catch (err) {
+      if (gen !== polling) return
+      state.error = errMsg(err)
+      delay = RETRY_MS
     }
-  } catch (err) {
-    if (gen !== polling) return
-    state.error = errMsg(err)
-    delay = RETRY_MS
   }
   if (running) timer = setTimeout(poll, delay)
 }
@@ -148,7 +164,7 @@ export function useLogPanel() {
     note,
     toggle: () => (state.open = !state.open),
     close: () => (state.open = false),
-    clear: () => (state[state.tab].lines = []),
+    clear: (tab = state.tab) => (state[tab].lines = []),
     // Another firewall's logs start over; the GUI's own messages stay.
     setFirewall(id) {
       if (id === state.firewallId) return
@@ -169,15 +185,20 @@ export function useLogPanel() {
       state.height = Math.min(maxHeight(), Math.max(MIN_HEIGHT, Math.round(h)))
       if (persist) save('logPanel.height', state.height)
     },
-    start() {
-      users++
-      if (running) return
+    start(kind = 'panel') {
+      users[kind]++
+      if (running) {
+        // A tab newly shown is caught up with now.
+        clearTimeout(timer)
+        poll()
+        return
+      }
       running = true
       poll()
     },
-    stop() {
-      users = Math.max(0, users - 1)
-      if (users > 0) return
+    stop(kind = 'panel') {
+      users[kind] = Math.max(0, users[kind] - 1)
+      if (users.panel + users.page > 0) return
       running = false
       clearTimeout(timer)
       timer = null
