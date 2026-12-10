@@ -88,7 +88,7 @@ func (s *Server) handleOpenVPNClientConfig(c *echo.Context) error {
 	if err != nil {
 		return agentError(c, err)
 	}
-	ca, err := ag.OpenVPNCA(c.Request().Context(), inst.Name)
+	ca, err := ag.OpenVPNCA(c.Request().Context(), inst.Name, ifc.Name)
 	if err != nil {
 		return errJSON(c, http.StatusBadRequest, "the server's certificate: "+err.Error()+" (commit first, and wait for the certificate)")
 	}

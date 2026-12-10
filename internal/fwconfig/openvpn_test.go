@@ -115,11 +115,13 @@ func TestValidateOpenVPN(t *testing.T) {
 		{"small v4", func(d *Document) { ovpn(d).Addresses = []string{"10.8.0.1/31"} }, "the IPv4 prefix must be /16 to /30"},
 		{"small v6", func(d *Document) { ovpn(d).Addresses = []string{"fd00:8::1/120"} }, "the IPv6 prefix must be /112 or shorter"},
 		{"delegated", func(d *Document) { ovpn(d).Addresses = []string{"<eth0>:8::1/64"} }, "no delegated address"},
-		{"two servers", func(d *Document) {
+		{"two servers on one port", func(d *Document) {
 			o := *ovpn(d)
-			o.Name, o.Addresses = "ovpn1", []string{"10.9.0.1/24"}
+			x := *o.OpenVPN
+			x.Mode, x.TCPAddresses = OpenVPNUDP, nil
+			o.Name, o.Addresses, o.OpenVPN = "ovpn1", []string{"10.7.0.1/24"}, &x
 			d.Instances[0].Interfaces = append(d.Instances[0].Interfaces, o)
-		}, "at most one OpenVPN interface"},
+		}, "both listen on port"},
 		{"no tcp addresses", func(d *Document) { ovpn(d).OpenVPN.TCPAddresses = nil }, "the adaptive mode needs the TCP tunnel's addresses"},
 		{"tcp addresses in udp mode", func(d *Document) { ovpn(d).OpenVPN.Mode = OpenVPNUDP }, "TCP tunnel addresses are for the adaptive mode"},
 		{"tcp overlaps udp", func(d *Document) { ovpn(d).OpenVPN.TCPAddresses = []string{"10.8.0.129/25"} }, "overlaps the UDP tunnel's 10.8.0.1/24"},
@@ -166,6 +168,48 @@ func TestCheckOpenVPNAddresses(t *testing.T) {
 	} {
 		if got := CheckOpenVPNAddresses(c.mode, c.addrs, c.tcp); (len(got) == 0) != c.ok {
 			t.Errorf("%s %v %v: %v", c.mode, c.addrs, c.tcp, got)
+		}
+	}
+}
+
+func TestTwoOpenVPNServers(t *testing.T) {
+	d := SampleDocument()
+	in := &d.Instances[0]
+	o := *in.Interface("ovpn0")
+	x := *o.OpenVPN
+	x.Mode, x.TCPAddresses, x.Port = OpenVPNUDP, nil, 1195
+	o.Name, o.Addresses, o.OpenVPN = "ovpn1", []string{"10.7.0.1/24"}, &x
+	in.Interfaces = append(in.Interfaces, o)
+	if err := d.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	exp := d.Expand()
+	ein := &exp.Instances[0]
+	if n := len(ein.OpenVPNServers()); n != 2 {
+		t.Fatalf("%d servers", n)
+	}
+	var devs []string
+	for _, ifc := range ein.OpenVPNDevices() {
+		devs = append(devs, ifc.Name)
+	}
+	if got := strings.Join(devs, " "); got != "ovpn0 ovpn1 ovt-ovpn0" && got != "ovpn0 ovt-ovpn0 ovpn1" {
+		t.Errorf("devices %s", got)
+	}
+}
+
+func TestOpenVPNListenConflict(t *testing.T) {
+	for _, c := range []struct {
+		a, b OpenVPN
+		want bool
+	}{
+		{OpenVPN{Mode: OpenVPNAdaptive, Port: 1194}, OpenVPN{Mode: OpenVPNUDP, Port: 1194}, true},
+		{OpenVPN{Mode: OpenVPNTCP, Port: 1194}, OpenVPN{Mode: OpenVPNUDP, Port: 1194}, false},
+		{OpenVPN{Mode: OpenVPNUDP, Port: 1194}, OpenVPN{Mode: OpenVPNUDP, Port: 1195}, false},
+		{OpenVPN{Mode: OpenVPNUDP, Port: 1194, Listen: "eth0"}, OpenVPN{Mode: OpenVPNUDP, Port: 1194, Listen: "eth1"}, false},
+		{OpenVPN{Mode: OpenVPNUDP, Port: 1194, Listen: "eth0"}, OpenVPN{Mode: OpenVPNUDP, Port: 1194}, true},
+	} {
+		if got := OpenVPNListenConflict(&c.a, &c.b); got != c.want {
+			t.Errorf("%+v %+v: %v", c.a, c.b, got)
 		}
 	}
 }

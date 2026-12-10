@@ -194,8 +194,18 @@ func (a *Agent) routes() *http.ServeMux {
 		after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
 		writeJSONResponse(w, http.StatusOK, a.DirectoryLogins(after))
 	})
+	// Without the interface: the instance's first server (portitor-config
+	// before several servers).
 	mux.HandleFunc("GET /v1/openvpn/{instance}/ca", func(w http.ResponseWriter, r *http.Request) {
-		ca, err := a.OpenVPNCA(r.PathValue("instance"))
+		ca, err := a.OpenVPNCA(r.PathValue("instance"), "")
+		if err != nil {
+			writeError(w, http.StatusNotFound, err)
+			return
+		}
+		writeJSONResponse(w, http.StatusOK, ca)
+	})
+	mux.HandleFunc("GET /v1/openvpn/{instance}/{interface}/ca", func(w http.ResponseWriter, r *http.Request) {
+		ca, err := a.OpenVPNCA(r.PathValue("instance"), r.PathValue("interface"))
 		if err != nil {
 			writeError(w, http.StatusNotFound, err)
 			return

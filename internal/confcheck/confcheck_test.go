@@ -234,7 +234,7 @@ func TestServiceHooks(t *testing.T) {
 		t.Errorf("checks: %v", errs)
 	}
 	for what, c := range map[string]struct{ at, body, want string }{
-		"a second OpenVPN": {"virtual-firewall=lab/interface=ovpn1", `{"type": "openvpn", "addresses": ["10.9.0.1/24"]}`, "one OpenVPN"},
+		"a second OpenVPN on the same port":            {"virtual-firewall=lab", `{"interface": [{"name": "ovpn1", "type": "openvpn", "addresses": ["10.7.0.1/24"]}], "vpn": {"openvpn": [{"interface": "ovpn1", "mode": "udp"}]}}`, "listens on port"},
 		"the firewall's SOA name in a VF that uses it": {"virtual-firewall=lab/dns-server/soa-template=fw-std", `{"mname": "ns.lab.example", "rname": "h.lab.example"}`, "used here too"},
 		"SNMP with no way in":                          {"virtual-firewall=lab", `{"snmp": {"enabled": true}}`, "community"},
 		"a TSIG key, no secret":                        {"virtual-firewall=lab/dns-update=up", `{"interface": "eth1", "server": "192.0.2.53", "zone": "example.com", "tsig-name": "k"}`, "secret"},

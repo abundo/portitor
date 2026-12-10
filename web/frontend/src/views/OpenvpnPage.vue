@@ -1,8 +1,9 @@
 <!-- SPDX-FileCopyrightText: 2026 The Portitor contributors -->
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
-<!-- OpenVPN: the virtual firewall's OpenVPN server (an interface of kind
-     openvpn), its connected clients, and client configs. Users log in with
+<!-- OpenVPN: the virtual firewall's OpenVPN servers (interfaces of kind
+     openvpn, one picked at a time), their connected clients, and client
+     configs. Users log in with
      their password, as to the GUI: the directory's (Admin → Directory), and
      with two-factor login on a code from their authenticator app. -->
 <script setup>
@@ -28,11 +29,11 @@ import {
 import { errMsg } from '@/api/http'
 import { withLabel } from '@/composables/useInstanceRefs'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
-import { usePageForm } from '@/composables/useFormGuard'
+import { confirmDiscard, useFormGuard, usePageForm } from '@/composables/useFormGuard'
 import { useAuthStore } from '@/stores/auth'
 import { useInstanceStore } from '@/stores/instances'
 import { bytes } from '@/utils/bytes'
-import { inlineField } from '@/utils/form'
+import { inlineField, wideModal } from '@/utils/form'
 import { useSearch, valuesText } from '@/utils/search'
 import { ago, datetime } from '@/utils/time'
 
@@ -52,8 +53,17 @@ const tab = computed({
   set: (v) => router.replace({ query: { ...route.query, tab: v === 'info' ? undefined : v } }),
 })
 
-// ----- The server: the instance's interface of kind openvpn.
-const server = ref(null)
+// ----- The servers: the instance's interfaces of kind openvpn; the page
+// shows the one picked (selectedName).
+const servers = ref([])
+const selectedName = ref(null)
+const server = computed(() => servers.value.find((s) => s.name === selectedName.value) ?? null)
+const serverItems = computed(() =>
+  servers.value.map((s) => ({
+    label: withLabel(s.label, s.name) + (s.enabled ? '' : ' (disabled)'),
+    value: s.name,
+  })),
+)
 const ifaceRows = ref([])
 const certs = ref([])
 const roles = ref([])
@@ -86,10 +96,10 @@ const NONE = 0 // no certificate or role: the leaf unset
 const interfaces = vfApi('interface')
 const OFF = 'off' // no two-factor login, '' in the configuration (a select item can't be '')
 
-async function load() {
+async function load(select) {
   const id = store.currentName
   if (!id) return
-  const [ifs, servers, cs] = await Promise.all([
+  const [ifs, list, cs] = await Promise.all([
     interfaces.list(),
     vpnInterfaces('openvpn'),
     certificatesOf(() => id).list(),
@@ -98,7 +108,13 @@ async function load() {
   certs.value = cs.filter((c) => !c.is_ca)
   // The roles are a global admin's to see.
   roles.value = auth.isAdmin ? await api.roles().catch(() => []) : []
-  server.value = servers[0] ?? null
+  servers.value = list
+  if (select) selectedName.value = select
+  if (!list.some((s) => s.name === selectedName.value)) selectedName.value = list[0]?.name ?? null
+  fillForm()
+}
+// fillForm puts the picked server's settings in the form.
+function fillForm() {
   for (const k of keys) delete form[k]
   if (server.value) {
     for (const k of keys) form[k] = JSON.parse(JSON.stringify(server.value[k] ?? null))
@@ -112,7 +128,37 @@ async function load() {
   }
   pageForm.mark()
 }
-watch(() => store.currentName, load, { immediate: true })
+watch(
+  () => store.currentName,
+  () => load(),
+  { immediate: true },
+)
+// Another server: its settings, once the changes to this one are saved or
+// discarded.
+async function pick(name) {
+  if (name === selectedName.value) return
+  if (!(await confirmDiscard())) return
+  selectedName.value = name
+  fillForm()
+}
+
+// What a new server takes: the first free name, port and tunnel prefixes
+// (10.8/10.9 for the first, 10.10/10.11 for the next, ...).
+function nextFree() {
+  const names = new Set(ifaceRows.value.map((i) => i.name))
+  let n = 0
+  while (names.has(`ovpn${n}`)) n++
+  const ports = new Set(servers.value.map((s) => s.ovpn_port))
+  let port = 1194
+  while (ports.has(port)) port++
+  const used = ifaceRows.value
+    .flatMap((i) => [...(i.addresses ?? [])])
+    .concat(servers.value.flatMap((s) => s.ovpn_tcp_addresses ?? []))
+    .map((a) => a.split('.').slice(0, 2).join('.'))
+  let b = 8
+  while (used.includes(`10.${b}`) || used.includes(`10.${b + 1}`)) b += 2
+  return { name: `ovpn${n}`, port, address: `10.${b}.0.1/24`, tcp_address: `10.${b + 1}.0.1/24` }
+}
 
 const modeItems = [
   { label: 'Adaptive: UDP, and TCP where UDP is blocked', value: 'adaptive' },
@@ -144,24 +190,86 @@ const listenItems = computed(() =>
     .map((i) => ({ label: withLabel(i.label, i.name), value: i.name })),
 )
 
-async function create() {
-  saving.value = true
+// ----- New VPN: the remote-access server, set up in one dialog. Users dial
+// in with their GUI password; the clients get addresses of the tunnel prefixes.
+const newOpen = ref(false)
+const newSaving = ref(false)
+const newForm = reactive({})
+const newGuard = useFormGuard(newForm, newOpen)
+async function openNewVPN() {
+  if (!(await confirmDiscard())) return
+  const free = nextFree()
+  Object.assign(newForm, {
+    name: free.name,
+    label: '',
+    mode: 'adaptive',
+    port: free.port,
+    address: free.address,
+    tcp_address: free.tcp_address,
+    certificate: certs.value[0]?.name ?? NONE,
+    host: '',
+    redirect_gateway: false,
+    routes: [],
+    dns: [],
+  })
+  newOpen.value = true
+}
+async function saveNewVPN() {
+  newSaving.value = true
+  const f = newForm
+  const hasCert = f.certificate !== NONE
   try {
-    await saveVPNInterface('openvpn', 'ovpn0', {
+    await saveVPNInterface('openvpn', f.name, {
+      type: 'openvpn',
+      enabled: hasCert,
+      label: f.label || 'Remote access',
+      ipv4_mode: 'static',
+      addresses: [f.address],
+      ovpn_tcp_addresses: f.mode === 'adaptive' ? [f.tcp_address] : [],
+      ovpn_mode: f.mode,
+      ovpn_port: Number(f.port) || 1194,
+      ...(hasCert ? { ovpn_certificate: f.certificate } : {}),
+      ovpn_host: f.host,
+      ovpn_redirect_gateway: f.redirect_gateway,
+      ovpn_routes: [...f.routes],
+      ovpn_dns: [...f.dns],
+    })
+    newOpen.value = false
+    toast.add({
+      title: `Created ${f.name}`,
+      description:
+        (hasCert ? '' : 'Choose its certificate and enable it on the OpenVPN config tab. ') +
+        `Allow the clients' traffic with firewall rules on ${f.name}, commit, then hand out the client config.`,
+      color: 'success',
+    })
+    await load(f.name)
+  } catch (err) {
+    toast.add({ title: errMsg(err, 'Create failed'), color: 'error' })
+  } finally {
+    newSaving.value = false
+  }
+}
+
+// A server with the defaults, disabled, to fill in on this tab.
+async function createBlank() {
+  if (!(await confirmDiscard())) return
+  saving.value = true
+  const free = nextFree()
+  try {
+    await saveVPNInterface('openvpn', free.name, {
       type: 'openvpn',
       enabled: false,
       ipv4_mode: 'static',
-      addresses: ['10.8.0.1/24'],
-      ovpn_tcp_addresses: ['10.9.0.1/24'],
+      addresses: [free.address],
+      ovpn_tcp_addresses: [free.tcp_address],
       ovpn_mode: 'adaptive',
-      ovpn_port: 1194,
+      ovpn_port: free.port,
     })
     toast.add({
-      title: 'OpenVPN interface ovpn0 added; choose its certificate and enable it.',
+      title: `OpenVPN interface ${free.name} added; choose its certificate and enable it.`,
       color: 'success',
     })
-    await load()
-    tab.value = 'config'
+    await load(free.name)
   } catch (err) {
     toast.add({ title: errMsg(err), color: 'error' })
   } finally {
@@ -179,7 +287,7 @@ async function save() {
     // Merged: the form holds the server's leaves, not the interface's all.
     await saveVPNInterface('openvpn', server.value.name, body)
     toast.add({ title: 'OpenVPN saved; commit to apply it.', color: 'success' })
-    await load()
+    await load(server.value.name)
   } catch (err) {
     toast.add({ title: errMsg(err), color: 'error' })
   } finally {
@@ -203,7 +311,9 @@ async function loadStatus() {
 const auto = useAutoRefresh(loadStatus, { seconds: 10, active: () => tab.value === 'info' })
 
 const processes = computed(() =>
-  (status.value.servers ?? []).filter((s) => s.instance === store.current?.name),
+  (status.value.servers ?? []).filter(
+    (s) => s.instance === store.current?.name && s.interface === server.value?.name,
+  ),
 )
 const clients = computed(() =>
   processes.value.flatMap((p) => (p.clients ?? []).map((c) => ({ ...c, proto: p.proto }))),
@@ -284,13 +394,22 @@ function downloadConfig() {
             <UAlert
               icon="i-lucide-shield-check"
               title="No OpenVPN server in this virtual firewall"
-              description="Add one on the OpenVPN config tab."
+              description="Create one on the OpenVPN config tab."
             />
           </div>
           <template v-else>
             <div class="card space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-3">
-                <div class="text-lg font-semibold">OpenVPN server</div>
+                <div class="flex items-center gap-2">
+                  <div class="text-lg font-semibold">OpenVPN server</div>
+                  <USelect
+                    v-if="servers.length > 1"
+                    :model-value="selectedName"
+                    :items="serverItems"
+                    class="w-56"
+                    @update:model-value="pick"
+                  />
+                </div>
                 <div class="flex gap-2">
                   <UButton
                     v-if="auth.canEdit"
@@ -363,20 +482,49 @@ function downloadConfig() {
       </template>
 
       <template #config>
-        <div class="pt-2">
+        <div class="space-y-4 pt-2">
+          <div v-if="server" class="card flex flex-wrap items-center gap-2">
+            <span class="text-sm text-muted">Server</span>
+            <USelect
+              :model-value="selectedName"
+              :items="serverItems"
+              class="w-56"
+              @update:model-value="pick"
+            />
+            <template v-if="auth.canEdit">
+              <UButton
+                class="ml-auto"
+                icon="i-lucide-plus"
+                label="New remote-access VPN"
+                @click="openNewVPN"
+              />
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-plus"
+                label="New VPN (blank)"
+                :loading="saving"
+                @click="createBlank"
+              />
+            </template>
+          </div>
           <div v-if="!server" class="card space-y-3">
             <UAlert
               icon="i-lucide-shield-check"
               title="No OpenVPN server in this virtual firewall"
-              description="1. Add an interface ovpn0 with the tunnel addresses (adaptive mode: one prefix for UDP clients, one for TCP). 2. Pick its certificate and enable it. 3. Allow its traffic with firewall rules on ovpn0."
+              description="Create a remote-access VPN: users dial in with their name and password."
             />
-            <UButton
-              v-if="auth.canEdit"
-              icon="i-lucide-plus"
-              label="Add OpenVPN server"
-              :loading="saving"
-              @click="create"
-            />
+            <div v-if="auth.canEdit" class="flex flex-wrap gap-2">
+              <UButton icon="i-lucide-plus" label="New remote-access VPN" @click="openNewVPN" />
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-plus"
+                label="New VPN (blank)"
+                :loading="saving"
+                @click="createBlank"
+              />
+            </div>
           </div>
           <div v-else class="card">
             <form @submit.prevent="save">
@@ -555,6 +703,98 @@ function downloadConfig() {
         </div>
       </template>
     </UTabs>
+
+    <UModal
+      :open="newOpen"
+      title="New OpenVPN remote-access VPN"
+      :ui="wideModal"
+      :dismissible="false"
+      @update:open="newGuard.onUpdateOpen"
+    >
+      <template #body>
+        <form id="ovpn-new-form" class="space-y-3" @submit.prevent="saveNewVPN">
+          <p class="text-sm text-muted">
+            Phones and laptops dial in to this firewall. Users log in with their name and password,
+            as to the GUI.
+          </p>
+          <UFormField :ui="inlineField" label="Interface name" required>
+            <UInput v-model="newForm.name" class="w-40 font-mono" required />
+          </UFormField>
+          <UFormField :ui="inlineField" label="Label">
+            <UInput v-model="newForm.label" class="w-full" placeholder="Remote access" />
+          </UFormField>
+          <UFormField :ui="inlineField" label="Mode">
+            <USelect v-model="newForm.mode" :items="modeItems" class="w-full" />
+          </UFormField>
+          <UFormField
+            :ui="inlineField"
+            label="Port"
+            help="The port clients connect to; opened automatically."
+          >
+            <UInput v-model.number="newForm.port" type="number" class="w-40" />
+          </UFormField>
+          <UFormField
+            :ui="inlineField"
+            :label="newForm.mode === 'adaptive' ? 'UDP tunnel address' : 'Tunnel address'"
+            help="This firewall's address in the tunnel; clients get the free addresses of its prefix."
+            required
+          >
+            <UInput v-model="newForm.address" class="w-56 font-mono" required />
+          </UFormField>
+          <UFormField
+            v-if="newForm.mode === 'adaptive'"
+            :ui="inlineField"
+            label="TCP tunnel address"
+            help="The same for clients that connect over TCP; another prefix."
+            required
+          >
+            <UInput v-model="newForm.tcp_address" class="w-56 font-mono" required />
+          </UFormField>
+          <UFormField
+            :ui="inlineField"
+            label="Certificate"
+            help="The server's, from Certificates. None: the server is created disabled until you choose one."
+          >
+            <USelect v-model="newForm.certificate" :items="certItems" class="w-full" />
+          </UFormField>
+          <UFormField
+            :ui="inlineField"
+            label="Public host"
+            help="The name or address clients connect to; empty: the certificate's name."
+          >
+            <UInput v-model="newForm.host" class="w-full font-mono" placeholder="vpn.example.com" />
+          </UFormField>
+          <UFormField
+            :ui="inlineField"
+            label="All traffic through the VPN"
+            help="Clients send everything through the tunnel (default route)."
+          >
+            <USwitch v-model="newForm.redirect_gateway" />
+          </UFormField>
+          <UFormField
+            v-if="!newForm.redirect_gateway"
+            :ui="inlineField"
+            label="Routes"
+            help="The networks clients reach through the tunnel."
+          >
+            <TagsInput
+              v-model="newForm.routes"
+              class="w-full font-mono"
+              placeholder="192.168.1.0/24"
+            />
+          </UFormField>
+          <UFormField :ui="inlineField" label="DNS servers" help="Given to the clients. Optional.">
+            <TagsInput v-model="newForm.dns" class="w-full font-mono" placeholder="10.8.0.1" />
+          </UFormField>
+        </form>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="newGuard.close">Cancel</UButton>
+          <UButton type="submit" form="ovpn-new-form" :loading="newSaving">Create</UButton>
+        </div>
+      </template>
+    </UModal>
 
     <UModal
       v-model:open="cfgOpen"

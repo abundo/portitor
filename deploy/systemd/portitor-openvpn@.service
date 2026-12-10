@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 The Portitor contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# One OpenVPN process (one server's protocol) of a Portitor virtual firewall,
+# %i being <instance>-<device>, inside the instance's network namespace, on
+# the tun device the agent made there. portitor-agent answers its logins
+# through the management socket. Started and restarted by portitor-agent; do
+# not enable by hand.
+#
+# The unit's name can't give systemd the instance alone, so the agent writes a
+# drop-in (/run/systemd/system/portitor-openvpn@%i.service.d/portitor.conf)
+# with the ExecStart and the instance's own directories. Without it the unit
+# has no ExecStart and does not start.
+[Unit]
+Description=OpenVPN %i for Portitor
+After=portitor-agent.service
+PartOf=portitor-agent.service
+
+[Service]
+Type=simple
+# Also while the certificate is being got: it starts once the file is there.
+Restart=on-failure
+RestartSec=5
+LimitNPROC=10
+RuntimeDirectory=portitor
+RuntimeDirectoryPreserve=yes
+# Multitenancy: an instance's daemon sees only its own files and processes.
+# The other instances' config and state are hidden (the drop-in binds its
+# own back), the rest of the system is read-only, and it gets its own /tmp,
+# IPC and PID namespaces. netns-exec drops CAP_SYS_ADMIN and the like, so it
+# can't enter another instance's network namespace.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateIPC=yes
+PrivatePIDs=yes
+# The tun device, and the pseudo devices.
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectProc=invisible
+TemporaryFileSystem=/etc/portitor /var/lib/portitor
+ReadWritePaths=/run/portitor
+# The management sockets, which the agent alone opens: only the instance's
+# own directory (the drop-in's BindPaths), made by the agent, root's.
+TemporaryFileSystem=/run/portitor/openvpn

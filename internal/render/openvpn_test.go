@@ -27,7 +27,7 @@ func TestOpenVPNConf(t *testing.T) {
 		"explicit-exit-notify 1\n",
 		"cert /var/lib/portitor/certificates/main/www/fullchain.pem\nkey /var/lib/portitor/certificates/main/www/privkey.pem\n",
 		"verify-client-cert none\nusername-as-common-name\n",
-		"management /run/portitor/openvpn/main/udp.sock unix\nmanagement-client-auth\n",
+		"management /run/portitor/openvpn/main/ovpn0.sock unix\nmanagement-client-auth\n",
 		"<tls-crypt>\n" + fwconfig.SampleTLSCrypt + "</tls-crypt>\n",
 	} {
 		if !strings.Contains(udp, want) {
@@ -40,7 +40,7 @@ func TestOpenVPNConf(t *testing.T) {
 		"ifconfig 10.9.0.1 255.255.255.0\nifconfig-pool 10.9.0.2 10.9.0.254 255.255.255.0\n",
 		"ifconfig-ipv6-pool fd00:9::2/64\n",
 		"push \"route 10.8.0.0 255.255.255.0\"\npush \"route-ipv6 fd00:8::/64\"\n",
-		"management /run/portitor/openvpn/main/tcp.sock unix\n",
+		"management /run/portitor/openvpn/main/ovt-ovpn0.sock unix\n",
 	} {
 		if !strings.Contains(tcp, want) {
 			t.Errorf("tcp: missing %q in\n%s", want, tcp)
@@ -62,10 +62,28 @@ func TestOpenVPNConf(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := p.Files(in)
-	for _, path := range []string{f.OpenVPNUDP, f.OpenVPNTCP} {
+	for _, path := range []string{f.OpenVPNConf("ovpn0"), f.OpenVPNConf("ovt-ovpn0")} {
 		file := b.File(path)
 		if file == nil || !file.Secret || file.Mode != 0o600 {
 			t.Fatalf("%s: %+v", path, file)
+		}
+	}
+	if !strings.Contains(OpenVPNConf(in, in.Interface("ovt-ovpn0"), p), "management "+f.OpenVPNSocket("ovt-ovpn0")+" unix") {
+		t.Error("TCP device's management socket not its own")
+	}
+	// A virtual firewall's unit gets its paths from the drop-in.
+	if !in.Default {
+		u := DefaultUnits().OpenVPN(in, "ovpn0")
+		di := b.File(p.OpenVPNDropIn(u))
+		if di == nil || !strings.Contains(di.Content, "--config "+f.OpenVPNConf("ovpn0")) ||
+			!strings.Contains(di.Content, "BindPaths="+f.OpenVPNRun) {
+			t.Fatalf("drop-in of %s: %+v", u, di)
+		}
+	} else {
+		for _, file := range b.Files {
+			if strings.HasPrefix(file.Path, p.SystemdRunDir) {
+				t.Errorf("the default instance's OpenVPN gets a drop-in: %s", file.Path)
+			}
 		}
 	}
 	for _, file := range b.Redacted() {
@@ -91,4 +109,38 @@ func grepLines(s, sub string) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+func TestOpenVPNDropIn(t *testing.T) {
+	p := DefaultPaths()
+	in := &fwconfig.Instance{Name: "guest"}
+	u := DefaultUnits().OpenVPN(in, "ovt-ovpn1")
+	if u != "portitor-openvpn@guest-ovt-ovpn1.service" {
+		t.Fatalf("unit %s", u)
+	}
+	if got := p.OpenVPNDropIn(u); got != "/run/systemd/system/portitor-openvpn@guest-ovt-ovpn1.service.d/portitor.conf" {
+		t.Errorf("drop-in path %s", got)
+	}
+	c := OpenVPNDropIn(in, "ovt-ovpn1", p)
+	for _, want := range []string{
+		"ExecStart=/usr/bin/portitor-agent netns-exec --state-dir=/var/lib/portitor guest -- /usr/sbin/openvpn --suppress-timestamps --config /etc/portitor/instances/guest/openvpn/ovt-ovpn1.conf\n",
+		"BindReadOnlyPaths=/etc/portitor/instances/guest\n",
+		"BindReadOnlyPaths=/var/lib/portitor/instances/guest\n",
+		"BindReadOnlyPaths=-/var/lib/portitor/certificates/guest\n",
+		"BindPaths=/run/portitor/openvpn/guest\n",
+	} {
+		if !strings.Contains(c, want) {
+			t.Errorf("missing %q in\n%s", want, c)
+		}
+	}
+	if !Generated([]byte(c)) {
+		t.Error("not marked generated")
+	}
+	if d := DefaultUnits().OpenVPN(&fwconfig.Instance{Name: "main", Default: true}, "ovpn0"); d != "openvpn-server@portitor-ovpn-ovpn0.service" {
+		t.Errorf("default unit %s", d)
+	}
+	f := p.Files(in)
+	if f.OpenVPNConfDevice("ovpn1.conf") != "ovpn1" || f.OpenVPNConfDevice("x.txt") != "" {
+		t.Error("OpenVPNConfDevice")
+	}
 }

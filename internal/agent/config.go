@@ -120,6 +120,7 @@ func (c *Config) applyDefaults() {
 		{&c.Paths.ChronyConf, def.ChronyConf},
 		{&c.Paths.SnmpdConf, def.SnmpdConf},
 		{&c.Paths.OpenVPNDir, def.OpenVPNDir},
+		{&c.Paths.SystemdRunDir, def.SystemdRunDir},
 		{&c.Paths.ConntrackdConf, def.ConntrackdConf},
 		{&c.Paths.RsyslogConf, def.RsyslogConf},
 		{&c.Paths.ResolvConf, def.ResolvConf},
@@ -130,6 +131,7 @@ func (c *Config) applyDefaults() {
 		{&c.Units.DefaultFRR, du.DefaultFRR},
 		{&c.Units.DefaultChrony, du.DefaultChrony},
 		{&c.Units.DefaultSnmpd, du.DefaultSnmpd},
+		{&c.Units.DefaultOpenVPNFmt, du.DefaultOpenVPNFmt},
 		{&c.Units.DefaultOpenVPNUDP, du.DefaultOpenVPNUDP},
 		{&c.Units.DefaultOpenVPNTCP, du.DefaultOpenVPNTCP},
 		{&c.Units.DefaultConntrackd, du.DefaultConntrackd},
@@ -153,6 +155,9 @@ func (c *Config) applyDefaults() {
 	}
 	if c.Units.SnmpdFmt == "" {
 		c.Units.SnmpdFmt = du.SnmpdFmt
+	}
+	if c.Units.OpenVPNFmt == "" {
+		c.Units.OpenVPNFmt = du.OpenVPNFmt
 	}
 	if c.Units.OpenVPNUDPFmt == "" {
 		c.Units.OpenVPNUDPFmt = du.OpenVPNUDPFmt
@@ -186,7 +191,7 @@ func (c *Config) validate() error {
 			return fmt.Errorf("allow_from %q: %w", a, err)
 		}
 	}
-	for _, f := range []string{c.Units.NamedFmt, c.Units.DHCPDFmt, c.Units.FRRFmt, c.Units.ChronyFmt, c.Units.SnmpdFmt, c.Units.ConntrackdFmt, c.Units.OpenVPNUDPFmt, c.Units.OpenVPNTCPFmt, c.Units.SuricataFmt, c.Units.SuricataAppFmt, c.Units.StrongSwanFmt} {
+	for _, f := range []string{c.Units.NamedFmt, c.Units.DHCPDFmt, c.Units.FRRFmt, c.Units.ChronyFmt, c.Units.SnmpdFmt, c.Units.ConntrackdFmt, c.Units.OpenVPNFmt, c.Units.DefaultOpenVPNFmt, c.Units.OpenVPNUDPFmt, c.Units.OpenVPNTCPFmt, c.Units.SuricataFmt, c.Units.SuricataAppFmt, c.Units.StrongSwanFmt} {
 		if strings.Count(f, "%s") != 1 {
 			return fmt.Errorf("unit %q must contain exactly one %%s", f)
 		}

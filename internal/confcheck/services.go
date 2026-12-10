@@ -6,6 +6,7 @@ package confcheck
 import (
 	"encoding/base64"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/abundo/portitor/internal/datastore"
@@ -363,14 +364,22 @@ func checkOpenVPN(c *Ctx, i *datastore.Node) []error {
 	if i.Leaf("ipv4-mode") == fwconfig.ModeDHCP {
 		errs = append(errs, fail("OpenVPN interfaces have static addresses"))
 	}
-	for _, o := range in.Lists["interface"] {
-		if o != i && o.Leaf("type") == fwconfig.KindOpenVPN {
-			errs = append(errs, fail("a virtual firewall has one OpenVPN interface; %s is it", o.Leaf("name")))
-		}
-	}
 	o := vpnOf(i, fwconfig.KindOpenVPN, false)
 	if o == nil {
 		return append(errs, fail("vpn openvpn %s: missing", name))
+	}
+	// Several servers, each on its own port (or listen interface).
+	listen := func(n *datastore.Node) *fwconfig.OpenVPN {
+		port, _ := strconv.Atoi(n.Leaf("port"))
+		return &fwconfig.OpenVPN{Mode: n.Leaf("mode"), Port: port, Listen: n.Leaf("listen")}
+	}
+	for _, other := range in.Lists["interface"] {
+		if other == i || other.Leaf("type") != fwconfig.KindOpenVPN {
+			continue
+		}
+		if ov := vpnOf(other, fwconfig.KindOpenVPN, false); ov != nil && fwconfig.OpenVPNListenConflict(listen(o), listen(ov)) {
+			errs = append(errs, fail("OpenVPN %s listens on port %s too; choose another port or listen interface", other.Leaf("name"), o.Leaf("port")))
+		}
 	}
 	mode := o.Leaf("mode")
 	var tcp []string

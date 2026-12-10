@@ -162,6 +162,8 @@ AGENT_UNITS = (
     "portitor-chrony@.service",
     "portitor-snmpd@.service",
     "portitor-conntrackd@.service",
+    "portitor-openvpn@.service",
+    # Before several OpenVPN servers per virtual firewall (until 1.2.0).
     "portitor-openvpn-udp@.service",
     "portitor-openvpn-tcp@.service",
     "portitor-suricata@.service",

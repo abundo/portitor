@@ -367,7 +367,8 @@ rows (`confview`) are a view that code reads, never edits.
   their `ifb-<name>` devices (`fwconfig.IFBName`; interface names may not start
   with `ifb-`), and the VRRP macvlan devices (`fwconfig.VRRPDevices`; names may not
   start with `vrrp4-` or `vrrp6-`), the OpenVPN tun devices (an adaptive server's TCP
-  one is `fwconfig.OpenVPNTCPDevice`; names may not start with `ovt-`), the xfrm
+  one is `fwconfig.OpenVPNTCPDevice`; names may not start with `ovt-`) and the drop-ins of the VFs' OpenVPN units
+  (`/run/systemd/system/portitor-openvpn@*.service.d`), the xfrm
   devices of the ipsec interfaces and, through each instance's charon, the XFRM
   state and policies in its namespaces, and the Jool instance `fwconfig.JoolInstance` in
   each namespace, its loop devices (`n64-*`) and the `ip rule`s with protocol 99
@@ -715,8 +716,10 @@ the certificate portitor-config serves, chosen under Settings
   `syslogOutputRules`). The whole journal (`POST /api/agent/journal`) holds every
   instance's logs: global admins only; `GET /api/agent/syslog` is `readsEverything` in `routePolicy`.
 - **OpenVPN** (`fwconfig/openvpn.go`, `render/openvpn.go`, `internal/agent/openvpn.go`,
-  `web/openvpn.go`, VPN → OpenVPN): an interface of kind `openvpn`, at most one per
-  instance, with the server in `ovpn_*` columns (`fwconfig.OpenVPN`). The interface is a
+  `web/openvpn.go`, VPN → OpenVPN): an interface of kind `openvpn`, any number per
+  instance (`Instance.OpenVPNServers`; two may not listen on the same port and
+  protocol on a shared interface, `OpenVPNListenConflict`), with the server in
+  `ovpn_*` columns (`fwconfig.OpenVPN`). The interface is a
   persistent tun device the agent creates and addresses (`ip tuntap`); OpenVPN attaches
   to it (`ifconfig-noexec`, `disable-dco`). One process listens on one protocol, so the
   adaptive mode (the default: UDP, TCP for clients where UDP is blocked) runs two:
@@ -725,12 +728,17 @@ the certificate portitor-config serves, chosen under Settings
   (`OpenVPN.TCPAddresses`, `interfaces.ovpn_tcp_addresses`, apart from the UDP
   tunnel's; `Pools` each device's prefixes, the other's in `Prefixes` pushed as
   routes); `MatchInterfaces` and the auto
-  rules add it to a list naming the interface (`AddOpenVPNDevices`). Units per
-  protocol: the default instance's `openvpn-server@portitor-<proto>` from
-  `/etc/openvpn/server`, a VF's `portitor-openvpn-<proto>@` (two copies of one file,
-  `%j` the protocol). Auto rule `openvpn <name>` on `Listen`. No script runs: the agent
+  rules add it to a list naming the interface (`AddOpenVPNDevices`). A unit, config
+  (`InstanceFiles.OpenVPNConf`) and management socket per device: the default
+  instance's `openvpn-server@portitor-ovpn-<device>` from `/etc/openvpn/server`, a VF's
+  `portitor-openvpn@<instance>-<device>` (instance names have no dash), whose
+  ExecStart and the instance's bind mounts are a drop-in the agent writes in
+  `/run/systemd/system` (`render.OpenVPNDropIn`, a Bundle file; `daemon-reload` when
+  one is new or removed, `applyOpenVPN`), since systemd can't split the unit's name;
+  without it the unit has no ExecStart. The units of before (one per protocol,
+  `Units.OpenVPNLegacy`) are stopped and their configs removed (until 1.2.0). Auto rule `openvpn <name>` on `Listen`. No script runs: the agent
   is the management client (`management-client-auth`, socket
-  `<run_dir>/openvpn/<instance>/<proto>.sock`) and checks each login against
+  `<run_dir>/openvpn/<instance>/<device>.sock`) and checks each login against
   `Users` (all of portitor-config's users: a local one's bcrypt hash, a directory
   one's `LDAP`, with `TwoFactor` their TOTP secret, the code sent with the password
   by the client's `static-challenge` (SCRV1, `splitChallenge`), each step good once; with `ovpn_require_role` the non-members `Denied`, all of them when the
@@ -741,7 +749,7 @@ the certificate portitor-config serves, chosen under Settings
   apply, and restarts OpenVPN when the certificate's files change (`watchCert`). The
   certificate is an instance certificate by name (`confcheck` `checkOpenVPN`), read
   from `Paths.CertificateDir`; the client config's CA is the chain's root
-  (`GET /v1/openvpn/<instance>/ca`). A bundle leaves the required role out (the
+  (`GET /v1/openvpn/<instance>/<interface>/ca`; without the interface the first server's). A bundle leaves the required role out (the
   roles are the installation's).
 - **IPsec** (`fwconfig/ipsec.go`, `render/ipsec.go`, `internal/agent/ipsec.go`,
   `internal/agent/vici.go`, `builder/ipsec.go`, VPN → IPsec; design

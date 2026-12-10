@@ -100,15 +100,16 @@ func OpenVPNTCPDevice(name string) string {
 	return OpenVPNDevicePrefix + hex.EncodeToString(sum[:])[:11]
 }
 
-// OpenVPNServer is the instance's OpenVPN interface (not its TCP device),
-// or nil.
-func (in *Instance) OpenVPNServer() *Interface {
+// OpenVPNServers are the instance's OpenVPN interfaces (not their TCP
+// devices), each a server.
+func (in *Instance) OpenVPNServers() []*Interface {
+	var out []*Interface
 	for i := range in.Interfaces {
 		if ifc := &in.Interfaces[i]; ifc.Kind == KindOpenVPN && ifc.Parent == "" && ifc.OpenVPN != nil {
-			return ifc
+			out = append(out, ifc)
 		}
 	}
-	return nil
+	return out
 }
 
 // OpenVPNDevices are the instance's enabled OpenVPN devices of an expanded
@@ -411,18 +412,32 @@ func (v *validator) openVPNPools(p string, ifc *Interface) {
 	}
 }
 
-// openVPNInstance checks what spans an instance's OpenVPN devices: one
-// server (one UDP and one TCP process) per instance.
+// openVPNInstance checks what spans an instance's OpenVPN servers: two may
+// not listen on the same port and protocol where their listen interfaces
+// overlap (empty is any).
 func (v *validator) openVPNInstance(p string, in *Instance) {
-	servers := 0
-	for _, ifc := range in.Interfaces {
-		if ifc.Kind == KindOpenVPN && ifc.Parent == "" {
-			servers++
+	servers := in.OpenVPNServers()
+	for i, a := range servers {
+		for _, b := range servers[:i] {
+			if OpenVPNListenConflict(a.OpenVPN, b.OpenVPN) {
+				v.addf("%s: OpenVPN %s and %s both listen on port %d", p, b.Name, a.Name, a.OpenVPN.Port)
+			}
 		}
 	}
-	if servers > 1 {
-		v.addf("%s: at most one OpenVPN interface per virtual firewall", p)
+}
+
+// OpenVPNListenConflict says whether two servers would listen on the same
+// port and protocol on a shared interface.
+func OpenVPNListenConflict(a, b *OpenVPN) bool {
+	if a.Port != b.Port || (a.Listen != "" && b.Listen != "" && a.Listen != b.Listen) {
+		return false
 	}
+	for _, x := range a.Protocols() {
+		if slices.Contains(b.Protocols(), x) {
+			return true
+		}
+	}
+	return false
 }
 
 // Protocols are the ones the server listens on.

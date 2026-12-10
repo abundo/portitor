@@ -20,6 +20,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -105,7 +106,7 @@ func TestOpenVPNManager(t *testing.T) {
 	}
 	doc := fwconfig.SampleDocument()
 	cfg := *doc.Instances[0].Interfaces[5].OpenVPN
-	item := openvpnItem{instance: "main", iface: "ovpn0", device: "ovpn0", unit: "openvpn-server@portitor-udp.service", socket: sock,
+	item := openvpnItem{instance: "main", iface: "ovpn0", device: "ovpn0", unit: "openvpn-server@portitor-ovpn-ovpn0.service", socket: sock,
 		certDir: t.TempDir(), cfg: cfg, dir: doc.Directory.Servers}
 	m.Reconcile([]openvpnItem{item})
 	defer m.Stop()
@@ -210,7 +211,7 @@ func TestVPNTwoFactor(t *testing.T) {
 	cfg.TwoFactor = fwconfig.VPNTwoFactorUser
 	cfg.Users = slices.Clone(cfg.Users)
 	cfg.Users[0].TOTP = totp.Encoding.EncodeToString(key) // alice
-	item := openvpnItem{instance: "main", iface: "ovpn0", device: "ovpn0", unit: "openvpn-server@portitor-udp.service", socket: sock,
+	item := openvpnItem{instance: "main", iface: "ovpn0", device: "ovpn0", unit: "openvpn-server@portitor-ovpn-ovpn0.service", socket: sock,
 		certDir: t.TempDir(), cfg: cfg, dir: doc.Directory.Servers}
 	m.Reconcile([]openvpnItem{item})
 	defer m.Stop()
@@ -269,5 +270,51 @@ func TestSplitChallenge(t *testing.T) {
 		if p, code := splitChallenge(c.in); p != c.pass || code != c.code {
 			t.Errorf("%q: %q %q", c.in, p, code)
 		}
+	}
+}
+
+// ctlRunner records the systemctl commands it passes on.
+type ctlRunner struct {
+	Runner
+	mu   sync.Mutex
+	cmds []string
+}
+
+func (r *ctlRunner) RunInput(ctx context.Context, netns string, stdin []byte, name string, args ...string) ([]byte, error) {
+	if name == "systemctl" {
+		r.mu.Lock()
+		r.cmds = append(r.cmds, strings.Join(args, " "))
+		r.mu.Unlock()
+	}
+	return r.Runner.RunInput(ctx, netns, stdin, name, args...)
+}
+
+func (r *ctlRunner) Run(ctx context.Context, netns, name string, args ...string) ([]byte, error) {
+	return r.RunInput(ctx, netns, nil, name, args...)
+}
+
+// Each OpenVPN device runs in a unit of its own; the units of before
+// several servers are stopped.
+func TestApplyOpenVPNUnits(t *testing.T) {
+	a, _ := testAgent(t)
+	r := &ctlRunner{Runner: a.run}
+	a.run = r
+	if _, err := a.Apply(context.Background(), sampleGen(1), 0); err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(r.cmds, "\n")
+	for _, want := range []string{
+		"enable --now openvpn-server@portitor-ovpn-ovpn0.service",
+		"enable --now openvpn-server@portitor-ovpn-ovt-ovpn0.service",
+		"restart openvpn-server@portitor-ovpn-ovpn0.service",
+		"is-enabled portitor-openvpn-udp@guest.service",
+		"list-units --all --plain --no-legend --no-pager openvpn-server@portitor-ovpn-*.service",
+	} {
+		if !strings.Contains(all, want) {
+			t.Errorf("missing %q in\n%s", want, all)
+		}
+	}
+	if strings.Contains(all, "daemon-reload") {
+		t.Error("the default instance's OpenVPN has no drop-in to reload")
 	}
 }

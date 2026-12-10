@@ -300,10 +300,11 @@ func (c *Client) IPsecCA(ctx context.Context, instance, iface string) (*agentapi
 	return &o, c.do(ctx, http.MethodGet, "/v1/ipsec/"+url.PathEscape(instance)+"/"+url.PathEscape(iface)+"/ca", nil, &o)
 }
 
-// OpenVPNCA returns what a client of the instance's OpenVPN server trusts.
-func (c *Client) OpenVPNCA(ctx context.Context, instance string) (*agentapi.OpenVPNCA, error) {
+// OpenVPNCA returns what a client of the instance's OpenVPN server on
+// iface trusts.
+func (c *Client) OpenVPNCA(ctx context.Context, instance, iface string) (*agentapi.OpenVPNCA, error) {
 	var o agentapi.OpenVPNCA
-	return &o, c.do(ctx, http.MethodGet, "/v1/openvpn/"+url.PathEscape(instance)+"/ca", nil, &o)
+	return &o, c.do(ctx, http.MethodGet, "/v1/openvpn/"+url.PathEscape(instance)+"/"+url.PathEscape(iface)+"/ca", nil, &o)
 }
 
 // BFD returns the instances' BFD sessions.

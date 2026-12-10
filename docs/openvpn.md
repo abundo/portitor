@@ -3,8 +3,10 @@
 
 # OpenVPN
 
-Under **VPN → OpenVPN**, each virtual firewall can run an
-[OpenVPN](https://openvpn.net/) server for remote users.
+Under **VPN → OpenVPN**, each virtual firewall can run
+[OpenVPN](https://openvpn.net/) servers for remote users: one is usual, and
+several are possible, each with its own port, tunnel addresses, certificate and
+users (for example staff and contractors).
 
 - Login with user name and password, over IPv4 or IPv6.
 - Any client works: OpenVPN Connect, OpenVPN GUI, Tunnelblick, NetworkManager,
@@ -13,12 +15,15 @@ Under **VPN → OpenVPN**, each virtual firewall can run an
   [directory](directory.md) servers.
 - No client certificates: all users get the same config.
 
-The server is an interface of kind **OpenVPN server** (`ovpn0`): firewall rules,
-interface zones, NAT, DNS and the other services treat it like any interface.
+Each server is an interface of kind **OpenVPN server** (`ovpn0`, `ovpn1`, ...):
+firewall rules, interface zones, NAT, DNS and the other services treat it like
+any interface. Two servers can't listen on the same port and protocol, unless
+they listen on different interfaces.
 
-Changing the server's settings restarts
-OpenVPN, which disconnects the clients for a moment (they reconnect by
-themselves); changing who may log in does not.
+Changing a server's settings restarts
+that server, which disconnects its clients for a moment (they reconnect by
+themselves); the other servers keep running. Changing who may log in restarts
+nothing.
 
 ## Getting started
 
@@ -26,12 +31,16 @@ themselves); changing who may log in does not.
    certificate (Let's Encrypt) for the name clients connect to, e.g.
    `vpn.example.com`, or an imported or generated one. Clients check the server
    by the certificate's **common name**.
-2. Under **VPN → OpenVPN → Configuration**, **Add OpenVPN server**. It is added
-   as `ovpn0`, disabled, with the tunnel address `10.8.0.1/24` (and `10.9.0.1/24`
-   for the TCP clients).
-3. Choose its **certificate**, set the **listen interface** (the WAN), add an IPv6
-   tunnel address if you like (`fd00:8::1/64`), choose who may log in, and enable
-   it.
+2. Under **VPN → OpenVPN → OpenVPN config**, click **New remote-access VPN**.
+   The dialog suggests a name (`ovpn0`), a free port (1194) and free tunnel
+   prefixes (`10.8.0.1/24`, and `10.9.0.1/24` for the TCP clients). Choose the
+   certificate, the name clients connect to, and what they reach (all their
+   traffic, or some networks). The server is created enabled if it has a
+   certificate. **New VPN (blank)** adds a disabled server with those defaults
+   instead, to fill in on the form.
+3. On the form, set the **listen interface** (the WAN), add an IPv6 tunnel
+   address if you like (`fd00:8::1/64`), and choose who may log in. With several
+   servers, pick the one to show in the **Server** list.
 4. Add **firewall rules** for what the clients may reach: forward rules from
    `ovpn0` (or a zone holding it) to the LANs. With **All traffic through the
    tunnel**, add a NAT rule that masquerades `ovpn0`'s traffic out of the WAN.

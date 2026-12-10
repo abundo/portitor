@@ -85,7 +85,7 @@ cmd_install() {
 
 	log "installing portitor-agent on fw"
 	$RT cp build/portitor-agent "$PREFIX-fw:/usr/bin/portitor-agent"
-	for u in portitor-agent.service portitor-named@.service portitor-dhcpd@.service portitor-frr@.service portitor-chrony@.service portitor-snmpd@.service portitor-openvpn-udp@.service portitor-openvpn-tcp@.service portitor-suricata@.service portitor-suricata-app@.service portitor-strongswan@.service; do
+	for u in portitor-agent.service portitor-named@.service portitor-dhcpd@.service portitor-frr@.service portitor-chrony@.service portitor-snmpd@.service portitor-openvpn@.service portitor-openvpn-udp@.service portitor-openvpn-tcp@.service portitor-suricata@.service portitor-suricata-app@.service portitor-strongswan@.service; do
 		$RT cp "deploy/systemd/$u" "$PREFIX-fw:/etc/systemd/system/$u"
 	done
 	ex fw sh -c 'test -e /etc/portitor/agent.token ||

@@ -887,18 +887,6 @@ func (a *Agent) applyServices(ctx context.Context, in *fwconfig.Instance, b *ren
 		}
 	}
 
-	ovpn := map[string]bool{}
-	if s := in.OpenVPNServer(); s != nil && s.Enabled {
-		for _, p := range s.OpenVPN.Protocols() {
-			ovpn[p] = true
-		}
-		if !a.cfg.DryRun {
-			if err := prepareOpenVPN(files); err != nil {
-				return err
-			}
-		}
-	}
-
 	if in.SNMP != nil && !in.Default && !a.cfg.DryRun {
 		// portitor-snmpd@.service mounts the persistent directory (the
 		// engine id SNMPv3 managers know it by), which snmpd writes as
@@ -937,9 +925,6 @@ func (a *Agent) applyServices(ctx context.Context, in *fwconfig.Instance, b *ren
 		{a.cfg.Units.Chrony(in), files.Chrony, in.NTP != nil, "restart"},
 		{a.cfg.Units.Snmpd(in), files.Snmpd, in.SNMP != nil, "restart"},
 		{a.cfg.Units.Conntrackd(in), files.Conntrackd, in.ConntrackSync != nil, "restart"},
-		// OpenVPN's clients reconnect after a restart.
-		{a.cfg.Units.OpenVPN(in, fwconfig.OpenVPNUDP), files.OpenVPNUDP, ovpn[fwconfig.OpenVPNUDP], "restart"},
-		{a.cfg.Units.OpenVPN(in, fwconfig.OpenVPNTCP), files.OpenVPNTCP, ovpn[fwconfig.OpenVPNTCP], "restart"},
 	} {
 		if !svc.on {
 			a.disableService(ctx, in, svc.unit, svc.conf)
@@ -977,11 +962,8 @@ func (a *Agent) applyServices(ctx context.Context, in *fwconfig.Instance, b *ren
 			_ = os.Remove(files.Snmpd)
 		}
 	}
-	// And a stale openvpn.conf its tls-crypt key.
-	for proto, conf := range map[string]string{fwconfig.OpenVPNUDP: files.OpenVPNUDP, fwconfig.OpenVPNTCP: files.OpenVPNTCP} {
-		if c, err := os.ReadFile(conf); err == nil && !ovpn[proto] && render.Generated(c) && !a.cfg.DryRun {
-			_ = os.Remove(conf)
-		}
+	if err := a.applyOpenVPN(ctx, in, files, changed); err != nil {
+		return fmt.Errorf("instance %s: openvpn: %w", in.Name, err)
 	}
 	return a.applyFRR(ctx, in, changed)
 }
@@ -1179,10 +1161,18 @@ func (a *Agent) dnsmgrSync(cfg dnsmgr.ConfigRoot) error {
 	return nil
 }
 
-// stopServices stops a virtual firewall's portitor-*@<instance> units.
+// stopServices stops a virtual firewall's portitor-*@<instance> units,
+// and its OpenVPN processes' with their drop-ins.
 func (a *Agent) stopServices(ctx context.Context, instance string) {
-	for _, u := range a.cfg.Units.All(&fwconfig.Instance{Name: instance}) {
+	in := &fwconfig.Instance{Name: instance}
+	for _, u := range a.cfg.Units.All(in) {
 		a.disable(ctx, u)
+	}
+	for _, u := range a.listUnits(ctx, a.cfg.Units.OpenVPNPattern(in)) {
+		a.disable(ctx, u)
+	}
+	if a.removeOpenVPNDropIns(in, nil) {
+		_, _ = a.run.Run(ctx, "", "systemctl", "daemon-reload")
 	}
 }
 

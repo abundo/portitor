@@ -19,7 +19,7 @@ import (
 
 type openvpnAgent struct{ agentAPI }
 
-func (openvpnAgent) OpenVPNCA(_ context.Context, instance string) (*agentapi.OpenVPNCA, error) {
+func (openvpnAgent) OpenVPNCA(_ context.Context, instance, _ string) (*agentapi.OpenVPNCA, error) {
 	return &agentapi.OpenVPNCA{CA: "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n", CommonName: "vpn.example.com"}, nil
 }
 

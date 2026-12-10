@@ -1125,7 +1125,7 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 	// password logins.
 	for i := range doc.Instances {
 		in := &doc.Instances[i]
-		if in.OpenVPNServer() != nil || slices.ContainsFunc(in.IPsecTunnels(), func(ifc *fwconfig.Interface) bool {
+		if len(in.OpenVPNServers()) > 0 || slices.ContainsFunc(in.IPsecTunnels(), func(ifc *fwconfig.Interface) bool {
 			x := ifc.IPsec.RemoteAccess()
 			return x != nil && x.Password
 		}) {

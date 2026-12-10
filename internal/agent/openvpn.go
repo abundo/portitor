@@ -430,7 +430,7 @@ func (a *Agent) openvpnItems(in *fwconfig.Instance, ns string, dir *fwconfig.Dir
 		}
 		it := openvpnItem{
 			instance: in.Name, netns: ns, iface: iface, device: ifc.Name, cfg: *o,
-			unit: a.cfg.Units.OpenVPN(in, o.Proto), socket: files.OpenVPNSocket(o.Proto),
+			unit: a.cfg.Units.OpenVPN(in, ifc.Name), socket: files.OpenVPNSocket(ifc.Name),
 			certDir: a.cfg.Paths.CertificateDir(in.Name, o.Certificate),
 		}
 		if dir != nil {
@@ -441,10 +441,11 @@ func (a *Agent) openvpnItems(in *fwconfig.Instance, ns string, dir *fwconfig.Dir
 	return out
 }
 
-// OpenVPNCA is what a client of an instance's OpenVPN server needs to
-// trust it: the root of its certificate's chain (the last one when it is
-// self-signed, else the system CA that signed it) and the name to verify.
-func (a *Agent) OpenVPNCA(instance string) (*agentapi.OpenVPNCA, error) {
+// OpenVPNCA is what a client of an instance's OpenVPN server on iface
+// (empty: its first) needs to trust it: the root of its certificate's
+// chain (the last one when it is self-signed, else the system CA that
+// signed it) and the name to verify.
+func (a *Agent) OpenVPNCA(instance, iface string) (*agentapi.OpenVPNCA, error) {
 	a.mu.Lock()
 	doc := a.applied
 	a.mu.Unlock()
@@ -452,10 +453,19 @@ func (a *Agent) OpenVPNCA(instance string) (*agentapi.OpenVPNCA, error) {
 	if doc != nil {
 		in = doc.Instance(instance)
 	}
-	if in == nil || in.OpenVPNServer() == nil {
-		return nil, fmt.Errorf("instance %s has no OpenVPN server", instance)
+	var srv *fwconfig.Interface
+	if in != nil {
+		for _, ifc := range in.OpenVPNServers() {
+			if iface == "" || ifc.Name == iface {
+				srv = ifc
+				break
+			}
+		}
 	}
-	name := in.OpenVPNServer().OpenVPN.Certificate
+	if srv == nil {
+		return nil, fmt.Errorf("instance %s has no OpenVPN server %s", instance, iface)
+	}
+	name := srv.OpenVPN.Certificate
 	chain, err := os.ReadFile(filepath.Join(a.cfg.Paths.CertificateDir(instance, name), acme.FullChainFile))
 	if err != nil {
 		return nil, fmt.Errorf("no certificate %s yet", name)
@@ -505,6 +515,107 @@ func clientCA(chain []byte) (*agentapi.OpenVPNCA, error) {
 
 // prepareOpenVPN makes the directory of an instance's management sockets,
 // root's alone, before OpenVPN starts.
+// applyOpenVPN starts each OpenVPN process of the instance (one per
+// device: a server, and an adaptive server's TCP device) and restarts it
+// when its config or drop-in changed (its clients reconnect); it stops the
+// processes no longer there and removes their configs (the tls-crypt key)
+// and drop-ins, and the units and configs of before several servers.
+func (a *Agent) applyOpenVPN(ctx context.Context, in *fwconfig.Instance, files render.InstanceFiles, changed map[string]bool) error {
+	devices := in.OpenVPNDevices()
+	want := map[string]bool{}
+	for _, ifc := range devices {
+		want[a.cfg.Units.OpenVPN(in, ifc.Name)] = true
+	}
+	// One per protocol, before several servers (until 1.2.0).
+	for i, u := range a.cfg.Units.OpenVPNLegacy(in) {
+		a.disableService(ctx, in, u, files.OpenVPNLegacy[i])
+		if c, err := os.ReadFile(files.OpenVPNLegacy[i]); err == nil && render.Generated(c) && !a.cfg.DryRun {
+			_ = os.Remove(files.OpenVPNLegacy[i])
+		}
+	}
+	for _, u := range a.listUnits(ctx, a.cfg.Units.OpenVPNPattern(in)) {
+		if !want[u] {
+			a.disable(ctx, u)
+		}
+	}
+	keep := map[string]bool{}
+	for _, ifc := range devices {
+		keep[ifc.Name] = true
+	}
+	if entries, err := os.ReadDir(files.OpenVPNDir); err == nil && !a.cfg.DryRun {
+		for _, e := range entries {
+			if d := files.OpenVPNConfDevice(e.Name()); d != "" && !keep[d] {
+				path := filepath.Join(files.OpenVPNDir, e.Name())
+				if c, err := os.ReadFile(path); err == nil && render.Generated(c) {
+					_ = os.Remove(path)
+				}
+			}
+		}
+	}
+	reload := a.removeOpenVPNDropIns(in, want)
+	if len(devices) > 0 && !a.cfg.DryRun {
+		if err := prepareOpenVPN(files); err != nil {
+			return err
+		}
+	}
+	for _, ifc := range devices {
+		if changed[a.cfg.Paths.OpenVPNDropIn(a.cfg.Units.OpenVPN(in, ifc.Name))] {
+			reload = true
+		}
+	}
+	if reload {
+		if err := a.do(ctx, command{Name: "systemctl", Args: []string{"daemon-reload"}}); err != nil {
+			return err
+		}
+	}
+	for _, ifc := range devices {
+		unit := a.cfg.Units.OpenVPN(in, ifc.Name)
+		if err := a.enable(ctx, in, unit); err != nil {
+			return err
+		}
+		if changed[files.OpenVPNConf(ifc.Name)] || changed[a.cfg.Paths.OpenVPNDropIn(unit)] {
+			if err := a.do(ctx, command{Name: "systemctl", Args: []string{"restart", unit}}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// removeOpenVPNDropIns removes the drop-ins of a virtual firewall's OpenVPN
+// units not in keep, and says whether it removed one (systemd then reloads).
+func (a *Agent) removeOpenVPNDropIns(in *fwconfig.Instance, keep map[string]bool) bool {
+	if in.Default || a.cfg.DryRun {
+		return false
+	}
+	dirs, _ := filepath.Glob(filepath.Dir(a.cfg.Paths.OpenVPNDropIn(a.cfg.Units.OpenVPNPattern(in))))
+	removed := false
+	for _, d := range dirs {
+		if keep[strings.TrimSuffix(filepath.Base(d), ".d")] {
+			continue
+		}
+		if err := os.RemoveAll(d); err == nil {
+			removed = true
+		}
+	}
+	return removed
+}
+
+// listUnits are the loaded units matching a pattern, running or not.
+func (a *Agent) listUnits(ctx context.Context, pattern string) []string {
+	out, err := a.run.Run(ctx, "", "systemctl", "list-units", "--all", "--plain", "--no-legend", "--no-pager", pattern)
+	if err != nil {
+		return nil
+	}
+	var units []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if f := strings.Fields(line); len(f) > 0 {
+			units = append(units, strings.TrimPrefix(f[0], "●"))
+		}
+	}
+	return units
+}
+
 func prepareOpenVPN(files render.InstanceFiles) error {
 	if err := os.MkdirAll(files.OpenVPNRun, 0o700); err != nil {
 		return err

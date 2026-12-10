@@ -10,6 +10,7 @@
 package render
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -42,9 +43,13 @@ type Paths struct {
 	ChronyConf   string `yaml:"chrony_conf" json:"chrony_conf"`
 	SnmpdConf    string `yaml:"snmpd_conf" json:"snmpd_conf"`
 	// OpenVPNDir holds the default instance's OpenVPN configs
-	// (portitor-udp.conf, portitor-tcp.conf), read by the distribution's
+	// (portitor-ovpn-<device>.conf), read by the distribution's
 	// openvpn-server@ units.
 	OpenVPNDir string `yaml:"openvpn_dir" json:"openvpn_dir"`
+	// SystemdRunDir holds the drop-ins the agent writes for a virtual
+	// firewall's OpenVPN units (OpenVPNDropIn): systemd's runtime unit
+	// directory, emptied at boot.
+	SystemdRunDir string `yaml:"systemd_run_dir" json:"systemd_run_dir"`
 	// ConntrackdConf is the default instance's conntrackd.conf (HA pairs).
 	ConntrackdConf string `yaml:"conntrackd_conf" json:"conntrackd_conf"`
 	// RsyslogConf is rsyslog's config: the default instance's syslog
@@ -76,6 +81,7 @@ func DefaultPaths() Paths {
 		ChronyConf:     "/etc/chrony/chrony.conf",
 		SnmpdConf:      "/etc/snmp/snmpd.conf",
 		OpenVPNDir:     "/etc/openvpn/server",
+		SystemdRunDir:  "/run/systemd/system",
 		ConntrackdConf: "/etc/conntrackd/conntrackd.conf",
 		RsyslogConf:    "/etc/rsyslog.conf",
 		ResolvConf:     "/etc/resolv.conf",
@@ -123,12 +129,14 @@ type InstanceFiles struct {
 	Rsyslog string
 	// ResolvConf is the default instance's alone (fwconfig.Resolver).
 	ResolvConf string
-	// OpenVPNUDP and OpenVPNTCP are the OpenVPN processes' configs;
-	// OpenVPNRun holds their management sockets (OpenVPNSocket), which
-	// the agent alone opens.
-	OpenVPNUDP string
-	OpenVPNTCP string
-	OpenVPNRun string
+	// OpenVPNDir holds the OpenVPN processes' configs, one per device
+	// (OpenVPNConf); OpenVPNRun their management sockets (OpenVPNSocket),
+	// which the agent alone opens. OpenVPNLegacy are the configs of before
+	// several servers (one per protocol), removed when found.
+	OpenVPNDir    string
+	OpenVPNPrefix string
+	OpenVPNRun    string
+	OpenVPNLegacy []string
 	// SnmpdPersist is a virtual firewall's snmpd persistent directory
 	// (engine id, boots), which its unit alone mounts
 	// (portitor-snmpd@.service); the default instance's is net-snmp's
@@ -193,9 +201,10 @@ func (p Paths) Files(in *fwconfig.Instance) InstanceFiles {
 			Conntrackd:    p.ConntrackdConf,
 			Rsyslog:       p.RsyslogConf,
 			ResolvConf:    p.ResolvConf,
-			OpenVPNUDP:    filepath.Join(p.OpenVPNDir, "portitor-udp.conf"),
-			OpenVPNTCP:    filepath.Join(p.OpenVPNDir, "portitor-tcp.conf"),
+			OpenVPNDir:    p.OpenVPNDir,
+			OpenVPNPrefix: "portitor-ovpn-",
 			OpenVPNRun:    filepath.Join(p.RunDir, "openvpn", in.Name),
+			OpenVPNLegacy: []string{filepath.Join(p.OpenVPNDir, "portitor-udp.conf"), filepath.Join(p.OpenVPNDir, "portitor-tcp.conf")},
 			FRRConf:       filepath.Join(p.FRRDir, "frr.conf"),
 			FRRDaemons:    filepath.Join(p.FRRDir, "daemons"),
 			FRRVtysh:      filepath.Join(p.FRRDir, "vtysh.conf"),
@@ -227,9 +236,9 @@ func (p Paths) Files(in *fwconfig.Instance) InstanceFiles {
 		ChronySocket:  filepath.Join(p.RunDir, "chrony", in.Name, "chronyd.sock"),
 		Snmpd:         filepath.Join(etc, "snmpd.conf"),
 		Conntrackd:    filepath.Join(etc, "conntrackd.conf"),
-		OpenVPNUDP:    filepath.Join(etc, "openvpn-udp.conf"),
-		OpenVPNTCP:    filepath.Join(etc, "openvpn-tcp.conf"),
+		OpenVPNDir:    filepath.Join(etc, "openvpn"),
 		OpenVPNRun:    filepath.Join(p.RunDir, "openvpn", in.Name),
+		OpenVPNLegacy: []string{filepath.Join(etc, "openvpn-udp.conf"), filepath.Join(etc, "openvpn-tcp.conf")},
 		SnmpdPersist:  filepath.Join(p.StateDir, "snmp", in.Name),
 		FRRConf:       filepath.Join(etc, "frr", "frr.conf"),
 		FRRDaemons:    filepath.Join(etc, "frr", "daemons"),
@@ -266,17 +275,25 @@ func (f InstanceFiles) IPsecCA(iface string) string {
 // DHCPDSocket is the DHCP server's control socket.
 func (f InstanceFiles) DHCPDSocket() string { return filepath.Join(f.DHCPDRun, "control.sock") }
 
-// OpenVPNConf is the config of the OpenVPN process for proto.
-func (f InstanceFiles) OpenVPNConf(proto string) string {
-	if proto == fwconfig.OpenVPNTCP {
-		return f.OpenVPNTCP
-	}
-	return f.OpenVPNUDP
+// OpenVPNConf is the config of the OpenVPN process of device (an OpenVPN
+// interface, or an adaptive server's TCP device).
+func (f InstanceFiles) OpenVPNConf(device string) string {
+	return filepath.Join(f.OpenVPNDir, f.OpenVPNPrefix+device+".conf")
 }
 
-// OpenVPNSocket is the management socket of the OpenVPN process for proto.
-func (f InstanceFiles) OpenVPNSocket(proto string) string {
-	return filepath.Join(f.OpenVPNRun, proto+".sock")
+// OpenVPNConfDevice is the device of an OpenVPN config file name in
+// OpenVPNDir, or "" for another file.
+func (f InstanceFiles) OpenVPNConfDevice(name string) string {
+	d, ok := strings.CutSuffix(name, ".conf")
+	if !ok || !strings.HasPrefix(d, f.OpenVPNPrefix) {
+		return ""
+	}
+	return d[len(f.OpenVPNPrefix):]
+}
+
+// OpenVPNSocket is the management socket of the OpenVPN process of device.
+func (f InstanceFiles) OpenVPNSocket(device string) string {
+	return filepath.Join(f.OpenVPNRun, device+".sock")
 }
 
 func (p Paths) InstanceEtc(name string) string {
@@ -352,6 +369,12 @@ type Units struct {
 	ChronyFmt     string `yaml:"chrony" json:"chrony"`
 	SnmpdFmt      string `yaml:"snmpd" json:"snmpd"`
 	ConntrackdFmt string `yaml:"conntrackd" json:"conntrackd"`
+	// OpenVPNFmt runs a virtual firewall's OpenVPN process, %s being
+	// "<instance>-<device>" (instance names have no dash); the unit gets
+	// its instance's paths from the agent's drop-in (OpenVPNDropIn).
+	OpenVPNFmt string `yaml:"openvpn" json:"openvpn"`
+	// OpenVPNUDPFmt and OpenVPNTCPFmt ran a virtual firewall's OpenVPN
+	// before several servers: stopped when found (until 1.2.0).
 	OpenVPNUDPFmt string `yaml:"openvpn_udp" json:"openvpn_udp"`
 	OpenVPNTCPFmt string `yaml:"openvpn_tcp" json:"openvpn_tcp"`
 	// SuricataFmt runs every instance's IDS, the default one's too.
@@ -365,6 +388,10 @@ type Units struct {
 	DefaultChrony     string `yaml:"default_chrony" json:"default_chrony"`
 	DefaultSnmpd      string `yaml:"default_snmpd" json:"default_snmpd"`
 	DefaultConntrackd string `yaml:"default_conntrackd" json:"default_conntrackd"`
+	// DefaultOpenVPNFmt runs the default instance's OpenVPN process of
+	// a device (%s); DefaultOpenVPNUDP and DefaultOpenVPNTCP ran them
+	// before several servers, stopped when found.
+	DefaultOpenVPNFmt string `yaml:"default_openvpn" json:"default_openvpn"`
 	DefaultOpenVPNUDP string `yaml:"default_openvpn_udp" json:"default_openvpn_udp"`
 	DefaultOpenVPNTCP string `yaml:"default_openvpn_tcp" json:"default_openvpn_tcp"`
 	// DefaultRsyslog runs the default instance's syslog servers; no other
@@ -380,6 +407,7 @@ func DefaultUnits() Units {
 		ChronyFmt:      "portitor-chrony@%s.service",
 		SnmpdFmt:       "portitor-snmpd@%s.service",
 		ConntrackdFmt:  "portitor-conntrackd@%s.service",
+		OpenVPNFmt:     "portitor-openvpn@%s.service",
 		OpenVPNUDPFmt:  "portitor-openvpn-udp@%s.service",
 		OpenVPNTCPFmt:  "portitor-openvpn-tcp@%s.service",
 		SuricataFmt:    "portitor-suricata@%s.service",
@@ -393,6 +421,7 @@ func DefaultUnits() Units {
 		DefaultSnmpd:      "snmpd.service",
 		DefaultConntrackd: "conntrackd.service",
 		// The distribution's template, with OpenVPNDir's configs.
+		DefaultOpenVPNFmt: "openvpn-server@portitor-ovpn-%s.service",
 		DefaultOpenVPNUDP: "openvpn-server@portitor-udp.service",
 		DefaultOpenVPNTCP: "openvpn-server@portitor-tcp.service",
 		DefaultRsyslog:    "rsyslog.service",
@@ -431,20 +460,34 @@ func (u Units) StrongSwan(in *fwconfig.Instance) string { return fmt.Sprintf(u.S
 // Rsyslog is the unit of the default instance's syslog servers.
 func (u Units) Rsyslog() string { return u.DefaultRsyslog }
 
-// OpenVPN is the unit of the instance's OpenVPN process for proto
-// (fwconfig.OpenVPNUDP or OpenVPNTCP).
-func (u Units) OpenVPN(in *fwconfig.Instance, proto string) string {
-	if proto == fwconfig.OpenVPNTCP {
-		return u.pick(in, u.DefaultOpenVPNTCP, u.OpenVPNTCPFmt)
+// OpenVPN is the unit of the instance's OpenVPN process of device (an
+// OpenVPN interface, or an adaptive server's TCP device).
+func (u Units) OpenVPN(in *fwconfig.Instance, device string) string {
+	d := DefaultUnits()
+	if in.Default {
+		return fmt.Sprintf(cmp.Or(u.DefaultOpenVPNFmt, d.DefaultOpenVPNFmt), device)
 	}
-	return u.pick(in, u.DefaultOpenVPNUDP, u.OpenVPNUDPFmt)
+	return fmt.Sprintf(cmp.Or(u.OpenVPNFmt, d.OpenVPNFmt), in.Name+"-"+device)
+}
+
+// OpenVPNPattern matches the units of the instance's OpenVPN processes
+// (systemctl list-units).
+func (u Units) OpenVPNPattern(in *fwconfig.Instance) string {
+	return u.OpenVPN(in, "*")
+}
+
+// OpenVPNLegacy are the units of the instance's OpenVPN of before several
+// servers, one per protocol.
+func (u Units) OpenVPNLegacy(in *fwconfig.Instance) []string {
+	return []string{u.pick(in, u.DefaultOpenVPNUDP, u.OpenVPNUDPFmt), u.pick(in, u.DefaultOpenVPNTCP, u.OpenVPNTCPFmt)}
 }
 
 // All lists the instance's units: named, dhcpd, FRR, chrony, snmpd,
-// conntrackd, OpenVPN's, Suricata's, charon.
+// conntrackd, the legacy OpenVPN ones, Suricata's, charon. The OpenVPN
+// processes' are per device: OpenVPNPattern.
 func (u Units) All(in *fwconfig.Instance) []string {
-	return []string{u.Named(in), u.DHCPD(in), u.FRR(in), u.Chrony(in), u.Snmpd(in), u.Conntrackd(in),
-		u.OpenVPN(in, fwconfig.OpenVPNUDP), u.OpenVPN(in, fwconfig.OpenVPNTCP), u.Suricata(in), u.SuricataApp(in), u.StrongSwan(in)}
+	return append([]string{u.Named(in), u.DHCPD(in), u.FRR(in), u.Chrony(in), u.Snmpd(in), u.Conntrackd(in),
+		u.Suricata(in), u.SuricataApp(in), u.StrongSwan(in)}, u.OpenVPNLegacy(in)...)
 }
 
 type Options struct {
@@ -561,7 +604,10 @@ func Render(doc fwconfig.Document, opt Options) (*Bundle, error) {
 			}
 		}
 		for _, ifc := range in.OpenVPNDevices() {
-			add(f.OpenVPNConf(ifc.OpenVPN.Proto), OpenVPNConf(in, ifc, opt.Paths), 0o600, true)
+			add(f.OpenVPNConf(ifc.Name), OpenVPNConf(in, ifc, opt.Paths), 0o600, true)
+			if !in.Default {
+				add(opt.Paths.OpenVPNDropIn(opt.Units.OpenVPN(in, ifc.Name)), OpenVPNDropIn(in, ifc.Name, opt.Paths), 0o644, false)
+			}
 		}
 		if in.FRRRunning() {
 			add(f.FRRDaemons, FRRDaemons(in), 0o640, false)

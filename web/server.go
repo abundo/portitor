@@ -64,7 +64,7 @@ type agentAPI interface {
 	NAT64(ctx context.Context) (*agentapi.NAT64Response, error)
 	OpenVPN(ctx context.Context) (*agentapi.OpenVPNResponse, error)
 	IPsec(ctx context.Context) (*agentapi.IPsecResponse, error)
-	OpenVPNCA(ctx context.Context, instance string) (*agentapi.OpenVPNCA, error)
+	OpenVPNCA(ctx context.Context, instance, iface string) (*agentapi.OpenVPNCA, error)
 	IPsecCA(ctx context.Context, instance, iface string) (*agentapi.IPsecCA, error)
 	ResetIPsec(ctx context.Context, req agentapi.IPsecResetRequest) (*agentapi.IPsecResetResponse, error)
 	DirectoryLogins(ctx context.Context, after int64) (*agentapi.DirectoryLoginsResponse, error)

@@ -342,10 +342,8 @@ func (a *Agent) serviceUnits(in *fwconfig.Instance) []string {
 	if in.HasApps() {
 		units = append(units, a.cfg.Units.SuricataApp(in))
 	}
-	if s := in.OpenVPNServer(); s != nil && s.Enabled {
-		for _, proto := range s.OpenVPN.Protocols() {
-			units = append(units, a.cfg.Units.OpenVPN(in, proto))
-		}
+	for _, ifc := range in.OpenVPNDevices() {
+		units = append(units, a.cfg.Units.OpenVPN(in, ifc.Name))
 	}
 	if in.Syslog != nil && in.Default {
 		units = append(units, a.cfg.Units.Rsyslog())
