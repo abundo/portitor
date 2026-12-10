@@ -42,8 +42,8 @@ defineExpose({ ask })
   >
     <template #body>
       <form id="commit-note-form" class="space-y-3" @submit.prevent="submit">
-        <UFormField :ui="inlineField" label="Comment" help="What was done." required>
-          <UInput v-model="form.comment" class="w-full" maxlength="500" autofocus required />
+        <UFormField :ui="inlineField" label="Comment" help="What was done.">
+          <UInput v-model="form.comment" class="w-full" maxlength="500" autofocus />
         </UFormField>
         <UFormField :ui="inlineField" label="Reference" help="A ticket id or other reference.">
           <UInput v-model="form.reference" class="w-full" maxlength="100" placeholder="INC-1234" />
