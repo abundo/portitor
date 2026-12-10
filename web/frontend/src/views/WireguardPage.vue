@@ -207,7 +207,23 @@ const vpnKinds = [
     description:
       'Connects this firewall to a router at another site and routes the networks behind it.',
   },
+  {
+    value: 'client',
+    label: 'Outbound client',
+    description:
+      'This firewall dials out to a WireGuard server it does not manage, as a VPN provider.',
+  },
 ]
+const kindLabel = computed(() => vpnKinds.find((k) => k.value === newForm.kind)?.label ?? '')
+const addressHelp = computed(
+  () =>
+    ({
+      remote:
+        "This firewall's address in the tunnel; clients get the free addresses of its prefix.",
+      site: "This firewall's address in the tunnel; the remote router gets the next one.",
+      client: 'The address the server gave this firewall, with its prefix length.',
+    })[newForm.kind],
+)
 async function openNewVPN() {
   const names = new Set((await vfApi('interface').list()).map((i) => i.name))
   let n = 0
@@ -222,46 +238,56 @@ async function openNewVPN() {
     address: `10.${99 - n}.0.1/24`,
     listen_port: port,
     client_endpoint: '',
+    private_key: '',
     peer_name: '',
     peer_public_key: '',
     peer_endpoint: '',
     peer_networks: [],
+    peer_allowed: ['0.0.0.0/0', '::/0'],
   })
   newOpen.value = true
 }
+// The address suggested for the kind: a /30 is enough for two routers, a
+// dial-in prefix needs room, and a provider gives its own.
+const suggested = ref('')
 watch(
   () => newForm.kind,
   (k, old) => {
-    if (!old || !newForm.address) return
-    // a /30 is enough for two routers; a dial-in prefix needs room
-    const [a] = newForm.address.split('/')
-    newForm.address = `${a}/${k === 'site' ? 30 : 24}`
+    if (!old) {
+      suggested.value = newForm.address
+      return
+    }
+    if (newForm.address && newForm.address !== suggested.value) return
+    const [a] = (suggested.value || newForm.address || '').split('/')
+    newForm.address = k === 'client' ? '' : `${a}/${k === 'site' ? 30 : 24}`
+    suggested.value = newForm.address || suggested.value
   },
 )
 async function saveNewVPN() {
   newSaving.value = true
   const f = newForm
-  const site = f.kind === 'site'
+  const withPeer = f.kind !== 'remote'
   try {
     await saveVPNInterface('wireguard', f.name, {
       type: 'wireguard',
       enabled: true,
-      label: f.label || (site ? 'Site VPN' : 'Remote access'),
+      label: f.label || kindLabel.value,
       addresses: [f.address],
-      wg_listen_port: Number(f.listen_port) || 0,
-      wg_endpoint: site ? '' : f.client_endpoint,
-      wg_keepalive: site ? 0 : 25,
+      wg_listen_port: f.kind === 'client' ? 0 : Number(f.listen_port) || 0,
+      wg_endpoint: f.kind === 'remote' ? f.client_endpoint : '',
+      wg_keepalive: f.kind === 'remote' ? 25 : 0,
+      ...(f.kind === 'client' && f.private_key ? { new_wg_private_key: f.private_key } : {}),
     })
     await load()
     selectedId.value = f.name
     await loadFree()
     newOpen.value = false
-    if (site) {
+    if (withPeer) {
       const peer = {
         name: f.peer_name,
         enabled: true,
         public_key: f.peer_public_key,
-        allowed_ips: [...freeAddrs.value],
+        allowed_ips: f.kind === 'client' ? [...f.peer_allowed] : [...freeAddrs.value],
         networks: [...f.peer_networks],
         endpoint: f.peer_endpoint,
         keepalive: 25,
@@ -269,13 +295,17 @@ async function saveNewVPN() {
       await wgPeers.create(peer)
       await loadFree()
       peersCrud.value?.reload()
-      if (!f.peer_public_key) await showConfig(peer)
+      if (f.kind === 'site' && !f.peer_public_key) await showConfig(peer)
     }
     toast.add({
       title: `Created ${f.name}`,
-      description: site
-        ? 'Allow the traffic between the sites with firewall rules, then commit.'
-        : 'Add a client with New client, allow its traffic with firewall rules, then commit.',
+      description: {
+        remote: 'Add a client with New client, allow its traffic with firewall rules, then commit.',
+        site: 'Allow the traffic between the sites with firewall rules, then commit.',
+        client:
+          (f.private_key ? '' : "Register this firewall's public key with the provider. ") +
+          'Route what should go through it (routes, policy routes, a masquerade NAT rule), then commit.',
+      }[f.kind],
       color: 'success',
     })
   } catch (err) {
@@ -886,25 +916,26 @@ function copy(text) {
             <UInput v-model="newForm.name" class="w-40 font-mono" required />
           </UFormField>
           <UFormField :ui="inlineField" label="Label">
+            <UInput v-model="newForm.label" class="w-full" :placeholder="kindLabel" />
+          </UFormField>
+          <UFormField :ui="inlineField" label="Tunnel address" :help="addressHelp" required>
             <UInput
-              v-model="newForm.label"
-              class="w-full"
-              :placeholder="newForm.kind === 'site' ? 'Site VPN' : 'Remote access'"
+              v-model="newForm.address"
+              class="w-56 font-mono"
+              :placeholder="newForm.kind === 'client' ? '10.64.12.34/32' : ''"
+              required
             />
           </UFormField>
           <UFormField
+            v-if="newForm.kind === 'client'"
             :ui="inlineField"
-            label="Tunnel address"
-            :help="
-              newForm.kind === 'site'
-                ? 'This firewall\'s address in the tunnel; the remote router gets the next one.'
-                : 'This firewall\'s address in the tunnel; clients get the free addresses of its prefix.'
-            "
-            required
+            label="Private key"
+            help="The key the provider gave you. Empty: a key pair is generated; register its public key with the provider."
           >
-            <UInput v-model="newForm.address" class="w-56 font-mono" required />
+            <UInput v-model="newForm.private_key" type="password" class="w-full font-mono" />
           </UFormField>
           <UFormField
+            v-else
             :ui="inlineField"
             label="Listen port"
             :help="
@@ -965,6 +996,41 @@ function copy(text) {
               help="Empty: a key pair is generated and the remote router's config is shown."
             >
               <UInput v-model="newForm.peer_public_key" class="w-full font-mono" />
+            </UFormField>
+          </template>
+          <template v-if="newForm.kind === 'client'">
+            <div class="pt-2 font-semibold">Server</div>
+            <UFormField :ui="inlineField" label="Name" required>
+              <UInput v-model="newForm.peer_name" class="w-full" placeholder="provider" required />
+            </UFormField>
+            <UFormField :ui="inlineField" label="Endpoint" required>
+              <UInput
+                v-model="newForm.peer_endpoint"
+                class="w-full font-mono"
+                placeholder="se1.vpn.example.com:51820"
+                required
+              />
+            </UFormField>
+            <UFormField :ui="inlineField" label="Public key" required>
+              <UInput v-model="newForm.peer_public_key" class="w-full font-mono" required />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Allowed IPs"
+              help="What the server may send through the tunnel. Nothing is routed to it by this; add routes or policy routes for what should go out through it."
+            >
+              <TagsInput v-model="newForm.peer_allowed" class="w-full font-mono" />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Routed networks"
+              help="Networks reached through the server, routed to the tunnel. Optional; not a default route."
+            >
+              <TagsInput
+                v-model="newForm.peer_networks"
+                class="w-full font-mono"
+                placeholder="10.20.0.0/16"
+              />
             </UFormField>
           </template>
         </form>

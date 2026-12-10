@@ -252,6 +252,9 @@ func normalizeInterface(c *Ctx, i *datastore.Node) error {
 			}
 			set(w, "private-key", priv)
 			set(w, "public-key", pub)
+		} else if pub, err := wgkeys.Public(w.Leaves["private-key"]); err == nil {
+			// a pasted private key (a VPN provider's): its own public key
+			set(w, "public-key", pub)
 		}
 	}
 	if kind == fwconfig.KindIPsec {

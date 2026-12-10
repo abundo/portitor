@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/abundo/portitor/internal/wgkeys"
+
 	"github.com/abundo/portitor/internal/datastore"
 	"github.com/abundo/portitor/internal/schema"
 )
@@ -106,6 +108,18 @@ func TestHooks(t *testing.T) {
 	wg := work.Root.EntryAt("vpn/wireguard", []string{"wg0"})
 	if wg == nil || wg.Leaves["private-key"] == "" || wg.Leaves["public-key"] == "" {
 		t.Errorf("no keys: %v", wg)
+	}
+	// A pasted private key gets its public key.
+	priv, pub, _ := wgkeys.Generate()
+	pasted := work.Clone()
+	if err := pasted.Set(path("vpn/wireguard=wg0/private-key"), priv); err != nil {
+		t.Fatal(err)
+	}
+	if err := Normalize(work, pasted, datastore.ChangedEntries(work, pasted)); err != nil {
+		t.Fatal(err)
+	}
+	if got := pasted.Root.EntryAt("vpn/wireguard", []string{"wg0"}).Leaves["public-key"]; got != pub {
+		t.Errorf("public key %q, want %q", got, pub)
 	}
 	if err := edit(t, work, func(w *datastore.Tree) error {
 		return w.Set(path("interface=wg0/type"), "physical")
