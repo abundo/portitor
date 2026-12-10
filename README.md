@@ -322,10 +322,6 @@ there (*Add firewall*; see [docs/portitor-manager.md](docs/portitor-manager.md))
 guide to writing firewall rules, port forwards and hairpin NAT. The Help page in the GUI
 has every guide.
 
-## Not yet supported
-
-PPPoE, and a boot-time ruleset in place before the agent starts.
-
 See [DEV.md](DEV.md) for development and [AGENTS.md](AGENTS.md) for the code layout.
 
 ## Licence
