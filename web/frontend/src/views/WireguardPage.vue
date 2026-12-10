@@ -112,14 +112,26 @@ async function loadFree() {
   }
 }
 watch(selectedId, loadFree)
+// A peer is a remote-access client (a phone or laptop that dials in) or a
+// site (a router with networks behind it). Nothing stores the kind: a peer
+// with networks or an endpoint is a site. New peers take the kind of the
+// button that made them.
+const peerKind = ref('client')
+const isSite = (p) => !!(p?.networks?.length || p?.endpoint)
+const siteForm = (f) => (f.id == null ? peerKind.value === 'site' : isSite(f))
 function peerDefaults() {
   return {
     enabled: true,
     allowed_ips: [...freeAddrs.value],
     networks: [],
-    keepalive: 0,
+    keepalive: peerKind.value === 'site' ? 25 : 0,
     public_key: '',
   }
+}
+const peersCrud = ref(null)
+function newPeer(kind) {
+  peerKind.value = kind
+  peersCrud.value?.openCreate()
 }
 const tunnelItems = computed(() =>
   tunnels.value.map((t) => ({
@@ -173,6 +185,104 @@ async function saveTunnel() {
     toast.add({ title: errMsg(err, 'Save failed'), color: 'error' })
   } finally {
     editSaving.value = false
+  }
+}
+
+// ----- new VPN: a WireGuard interface set up for one use -----
+// Remote access: clients dial in and get an address of the tunnel prefix.
+// Site-to-site: one remote router, its networks routed through the tunnel.
+const newOpen = ref(false)
+const newSaving = ref(false)
+const newForm = reactive({})
+const newGuard = useFormGuard(newForm, newOpen)
+const vpnKinds = [
+  {
+    value: 'remote',
+    label: 'Remote access',
+    description: 'Phones and laptops dial in to this firewall (road warriors).',
+  },
+  {
+    value: 'site',
+    label: 'Site-to-site',
+    description:
+      'Connects this firewall to a router at another site and routes the networks behind it.',
+  },
+]
+async function openNewVPN() {
+  const names = new Set((await vfApi('interface').list()).map((i) => i.name))
+  let n = 0
+  while (names.has(`wg${n}`)) n++
+  const ports = new Set(tunnels.value.map((t) => t.wg_listen_port))
+  let port = 51820
+  while (ports.has(port)) port++
+  Object.assign(newForm, {
+    kind: 'remote',
+    name: `wg${n}`,
+    label: '',
+    address: `10.${99 - n}.0.1/24`,
+    listen_port: port,
+    client_endpoint: '',
+    peer_name: '',
+    peer_public_key: '',
+    peer_endpoint: '',
+    peer_networks: [],
+  })
+  newOpen.value = true
+}
+watch(
+  () => newForm.kind,
+  (k, old) => {
+    if (!old || !newForm.address) return
+    // a /30 is enough for two routers; a dial-in prefix needs room
+    const [a] = newForm.address.split('/')
+    newForm.address = `${a}/${k === 'site' ? 30 : 24}`
+  },
+)
+async function saveNewVPN() {
+  newSaving.value = true
+  const f = newForm
+  const site = f.kind === 'site'
+  try {
+    await saveVPNInterface('wireguard', f.name, {
+      type: 'wireguard',
+      enabled: true,
+      label: f.label || (site ? 'Site VPN' : 'Remote access'),
+      addresses: [f.address],
+      wg_listen_port: Number(f.listen_port) || 0,
+      wg_endpoint: site ? '' : f.client_endpoint,
+      wg_keepalive: site ? 0 : 25,
+    })
+    await load()
+    selectedId.value = f.name
+    await loadFree()
+    newOpen.value = false
+    if (site) {
+      const peer = {
+        name: f.peer_name,
+        enabled: true,
+        public_key: f.peer_public_key,
+        allowed_ips: [...freeAddrs.value],
+        networks: [...f.peer_networks],
+        endpoint: f.peer_endpoint,
+        keepalive: 25,
+      }
+      await wgPeers.create(peer)
+      await loadFree()
+      peersCrud.value?.reload()
+      if (!f.peer_public_key) await showConfig(peer)
+    }
+    toast.add({
+      title: `Created ${f.name}`,
+      description: site
+        ? 'Allow the traffic between the sites with firewall rules, then commit.'
+        : 'Add a client with New client, allow its traffic with firewall rules, then commit.',
+      color: 'success',
+    })
+  } catch (err) {
+    toast.add({ title: errMsg(err, 'Create failed'), color: 'error' })
+    await load()
+  } finally {
+    newSaving.value = false
   }
 }
 
@@ -272,19 +382,13 @@ const columns = [
   { key: 'endpoint', label: 'Endpoint', class: 'font-mono text-xs' },
   { key: 'enabled', label: 'Enabled' },
 ]
-// What the generated client config uses when the peer leaves endpoint and
-// keepalive empty: the interface's client defaults.
-const clientEndpoint = computed(() => {
-  const t = selected.value
-  if (!t) return ''
-  if (t.wg_endpoint) return t.wg_endpoint
-  return t.wg_listen_port ? `the public endpoint host, port ${t.wg_listen_port}` : 'none set'
-})
-const clientKeepalive = computed(() =>
-  selected.value?.wg_keepalive ? `${selected.value.wg_keepalive}s` : 'off',
-)
 const fields = computed(() => [
-  { key: 'name', label: 'Name', required: true, placeholder: 'phone' },
+  {
+    key: 'name',
+    label: 'Name',
+    required: true,
+    placeholder: peerKind.value === 'site' ? 'branch-office' : 'anna-phone',
+  },
   { key: 'description', label: 'Description' },
   {
     key: 'public_key',
@@ -301,22 +405,25 @@ const fields = computed(() => [
   },
   {
     key: 'networks',
-    label: 'Networks',
+    label: 'Remote networks',
     type: 'addrs',
     placeholder: '192.168.50.0/24',
-    hint: 'Site-to-site: the networks behind the peer. They are allowed through the tunnel and routed to it. Empty for phones and laptops.',
+    hint: 'The networks behind the remote router. They are allowed through the tunnel and routed to it.',
+    show: siteForm,
   },
   {
     key: 'endpoint',
-    label: 'Endpoint',
-    placeholder: 'host:port (only for peers the firewall dials)',
-    hint: `Empty: the firewall waits for the peer to connect. The client config uses the interface default (${clientEndpoint.value}).`,
+    label: 'Remote endpoint',
+    placeholder: 'branch.example.org:51820',
+    hint: "The remote router's public address and port. Empty: the firewall waits for the remote router to connect.",
+    show: siteForm,
   },
   {
     key: 'keepalive',
     label: 'Keepalive (seconds)',
     type: 'number',
-    hint: `0: the firewall sends no keepalives. The client config uses the interface default (${clientKeepalive.value}).`,
+    hint: 'Keeps the tunnel open through NAT; 25 is usual, 0 sends none.',
+    show: siteForm,
   },
   { key: 'enabled', label: 'Enabled', type: 'switch' },
 ])
@@ -534,17 +641,24 @@ function copy(text) {
             <UAlert
               icon="i-lucide-key-round"
               title="No WireGuard interface in this virtual firewall"
-              description="1. Add an interface of kind WireGuard (e.g. wg0, port 51820). 2. Give it an address (e.g. 10.99.0.1/24). 3. Allow its traffic with firewall rules."
-              :actions="[{ label: 'Interfaces', to: '/interfaces' }]"
+              description="Create a remote-access or site-to-site VPN, or import a wg-quick config."
             />
-            <UButton
-              v-if="auth.canEdit"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-file-up"
-              label="Import config"
-              @click="importInput.click()"
-            />
+            <div class="flex flex-wrap gap-2">
+              <UButton
+                v-if="auth.canEdit"
+                icon="i-lucide-plus"
+                label="New VPN"
+                @click="openNewVPN"
+              />
+              <UButton
+                v-if="auth.canEdit"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-file-up"
+                label="Import config"
+                @click="importInput.click()"
+              />
+            </div>
           </div>
           <div v-else class="space-y-4">
             <div class="card flex flex-wrap items-center gap-4">
@@ -600,6 +714,14 @@ function copy(text) {
                 v-if="auth.canEdit"
                 color="neutral"
                 variant="outline"
+                icon="i-lucide-plus"
+                label="New VPN"
+                @click="openNewVPN"
+              />
+              <UButton
+                v-if="auth.canEdit"
+                color="neutral"
+                variant="outline"
                 icon="i-lucide-file-up"
                 label="Import config"
                 @click="importInput.click()"
@@ -623,6 +745,7 @@ function copy(text) {
             />
             <CrudPage
               v-if="selected"
+              ref="peersCrud"
               :key="selected.id"
               :title="`Peers of ${withLabel(selected.label, selected.name)}`"
               noun="peer"
@@ -632,9 +755,19 @@ function copy(text) {
               :columns="columns"
               :fields="fields"
               :defaults="peerDefaults"
-              new-label="New peer"
+              new-label=""
               @changed="loadFree"
             >
+              <template v-if="auth.canEdit" #toolbar>
+                <UButton icon="i-lucide-smartphone" label="New client" @click="newPeer('client')" />
+                <UButton
+                  color="neutral"
+                  variant="outline"
+                  icon="i-lucide-building-2"
+                  label="New site"
+                  @click="newPeer('site')"
+                />
+              </template>
               <template #row-actions="{ row }">
                 <UButton
                   v-if="auth.canEdit"
@@ -642,7 +775,7 @@ function copy(text) {
                   color="neutral"
                   variant="ghost"
                   icon="i-lucide-qr-code"
-                  :title="row.networks?.length ? 'Site config' : 'Client config'"
+                  :title="isSite(row) ? 'Site config' : 'Client config'"
                   @click="showConfig(row)"
                 />
               </template>
@@ -730,6 +863,116 @@ function copy(text) {
           <UButton v-if="auth.canEdit" type="submit" form="wg-tunnel-form" :loading="editSaving"
             >Save</UButton
           >
+        </div>
+      </template>
+    </UModal>
+
+    <UModal
+      :open="newOpen"
+      title="New WireGuard VPN"
+      :ui="wideModal"
+      :dismissible="false"
+      @update:open="newGuard.onUpdateOpen"
+    >
+      <template #body>
+        <form id="wg-new-form" class="space-y-3" @submit.prevent="saveNewVPN">
+          <URadioGroup
+            v-model="newForm.kind"
+            :items="vpnKinds"
+            variant="card"
+            orientation="horizontal"
+          />
+          <UFormField :ui="inlineField" label="Interface name" required>
+            <UInput v-model="newForm.name" class="w-40 font-mono" required />
+          </UFormField>
+          <UFormField :ui="inlineField" label="Label">
+            <UInput
+              v-model="newForm.label"
+              class="w-full"
+              :placeholder="newForm.kind === 'site' ? 'Site VPN' : 'Remote access'"
+            />
+          </UFormField>
+          <UFormField
+            :ui="inlineField"
+            label="Tunnel address"
+            :help="
+              newForm.kind === 'site'
+                ? 'This firewall\'s address in the tunnel; the remote router gets the next one.'
+                : 'This firewall\'s address in the tunnel; clients get the free addresses of its prefix.'
+            "
+            required
+          >
+            <UInput v-model="newForm.address" class="w-56 font-mono" required />
+          </UFormField>
+          <UFormField
+            :ui="inlineField"
+            label="Listen port"
+            :help="
+              newForm.kind === 'site'
+                ? 'UDP port the remote router connects to; 0 if only this firewall dials out.'
+                : 'UDP port the clients connect to; opened automatically.'
+            "
+          >
+            <UInput v-model.number="newForm.listen_port" type="number" class="w-40" />
+          </UFormField>
+          <UFormField
+            v-if="newForm.kind === 'remote'"
+            :ui="inlineField"
+            label="Public endpoint"
+            help="host:port the clients connect to. Empty: the public endpoint host and the listen port."
+          >
+            <UInput
+              v-model="newForm.client_endpoint"
+              class="w-full font-mono"
+              placeholder="vpn.example.org:51820"
+            />
+          </UFormField>
+          <template v-if="newForm.kind === 'site'">
+            <div class="pt-2 font-semibold">Remote site</div>
+            <UFormField :ui="inlineField" label="Name" required>
+              <UInput
+                v-model="newForm.peer_name"
+                class="w-full"
+                placeholder="branch-office"
+                required
+              />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Remote networks"
+              help="The networks behind the remote router, routed through the tunnel."
+            >
+              <TagsInput
+                v-model="newForm.peer_networks"
+                class="w-full font-mono"
+                placeholder="192.168.50.0/24"
+              />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Remote endpoint"
+              help="The remote router's public address and port. Empty: wait for it to connect."
+            >
+              <UInput
+                v-model="newForm.peer_endpoint"
+                class="w-full font-mono"
+                placeholder="branch.example.org:51820"
+              />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Remote public key"
+              help="Empty: a key pair is generated and the remote router's config is shown."
+            >
+              <UInput v-model="newForm.peer_public_key" class="w-full font-mono" />
+            </UFormField>
+          </template>
+        </form>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="newGuard.close">Cancel</UButton>
+          <UButton type="submit" form="wg-new-form" :loading="newSaving">Create</UButton>
         </div>
       </template>
     </UModal>
