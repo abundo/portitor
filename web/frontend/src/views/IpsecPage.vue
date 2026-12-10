@@ -5,19 +5,21 @@
      kind ipsec, each with its vpn ipsec entry), and their SAs. What is
      routed to a tunnel's interface is encrypted; nothing else is touched. -->
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { useRoute, useRouter } from 'vue-router'
 import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
 import CrudPage from '@/components/CrudPage.vue'
 import NeedInstance from '@/components/NeedInstance.vue'
 import SearchInput from '@/components/SearchInput.vue'
+import TagsInput from '@/components/TagsInput.vue'
 import { api } from '@/api'
 import {
   certificatesOf,
   config,
   fromEntry,
   path,
+  staticRoutes,
   toEntry,
   treeApi,
   vfApi,
@@ -28,9 +30,11 @@ import { errMsg } from '@/api/http'
 import { withLabel } from '@/composables/useInstanceRefs'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { useConfirm } from '@/composables/useConfirm'
+import { useFormGuard } from '@/composables/useFormGuard'
 import { useAuthStore } from '@/stores/auth'
 import { useInstanceStore } from '@/stores/instances'
 import { bytes } from '@/utils/bytes'
+import { inlineField, wideModal } from '@/utils/form'
 import { useSearch, valuesText } from '@/utils/search'
 
 const toast = useToast()
@@ -525,6 +529,145 @@ async function makeProfile() {
   }
 }
 
+// ----- New VPN: an IPsec tunnel set up for one use, in one dialog.
+// Remote access: users dial in with their GUI password and get addresses of
+// the tunnel prefix. Site-to-site: one peer with a pre-shared key, its
+// networks routed to the tunnel.
+const crud = ref(null)
+const newOpen = ref(false)
+const newSaving = ref(false)
+const newForm = reactive({})
+const newGuard = useFormGuard(newForm, newOpen)
+const NONE = 'none'
+const vpnKinds = [
+  {
+    value: 'remote-access',
+    label: 'Remote access',
+    description: 'Phones and laptops dial in to this firewall (road warriors).',
+  },
+  {
+    value: 'site-to-site',
+    label: 'Site-to-site',
+    description:
+      'Connects this firewall to a router or cloud VPN gateway at another site and routes the networks behind it.',
+  },
+]
+const kindLabel = computed(() => vpnKinds.find((k) => k.value === newForm.kind)?.label ?? '')
+const underlayItems = computed(() =>
+  ifaceRows.value
+    .filter((i) => i.type !== 'ipsec')
+    .map((i) => ({ label: withLabel(i.label, i.name), value: i.name })),
+)
+const newCertItems = computed(() => [{ label: 'None yet', value: NONE }, ...certItems.value])
+async function openNewVPN() {
+  await loadChoices()
+  const names = new Set(ifaceRows.value.map((i) => i.name))
+  let n = 0
+  while (names.has(`ipsec${n}`)) n++
+  // The WAN: the interface that takes its address by DHCP, else the first.
+  const wan =
+    ifaceRows.value.find((i) => i.type !== 'ipsec' && i.ipv4_mode === 'dhcp') ??
+    ifaceRows.value.find((i) => i.type !== 'ipsec')
+  Object.assign(newForm, {
+    kind: 'remote-access',
+    name: `ipsec${n}`,
+    label: '',
+    underlay: wan?.name ?? '',
+    address: `10.${89 - n}.0.1/24`,
+    certificate: certs.value[0]?.name ?? NONE,
+    host: '',
+    mschapv2: false,
+    redirect_gateway: false,
+    routes: [],
+    dns: [],
+    peer_address: '',
+    peer_id: '',
+    psk: '',
+    networks: [],
+  })
+  suggested.value = newForm.address
+  newOpen.value = true
+}
+// The suggested address follows the kind: a dial-in prefix for remote
+// access, none for a site (optional there); a typed one stays.
+const suggested = ref('')
+watch(
+  () => newForm.kind,
+  (k, old) => {
+    if (!old) {
+      suggested.value = newForm.address
+      return
+    }
+    if (k === 'site-to-site' && newForm.address === suggested.value) newForm.address = ''
+    else if (k === 'remote-access' && !newForm.address) newForm.address = suggested.value
+  },
+)
+async function saveNewVPN() {
+  newSaving.value = true
+  const f = newForm
+  const ra = f.kind === 'remote-access'
+  const hasCert = !ra || f.certificate !== NONE
+  try {
+    const row = {
+      name: f.name,
+      label: f.label || kindLabel.value,
+      enabled: hasCert,
+      addresses: f.address ? [f.address] : [],
+      mtu: 0,
+      underlay: f.underlay,
+      mode: f.kind,
+    }
+    if (ra) {
+      Object.assign(row, {
+        server_certificate: hasCert ? f.certificate : null,
+        server_host: f.host,
+        server_password: true,
+        server_mschapv2: f.mschapv2,
+        server_certificates: false,
+        server_redirect_gateway: f.redirect_gateway,
+        server_routes: f.redirect_gateway ? [] : [...f.routes],
+        server_dns: [...f.dns],
+        server_two_factor: OFF,
+        server_role: ANY,
+      })
+    } else {
+      Object.assign(row, {
+        peer_address: f.peer_address,
+        peer_remote_id: f.peer_id,
+        peer_auth: 'psk',
+        peer_start: 'always',
+        ...(f.psk ? { new_peer_psk: f.psk } : {}),
+      })
+    }
+    await tunnels.create(row)
+    // The peer's networks go to the tunnel by static routes.
+    for (const destination of ra ? [] : f.networks)
+      await staticRoutes.create({
+        destination,
+        interface: f.name,
+        gateway: '',
+        vrf: '',
+        enabled: true,
+      })
+    newOpen.value = false
+    crud.value?.reload()
+    if (!ra && !f.psk) await generatePSK({ name: f.name })
+    toast.add({
+      title: `Created ${f.name}`,
+      description: ra
+        ? (hasCert ? '' : 'Choose its certificate and enable it. ') +
+          `Allow the clients' traffic with firewall rules on ${f.name}, commit, then hand out a client profile.`
+        : 'Give the peer the same key, allow the traffic between the sites with firewall rules, then commit.',
+      color: 'success',
+    })
+  } catch (err) {
+    toast.add({ title: errMsg(err, 'Create failed'), color: 'error' })
+    crud.value?.reload()
+  } finally {
+    newSaving.value = false
+  }
+}
+
 // ----- Info: the SAs, every 10 s.
 const status = ref({ instances: [] })
 const statusLoading = ref(false)
@@ -655,9 +798,11 @@ function duration(s) {
       <template #config>
         <div class="pt-2">
           <CrudPage
+            ref="crud"
             title="IPsec tunnels"
             description="Route-based IPsec (IKEv2) to other firewalls and cloud VPN gateways: what is routed to a tunnel's interface is encrypted to its peer."
             noun="IPsec tunnel"
+            new-label="New tunnel (blank)"
             :api="tunnels"
             :params="{ _vf: store.currentName }"
             :columns="columns"
@@ -692,6 +837,9 @@ function duration(s) {
               server_role: ANY,
             }"
           >
+            <template v-if="auth.canEdit" #toolbar>
+              <UButton icon="i-lucide-plus" label="New VPN" @click="openNewVPN" />
+            </template>
             <template #row-actions="{ row }">
               <UButton
                 v-if="isRA(row) && row.server_password"
@@ -735,6 +883,153 @@ function duration(s) {
       </template>
     </UTabs>
 
+    <UModal
+      :open="newOpen"
+      title="New IPsec VPN"
+      :ui="wideModal"
+      :dismissible="false"
+      @update:open="newGuard.onUpdateOpen"
+    >
+      <template #body>
+        <form id="ipsec-new-form" class="space-y-3" @submit.prevent="saveNewVPN">
+          <URadioGroup
+            v-model="newForm.kind"
+            :items="vpnKinds"
+            variant="card"
+            orientation="horizontal"
+          />
+          <UFormField :ui="inlineField" label="Interface name" required>
+            <UInput v-model="newForm.name" class="w-40 font-mono" required />
+          </UFormField>
+          <UFormField :ui="inlineField" label="Label">
+            <UInput v-model="newForm.label" class="w-full" :placeholder="kindLabel" />
+          </UFormField>
+          <UFormField
+            :ui="inlineField"
+            label="Underlay"
+            help="The interface the encrypted packets leave and arrive by, usually the WAN."
+            required
+          >
+            <USelect v-model="newForm.underlay" :items="underlayItems" class="w-56" />
+          </UFormField>
+          <template v-if="newForm.kind === 'remote-access'">
+            <UFormField
+              :ui="inlineField"
+              label="Tunnel address"
+              help="This firewall's address in the tunnel; clients get the free addresses of its prefix."
+              required
+            >
+              <UInput v-model="newForm.address" class="w-56 font-mono" required />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Certificate"
+              help="The server's, of the name clients connect to (Certificates). None yet: the tunnel is created disabled."
+            >
+              <USelect v-model="newForm.certificate" :items="newCertItems" class="w-56" />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Server name"
+              help="The name clients connect to: its certificate's."
+            >
+              <UInput
+                v-model="newForm.host"
+                class="w-full font-mono"
+                placeholder="vpn.example.com"
+              />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="MS-CHAPv2 for AD users"
+              help="Active Directory users may log in from the clients built into Windows and Android too."
+            >
+              <USwitch v-model="newForm.mschapv2" />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="All traffic through the tunnel"
+              help="Add a NAT rule that masquerades the tunnel's traffic out of the WAN."
+            >
+              <USwitch v-model="newForm.redirect_gateway" />
+            </UFormField>
+            <UFormField
+              v-if="!newForm.redirect_gateway"
+              :ui="inlineField"
+              label="Networks"
+              help="What the clients reach through the tunnel. Empty: everything."
+            >
+              <TagsInput
+                v-model="newForm.routes"
+                class="w-full font-mono"
+                placeholder="192.168.1.0/24"
+              />
+            </UFormField>
+            <UFormField :ui="inlineField" label="DNS servers">
+              <TagsInput v-model="newForm.dns" class="w-full font-mono" placeholder="10.20.0.1" />
+            </UFormField>
+            <p class="text-xs text-muted">
+              Users log in with their name and password, as to the GUI. Certificate logins,
+              two-factor codes and who may log in are set in the tunnel afterwards.
+            </p>
+          </template>
+          <template v-else>
+            <div class="pt-2 font-semibold">Remote site</div>
+            <UFormField
+              :ui="inlineField"
+              label="Peer"
+              help="The peer's public address or DNS name."
+              required
+            >
+              <UInput
+                v-model="newForm.peer_address"
+                class="w-full font-mono"
+                placeholder="198.51.100.20 or vpn.example.org"
+                required
+              />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Peer's identity"
+              help="The IKE identity the peer presents. Empty: its address."
+            >
+              <UInput v-model="newForm.peer_id" class="w-full font-mono" />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Pre-shared key"
+              help="At least 16 characters; the peer needs the same. Empty: a random one is made and shown."
+            >
+              <UInput v-model="newForm.psk" type="password" class="w-full font-mono" />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Remote networks"
+              help="The networks behind the peer, routed to the tunnel by static routes."
+            >
+              <TagsInput
+                v-model="newForm.networks"
+                class="w-full font-mono"
+                placeholder="192.168.50.0/24"
+              />
+            </UFormField>
+            <UFormField
+              :ui="inlineField"
+              label="Tunnel address"
+              help="Optional: this end's address in the tunnel, for routing protocols (169.254.20.1/30)."
+            >
+              <UInput v-model="newForm.address" class="w-56 font-mono" />
+            </UFormField>
+          </template>
+        </form>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="newGuard.close">Cancel</UButton>
+          <UButton type="submit" form="ipsec-new-form" :loading="newSaving">Create</UButton>
+        </div>
+      </template>
+    </UModal>
     <UModal
       v-model:open="pskOpen"
       :title="`Pre-shared key of ${psk.name}`"
