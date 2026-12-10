@@ -94,8 +94,11 @@ export const api = {
   exportNftables: (instance, from = '') =>
     http.get('/deploy/nftables', { params: { instance, from }, responseType: 'blob' }),
   importNftables: (body) => http.post('/import/nftables', body).then((r) => r.data),
-  deployApply: (confirmTimeout, instances = []) =>
-    http.post('/deploy/apply', { confirm_timeout: confirmTimeout, instances }).then((r) => r.data),
+  // note: the commit's { comment, reference } (Settings' commit comment).
+  deployApply: (confirmTimeout, instances = [], note = {}) =>
+    http
+      .post('/deploy/apply', { confirm_timeout: confirmTimeout, instances, ...note })
+      .then((r) => r.data),
   deployConfirm: () => http.post('/deploy/confirm', {}).then((r) => r.data),
   deployRollback: () => http.post('/deploy/rollback', {}).then((r) => r.data),
   deployRevert: () => http.post('/deploy/revert', {}).then((r) => r.data),

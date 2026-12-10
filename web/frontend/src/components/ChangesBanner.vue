@@ -9,6 +9,7 @@ import { api } from '@/api'
 import { errMsg } from '@/api/http'
 import { useDeployStore } from '@/stores/deploy'
 import { useAuthStore } from '@/stores/auth'
+import CommitNoteModal from '@/components/CommitNoteModal.vue'
 
 const { ask } = useConfirm()
 
@@ -17,6 +18,7 @@ const deploy = useDeployStore()
 const toast = useToast()
 const busy = ref(false)
 const reverting = ref(false)
+const noteModal = ref(null)
 
 const changes = computed(() => deploy.changes)
 // The topbar shows a short label; the full sentence is its tooltip.
@@ -39,9 +41,14 @@ const blocked = computed(() => !!changes.value?.problems || !!deploy.pending)
 // config again, which the rollback would only apply once more, so it is
 // confirmed at once (timeout 0).
 async function commit() {
+  let note = {}
+  if (changes.value?.commit_comment) {
+    note = await noteModal.value.ask()
+    if (!note) return
+  }
   busy.value = true
   try {
-    const res = await api.deployApply(changes.value?.changed ? undefined : 0)
+    const res = await api.deployApply(changes.value?.changed ? undefined : 0, [], note)
     toast.add({
       title: `Commit ${res.commit} ${res.status}`,
       color: 'success',
@@ -129,5 +136,6 @@ async function revert() {
       @click="commit"
       >Commit</UButton
     >
+    <CommitNoteModal ref="noteModal" />
   </div>
 </template>

@@ -27,6 +27,7 @@ const settings = reactive({
   keep_deployment_days: 365,
   web_cert: NONE,
   virtual_firewalls: false,
+  commit_comment: false,
   totp_default: false,
   integrity_check: true,
   integrity_rendered_minutes: 5,
@@ -136,6 +137,12 @@ async function saveSettings() {
             v-model="settings.virtual_firewalls"
             :disabled="settings.virtual_firewalls && instStore.list.some((i) => !i.is_default)"
           />
+        </UFormField>
+        <UFormField
+          label="Ask for a comment at commit"
+          help="Every commit from the GUI asks what was done and for a reference, such as a ticket id. Both are kept in the deployment history."
+        >
+          <USwitch v-model="settings.commit_comment" />
         </UFormField>
         <UFormField
           label="Require two-factor login of new users"

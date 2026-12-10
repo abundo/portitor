@@ -148,7 +148,7 @@ entries and values (interface names where an interface is wanted, and so on).
 | `delete <path> [value]` | deletes a leaf (back to its default), one value of a list, an entry or a container; it warns when other settings still name the entry |
 | `rename <path> to <new key>` | renames an entry and what refers to it (rules, routes, zones naming an interface) |
 | `move <path> first\|last\|before <id>\|after <id>` | reorders rules, NAT rules and policy routes |
-| `commit stay\|now\|validate\|confirmed [seconds]` | commits the candidate (`now` also leaves candidate mode); `validate` only checks it; `confirmed` rolls back unless confirmed in time |
+| `commit stay\|now\|validate\|confirmed [seconds] [comment <text>] [reference <text>]` | commits the candidate (`now` also leaves candidate mode); `validate` only checks it; `confirmed` rolls back unless confirmed in time |
 | `confirm`, `rollback` | confirms or rolls back a commit that waits for confirmation |
 | `discard stay\|now` | drops the candidate's changes |
 | `tools <path> <action> [<input> <value>]...` | runs an action of an entry (see [Actions](#actions)) |
@@ -234,6 +234,10 @@ that doesn't answer).
 window. If the deploy fails, nothing changes and the candidate keeps your edits.
 
 GUI edits not yet committed are included in a CLI commit, and the other way round.
+
+Any form of `commit` can end with `comment "<text>"` and `reference <text>` (a
+ticket id), kept with the commit in the history like a GUI commit's:
+`commit now comment "Opened SSH for the backup server" reference INC-1234`.
 
 ## Pasting and scripts
 

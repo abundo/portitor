@@ -31,6 +31,9 @@ type CommitOptions struct {
 	User string
 	// Owner is the committing session, for the locks.
 	Owner string
+	// Comment (what was done) and Reference (a ticket id) are kept with
+	// the commit's deployments.
+	Comment, Reference string
 	// Confirm is the confirm window in seconds; nil is the settings', 0 none.
 	Confirm *int
 	// Validate checks the commit as far as it goes without applying it.

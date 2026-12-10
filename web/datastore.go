@@ -338,7 +338,7 @@ func (b treeBackend) Commit(ctx context.Context, tree *datastore.Tree, o datasto
 		}
 		return "The candidate is valid.", nil
 	}
-	res, err := s.deploy(ctx, o.User, o.Confirm, o.Only, tree)
+	res, err := s.deploy(ctx, o.User, commitNote{strings.TrimSpace(o.Comment), strings.TrimSpace(o.Reference)}, o.Confirm, o.Only, tree)
 	if err != nil {
 		var ve *fwconfig.ValidationError
 		if errors.As(err, &ve) {
@@ -371,7 +371,7 @@ func (s *Server) deployCandidate(ctx context.Context, user string, timeout *int)
 	if err != nil {
 		return nil, err
 	}
-	return s.deploy(ctx, user, timeout, nil, tree)
+	return s.deploy(ctx, user, commitNote{}, timeout, nil, tree)
 }
 
 // treeAccess is a user's access, by path: global admins all, global

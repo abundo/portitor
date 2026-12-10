@@ -500,6 +500,7 @@ func (s *Server) handlePutSettings(c *echo.Context) error {
 		// How much of the deployment history is kept.
 		KeepDeployments    *int  `json:"keep_deployments"`
 		KeepDeploymentDays *int  `json:"keep_deployment_days"`
+		CommitComment      *bool `json:"commit_comment"`
 		VirtualFirewalls   *bool `json:"virtual_firewalls"`
 		TOTPDefault        *bool `json:"totp_default"`
 		// The IPv4 packets with options dropped to the firewall and
@@ -538,6 +539,7 @@ func (s *Server) handlePutSettings(c *echo.Context) error {
 	putLeaf(leaves, "capture-rate-kbps", req.CaptureRateKbps)
 	putLeaf(leaves, "keep-deployments", req.KeepDeployments)
 	putLeaf(leaves, "keep-deployment-days", req.KeepDeploymentDays)
+	putLeaf(leaves, "commit-comment", req.CommitComment)
 	putLeaf(leaves, "virtual-firewalls", req.VirtualFirewalls)
 	putLeaf(leaves, "totp-default", req.TOTPDefault)
 	putLeaf(leaves, "drop-ip-options-input", req.DropIPOptionsInput)

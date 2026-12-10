@@ -40,13 +40,13 @@ func TestCLICommit(t *testing.T) {
 	out := cliScript(t, cenv, `configure
 instance `+host.Name+` interface lo1 kind loopback
 instance `+host.Name+` interface lo1 addresses [ 10.99.0.1/32 ]
-commit now
+commit now comment "lo1 for the lab" reference INC-42
 `)
 	if !strings.Contains(out, "Commit 1: applied.") {
 		t.Errorf("commit: %s", out)
 	}
 	dep := env.lastDeployment()
-	if dep.Status != "applied" || dep.Username != "console" {
+	if dep.Status != "applied" || dep.Username != "console" || dep.Comment != "lo1 for the lab" || dep.Reference != "INC-42" {
 		t.Errorf("deployment %+v", dep)
 	}
 	run, err := cenv.Store.Running(ctx)

@@ -6,6 +6,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { diffLines } from 'diff'
 import SearchInput from '@/components/SearchInput.vue'
+import CommitNoteModal from '@/components/CommitNoteModal.vue'
 import { api } from '@/api'
 import { errMsg } from '@/api/http'
 import { useDeployStore } from '@/stores/deploy'
@@ -27,6 +28,8 @@ const historyColumns = computed(() => [
   { id: 'when', header: 'When' },
   { accessorKey: 'username', header: 'By' },
   { id: 'status', header: 'Status' },
+  { accessorKey: 'comment', header: 'Comment' },
+  { accessorKey: 'reference', header: 'Reference' },
   { accessorKey: 'message', header: 'Message' },
 ])
 // The instances to deploy; none chosen is everything the user may (a
@@ -45,6 +48,7 @@ const busy = ref(false)
 const confirmTimeout = ref(120)
 const applyResult = ref(null)
 const showUnchanged = ref(false)
+const noteModal = ref(null)
 
 async function load() {
   // Settings are a global admin's; an instance admin keeps the default timeout.
@@ -61,7 +65,7 @@ onMounted(load)
 const { search: historySearch, filtered: shownHistory } = useSearch(
   history,
   (d) =>
-    `${d.commit_id} ${instanceStore.firewallName(d.firewall_id)} ${d.generation} ${datetime(d.created_at)} ${d.username} ${d.status.replace('_', ' ')} ${d.message}`,
+    `${d.commit_id} ${instanceStore.firewallName(d.firewall_id)} ${d.generation} ${datetime(d.created_at)} ${d.username} ${d.status.replace('_', ' ')} ${d.comment ?? ''} ${d.reference ?? ''} ${d.message}`,
 )
 
 // A different choice checks again; the preview was of the old one.
@@ -83,10 +87,15 @@ async function runPreview() {
 }
 
 async function apply() {
+  let note = {}
+  if (deploy.changes?.commit_comment) {
+    note = await noteModal.value.ask()
+    if (!note) return
+  }
   busy.value = true
   applyResult.value = null
   try {
-    const res = await api.deployApply(Number(confirmTimeout.value), chosen.value)
+    const res = await api.deployApply(Number(confirmTimeout.value), chosen.value, note)
     applyResult.value = { ok: true, ...res }
     toast.add({
       title: `Commit ${res.commit} ${res.status}`,
@@ -324,5 +333,6 @@ const fileColor = { same: 'neutral', changed: 'warning', new: 'success', removed
         >
       </UTable>
     </div>
+    <CommitNoteModal ref="noteModal" />
   </div>
 </template>

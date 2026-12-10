@@ -60,6 +60,10 @@ On *Deploy*:
 
 *History* lists every commit, with who made it and what happened to it.
 
+**Commit comment.** With *Ask for a comment at commit* on under *Settings* (off by
+default), every commit from the GUI first asks for a comment (what was done) and a
+reference, such as a ticket id. Both are shown in *History*.
+
 ## Users and roles
 
 A user's own role is **admin**, **viewer** or **none**.

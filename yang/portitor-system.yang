@@ -45,6 +45,10 @@ submodule portitor-system {
         default 365;
         description "KeepDeploymentDays forgets the deployments older than this many days; 0 keeps all (the deployment each firewall runs is never forgotten).";
       }
+      leaf commit-comment {
+        type boolean;
+        description "CommitComment asks for a comment (what was done) and a reference (a ticket id) at every commit in the GUI, kept with the commit's deployments.";
+      }
       leaf virtual-firewalls {
         type boolean;
         description "VirtualFirewalls shows the Virtual firewalls and Links pages and allows more than one instance; it can't be turned off while there are.";

@@ -132,7 +132,7 @@ var commands = []struct{ name, help string }{
 	{"info", "show the configuration or state here or at a path: [from running|candidate|state] [flat|json|detail] [path]"},
 	{"show", "show a report: interface [name], deployments, api <path>"},
 	{"diff", "show the candidate's changes against running: [flat] [path]"},
-	{"commit", "commit the candidate: now (and leave candidate mode), stay, validate, confirmed [seconds]"},
+	{"commit", "commit the candidate: now (and leave candidate mode), stay, validate, confirmed [seconds]; then comment \"<text>\" reference <ticket>"},
 	{"discard", "drop the candidate's changes: now (and leave candidate mode) or stay"},
 	{"confirm", "confirm a commit that waits for it"},
 	{"rollback", "roll back a commit that waits for confirmation"},
@@ -1045,6 +1045,23 @@ func (s *Session) commit(ctx context.Context, words []string) error {
 		return errors.New("this is running mode: configure first")
 	}
 	o := datastore.CommitOptions{User: s.env.User, Owner: s.id, Only: s.env.Only}
+	// comment <text> and reference <text> may end any form.
+	for i := 0; i < len(words); {
+		w := words[i]
+		if w != "comment" && w != "reference" {
+			i++
+			continue
+		}
+		if i+1 >= len(words) {
+			return fmt.Errorf("commit ... %s <text>", w)
+		}
+		if w == "comment" {
+			o.Comment = words[i+1]
+		} else {
+			o.Reference = words[i+1]
+		}
+		words = append(words[:i:i], words[i+2:]...)
+	}
 	how := "stay"
 	if len(words) > 0 {
 		how = words[0]
@@ -1066,7 +1083,7 @@ func (s *Session) commit(ctx context.Context, words []string) error {
 			o.Confirm = &secs
 		}
 	default:
-		return errors.New("commit now|stay|validate|confirmed [seconds]")
+		return errors.New("commit now|stay|validate|confirmed [seconds] [comment <text>] [reference <text>]")
 	}
 	changed, err := s.env.Store.Changed(ctx)
 	if err != nil {

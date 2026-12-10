@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/labstack/echo/v5"
 
@@ -83,6 +84,31 @@ type commitPlan struct {
 	// others (jointConfirm without a timeout).
 	confirm, applyConfirm int
 	together              bool
+	// note is the committer's comment and reference.
+	note commitNote
+}
+
+// commitNote is what a committer says of a commit (Settings' commit
+// comment): what was done, and a reference such as a ticket id. Both are
+// kept with the commit's deployments.
+type commitNote struct {
+	Comment, Reference string
+}
+
+// check refuses a note that is too long or holds control characters.
+func (n commitNote) check() error {
+	for _, f := range []struct {
+		name, v string
+		max     int
+	}{{"comment", n.Comment, 500}, {"reference", n.Reference, 100}} {
+		if len(f.v) > f.max {
+			return &fwconfig.ValidationError{Problems: []string{fmt.Sprintf("the commit's %s is longer than %d characters", f.name, f.max)}}
+		}
+		if strings.IndexFunc(f.v, unicode.IsControl) >= 0 {
+			return &fwconfig.ValidationError{Problems: []string{"the commit's " + f.name + " may not hold control characters"}}
+		}
+	}
+	return nil
 }
 
 // deploy commits the configuration tree: it builds each firewall's
@@ -94,7 +120,7 @@ type commitPlan struct {
 // The order of the phases matters: the agents are all asked for a pending
 // change before any is applied, the numbers are burned before the first
 // apply, and the deployments are recorded even when an apply failed.
-func (s *Server) deploy(ctx context.Context, username string, timeout *int, only map[string]bool, tree *datastore.Tree) (*commitResult, error) {
+func (s *Server) deploy(ctx context.Context, username string, note commitNote, timeout *int, only map[string]bool, tree *datastore.Tree) (*commitResult, error) {
 	if err := s.nicCommitAllowed(ctx); err != nil {
 		return nil, err
 	}
@@ -116,15 +142,19 @@ func (s *Server) deploy(ctx context.Context, username string, timeout *int, only
 		tree = tree.Clone()
 		tree.CopyLists(fresh, t.globals...)
 	}
-	return s.deployLocked(ctx, username, timeout, only, tree)
+	return s.deployLocked(ctx, username, note, timeout, only, tree)
 }
 
 // deployLocked is deploy with s.deployMu held.
-func (s *Server) deployLocked(ctx context.Context, username string, timeout *int, only map[string]bool, tree *datastore.Tree) (*commitResult, error) {
+func (s *Server) deployLocked(ctx context.Context, username string, note commitNote, timeout *int, only map[string]bool, tree *datastore.Tree) (*commitResult, error) {
+	if err := note.check(); err != nil {
+		return nil, err
+	}
 	p, err := s.prepareCommit(ctx, timeout, only, tree)
 	if err != nil {
 		return nil, err
 	}
+	p.note = note
 	if err := s.checkAgents(ctx, p); err != nil {
 		s.commitFailed(username, err)
 		return nil, err
@@ -310,6 +340,7 @@ func (s *Server) applyTargets(ctx context.Context, p *commitPlan, username strin
 	for _, t := range p.targets {
 		docJSON, _ := json.Marshal(t.doc.Redacted())
 		t.dep = models.Deployment{FirewallID: t.fw.ID, CommitID: p.commit, Generation: t.doc.Generation, Username: username,
+			Comment: p.note.Comment, Reference: p.note.Reference,
 			Document: string(docJSON), DocHash: docHash(*t.doc), Instances: models.StringList{}}
 		if p.only != nil {
 			t.dep.Instances = sortedNames(onlyOn(p.only, t.doc))
@@ -649,6 +680,8 @@ func (s *Server) handleDeployApply(c *echo.Context) error {
 	var req struct {
 		ConfirmTimeout *int     `json:"confirm_timeout"`
 		Instances      []string `json:"instances"`
+		Comment        string   `json:"comment"`
+		Reference      string   `json:"reference"`
 	}
 	_ = c.Bind(&req)
 	// One change at a time: a pending one is confirmed or rolled back
@@ -681,7 +714,8 @@ func (s *Server) handleDeployApply(c *echo.Context) error {
 	case err != nil:
 		return errJSON(c, http.StatusConflict, err.Error())
 	}
-	res, err := s.deploy(c.Request().Context(), currentUser(c).Username, req.ConfirmTimeout, only, tree)
+	res, err := s.deploy(c.Request().Context(), currentUser(c).Username,
+		commitNote{strings.TrimSpace(req.Comment), strings.TrimSpace(req.Reference)}, req.ConfirmTimeout, only, tree)
 	var ve *fwconfig.ValidationError
 	switch {
 	case errors.As(err, &ve):
@@ -707,7 +741,12 @@ func (s *Server) handleDeployChanges(c *echo.Context) error {
 		Changed  bool `json:"changed"`
 		Deployed bool `json:"deployed"`
 		Problems int  `json:"problems"`
+		// CommitComment: a commit asks for a comment and a reference.
+		CommitComment bool `json:"commit_comment"`
 	}{}
+	if st, err := s.settings(); err == nil {
+		resp.CommitComment = st.CommitComment
+	}
 	live, err := s.liveCommit()
 	if err != nil {
 		return err

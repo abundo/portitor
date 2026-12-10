@@ -253,7 +253,7 @@ func (s *Server) commitScoped(ctx context.Context, user string, cand *datastore.
 	if len(changed) == 0 {
 		return &scopedResult{}, nil
 	}
-	res, err := s.deployLocked(ctx, user, nil, nil, base)
+	res, err := s.deployLocked(ctx, user, commitNote{}, nil, nil, base)
 	if err != nil {
 		return &scopedResult{Warning: "committed, but not deployed: " + err.Error()}, nil
 	}

@@ -221,7 +221,7 @@ func TestPreparedCommitDoesNotUndoAPasswordChange(t *testing.T) {
 		t.Fatalf("password: %d %s", rec.Code, rec.Body)
 	}
 	changed := env.userNamed("ann")
-	if _, err := env.srv.deploy(context.Background(), "test", nil, nil, prepared); err != nil {
+	if _, err := env.srv.deploy(context.Background(), "test", commitNote{}, nil, nil, prepared); err != nil {
 		t.Fatal(err)
 	}
 	if got := env.userNamed("ann"); got.PasswordHash != changed.PasswordHash || got.TokenVersion != changed.TokenVersion {

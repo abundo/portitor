@@ -380,6 +380,8 @@ type Settings struct {
 	// the newest N, and those not older than that many days (0: no limit).
 	KeepDeployments    int `json:"keep_deployments"`
 	KeepDeploymentDays int `json:"keep_deployment_days"`
+	// CommitComment asks for a comment and a reference at each commit.
+	CommitComment bool `json:"commit_comment"`
 	// VirtualFirewalls shows the Virtual firewalls and Links pages and
 	// allows more than one instance; it can't be turned off while there are.
 	VirtualFirewalls bool `json:"virtual_firewalls"`
@@ -1303,9 +1305,13 @@ type Deployment struct {
 	Generation int64  `json:"generation"`
 	Username   string `json:"username"`
 	// Status: applied, pending, confirmed, rolled_back, failed.
-	Status   string `json:"status"`
-	Message  string `json:"message"`
-	Document string `json:"-"`
+	Status  string `json:"status"`
+	Message string `json:"message"`
+	// Comment (what was done) and Reference (a ticket id) are the
+	// committer's, given with the commit.
+	Comment   string `json:"comment,omitempty"`
+	Reference string `json:"reference,omitempty"`
+	Document  string `json:"-"`
 	// DocHash is docHash of the unredacted document; empty on rows older
 	// than the column.
 	DocHash string `json:"-"`
