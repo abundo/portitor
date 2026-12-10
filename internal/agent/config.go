@@ -53,6 +53,25 @@ type Config struct {
 
 const DefaultConfigFile = "/etc/portitor/agent.yaml"
 
+// LoadPaths reads the config for its paths alone, before the agent is set
+// up (no token yet; no file: the defaults): `portitor-agent nic-name`, run
+// by portitor-setup before `portitor-agent init`.
+func LoadPaths(path string) (*Config, error) {
+	cfg := &Config{}
+	data, err := os.ReadFile(path)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return nil, err
+	default:
+		if err := yaml.Unmarshal(data, cfg); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	cfg.applyDefaults()
+	return cfg, nil
+}
+
 func LoadConfig(path string) (*Config, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -127,6 +146,7 @@ func (c *Config) applyDefaults() {
 		{&c.Paths.FRRDir, def.FRRDir},
 		{&c.Paths.FRRRunDir, def.FRRRunDir},
 		{&c.Paths.FRRStateDir, def.FRRStateDir},
+		{&c.Paths.LinkDir, def.LinkDir},
 		{&c.Units.DefaultNamed, du.DefaultNamed},
 		{&c.Units.DefaultFRR, du.DefaultFRR},
 		{&c.Units.DefaultChrony, du.DefaultChrony},

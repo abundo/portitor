@@ -84,6 +84,33 @@ func main() {
 		},
 	})
 
+	root.AddCommand(&cobra.Command{
+		Use:   "nic-name MAC [NAME]",
+		Short: "Name the physical NIC with the MAC address at the next boot (portitor-setup; without NAME it keeps its kernel name)",
+		Long: "Writes the NIC's systemd .link file and updates the initramfs: udev names the NIC at the next boot.\n" +
+			"For a firewall in use, rename a NIC with the firewall's rename-nic action instead: it renames the\n" +
+			"interface in the configuration and commits once the host has rebooted.",
+		Args: cobra.RangeArgs(1, 2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := agent.LoadPaths(configFile)
+			if err != nil {
+				return err
+			}
+			name := ""
+			if len(args) == 2 {
+				name = args[1]
+			}
+			names, err := agent.SetNICNameOffline(cmd.Context(), cfg, args[0], name)
+			if err != nil {
+				return err
+			}
+			for _, n := range names {
+				fmt.Printf("%s %s\n", n.MAC, n.Name)
+			}
+			return nil
+		},
+	})
+
 	var hosts []string
 	var tokenFile, certFile, keyFile string
 	initCmd := &cobra.Command{

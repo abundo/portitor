@@ -30,6 +30,7 @@ its own state under its `state_dir`.
 | `deployments.jsonl` | the deployment log | `records` | replica only |
 | `sessions.json` | users' runtime values, firewalls' generations | `records` | replica only |
 | `known-nics.json` | NICs seen per firewall | `records` | replica only |
+| `nic-rename.json` | the pending NIC rename; while it is there the configuration is frozen (`web/nicrename.go`, dev/design-nic-names.md) | `records` | no |
 
 `records` (`internal/records`) owns every file in that list that isn't configuration.
 A new kind of runtime state goes there, as a field or a file, with its place in

@@ -95,6 +95,9 @@ type commitPlan struct {
 // change before any is applied, the numbers are burned before the first
 // apply, and the deployments are recorded even when an apply failed.
 func (s *Server) deploy(ctx context.Context, username string, timeout *int, only map[string]bool, tree *datastore.Tree) (*commitResult, error) {
+	if err := s.nicCommitAllowed(ctx); err != nil {
+		return nil, err
+	}
 	s.deployMu.Lock()
 	defer s.deployMu.Unlock()
 	defer s.notifyReplica()
@@ -683,7 +686,7 @@ func (s *Server) handleDeployApply(c *echo.Context) error {
 	switch {
 	case errors.As(err, &ve):
 		return problemsResponse(c, err)
-	case errors.Is(err, errPending):
+	case errors.Is(err, errPending), errors.Is(err, errNICFrozen):
 		return errJSON(c, http.StatusConflict, err.Error())
 	case err != nil && res != nil:
 		return c.JSON(http.StatusBadGateway, map[string]any{"error": err.Error(), "commit": res})

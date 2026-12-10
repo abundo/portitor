@@ -137,11 +137,15 @@ for name in "${VMS[@]}"; do
 	done
 done
 
-# The interface names, the same on both firewalls (the same NICs in the same
-# slots), by MAC address before the cluster gives them its shared ones.
+# The interface names, the same on both firewalls: the setup named them
+# (names in the answers: wan, lan, mgmt, cluster), found by MAC address.
 ifname() { guest fw1 sh -c "ip -o link | grep -i '52:54:00:00:03:$1' | cut -d: -f2 | tr -d ' '"; }
 LAN=$(ifname 02)
 [[ -n $LAN ]] || die "no LAN interface on fw1"
+for name in fw1 fw2; do
+	got=$(guest "$name" sh -c "ip -o link | grep -i '52:54:00:00:0${ID[$name]}:02' | cut -d: -f2 | tr -d ' '")
+	[[ $got == lan ]] && ok "$name: the setup named its LAN lan" || fail "$name: its LAN is ${got:-missing}, not lan"
+done
 MGR_LAN=$(guest mgr sh -c "ip -o link | grep -i 52:54:00:00:05:02 | cut -d: -f2 | tr -d ' '")
 
 log "Making the cluster"

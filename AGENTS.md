@@ -379,7 +379,10 @@ rows (`confview`) are a view that code reads, never edits.
   `dropEarly` right after `applyLocked` loads the default instance's ruleset, a failed
   removal an apply error), the netdev table `portitor_gate` and its second layer, the `inet`, `arp` and
   `bridge` tables `portitor_gate` (`render.GateFamilies`), with the policy routes' tables,
-  and, without EVPN, the all-zero forwarding entries (flood list) of its vxlan devices. Leave everything else alone (docker, libvirt, other tables).
+  and, without EVPN, the all-zero forwarding entries (flood list) of its vxlan devices,
+  and the systemd `.link` files `10-portitor-*.link` in `Paths.LinkDir` that name the
+  host's physical NICs at boot (rendered from `<state_dir>/nic-names.json`,
+  `render.NICLinkFile`; see NIC names). Leave everything else alone (docker, libvirt, other tables).
   Accept rules set the connection mark (`ct mark`) to the rule's id, so the
   rule counters (`render.RuleCounter`) count whole connections; the id is the low
   24 bits (`render.RuleIDMask`, every read `ct mark and 0x00ffffff`), the top 8
@@ -886,6 +889,20 @@ the certificate portitor-config serves, chosen under Settings
   `ignore_routes_with_linkdown` on `Instance.PolicyRouteDevices`. The forward chain clears the mark before the shapers' `meta
   mark 0` test (`writePolicyRouteUnmark`). They are the main table's: no
   interface in a VRF.
+- **NIC names** (`fwconfig/nicname.go`, `render/nicnames.go`, `internal/agent/nicnames.go`,
+  `web/nicrename.go`; design `dev/design-nic-names.md`): a physical NIC's name is
+  given by udev at boot, from a `.link` file matched by MAC address, never by the
+  agent at runtime. The agent keeps the names in `nic-names.json`
+  (`POST /v1/nics/rename`, `portitor-agent nic-name` for `portitor-setup` at install)
+  and renders them as Bundle files through `Options.NICNames`, so the integrity
+  check covers them; a changed one runs `update-initramfs -u`. The firewall's
+  `rename-nic` action renames the interface in the candidate and has each host's agent
+  write its file; the pending rename (`records` `NICRename`, `nic-rename.json`)
+  freezes the configuration: the store's `Guard` (`nicFreeze`) refuses every edit and
+  discard but the global lists', and `deploy` every commit but `runNICRename`'s, which
+  commits once every host reports the NICs under their new names. A name may not look
+  like a kernel name (`fwconfig.CheckNICName`), on a rename only: older names stay
+  valid. Logical interfaces are the agent's and rename at a commit.
 - **Dual stack:** rule and NAT address lists may mix IPv4 and IPv6;
   `fwconfig.MatchFamilies` decides which versions a rule is rendered for, and
   validation uses the same function.

@@ -73,6 +73,10 @@ type Store struct {
 	// candidate beyond the schema, at a commit and its validate.
 	Normalize func(before, t *Tree, changed []*Node) error
 	Check     func(t *Tree) []error
+	// Guard, when set, may refuse a change of the candidate from before to
+	// after, by Edit or Discard (not EditRaw): portitor-config's freeze
+	// while a NIC rename waits for a reboot.
+	Guard func(before, after *Tree) error
 }
 
 // LockedError is an edit or commit refused for another session's lock.
@@ -345,6 +349,11 @@ func (s *Store) Edit(ctx context.Context, owner string, fn func(*Tree) error) er
 	if err := fn(work); err != nil {
 		return err
 	}
+	if s.Guard != nil {
+		if err := s.Guard(c, work); err != nil {
+			return err
+		}
+	}
 	if s.Normalize != nil {
 		if err := s.Normalize(c, work, ChangedEntries(c, work)); err != nil {
 			return err
@@ -432,6 +441,15 @@ func (s *Store) Discard(ctx context.Context, owner string) error {
 	run, err := s.backend.Running(ctx)
 	if err != nil {
 		return err
+	}
+	// A candidate that can't be read is what Discard recovers from: no
+	// guard then.
+	if s.Guard != nil {
+		if c, err := s.candidate(ctx); err == nil {
+			if err := s.Guard(c, run); err != nil {
+				return err
+			}
+		}
 	}
 	return s.set(run.Clone())
 }

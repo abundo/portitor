@@ -8,6 +8,9 @@ role: secondary
 mgmt: 52:54:00:00:04:03
 mgmt_address: 10.9.0.2/24
 ha_link: 52:54:00:00:04:04
+# The primary's names: its own roles' proposed (mgmt, cluster), and the
+# traffic NICs by MAC address.
+names: yes 52:54:00:00:04:01=wan 52:54:00:00:04:02=lan
 dns: 10.0.2.3
 password: portitor-test
 hostname: fw2

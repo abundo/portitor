@@ -166,6 +166,8 @@ submodule portitor-types {
       enum "login.locked";
       enum "gui.error";
       enum "notify.failed";
+      enum "nic.rename-pending";
+      enum "nic.rename-failed";
     }
   }
   typedef event-severity {

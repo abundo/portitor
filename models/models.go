@@ -1377,3 +1377,36 @@ func (u *SnmpUser) User() fwconfig.SNMPUser {
 		PrivProtocol: u.PrivProtocol, PrivPassword: u.PrivPassword,
 	}
 }
+
+// NICRename is a pending rename of physical NICs (web/nicrename.go,
+// dev/design-nic-names.md): the configuration renamed, each host's .link
+// file written, waiting for the hosts' reboot and the commit after it.
+// While there is one the configuration is frozen.
+type NICRename struct {
+	Started time.Time       `json:"started"`
+	User    string          `json:"user"`
+	NICs    []NICRenameNIC  `json:"nics"`
+	Hosts   []NICRenameHost `json:"hosts"`
+	// Error is the last failed commit after the reboot.
+	Error string `json:"error,omitempty"`
+}
+
+// NICRenameNIC is one interface renamed, and its NIC on each host.
+type NICRenameNIC struct {
+	// Interface is the configuration's name before; Name the new one.
+	Interface string `json:"interface"`
+	Name      string `json:"name"`
+	// MACs are the NIC's MAC address by firewall name.
+	MACs map[string]string `json:"macs"`
+	// Before are, by firewall name, the NIC's name at boot before the
+	// rename ("" for its kernel name): what a cancel gives it back.
+	Before map[string]string `json:"before,omitempty"`
+}
+
+// NICRenameHost is a firewall of the rename and its boot time when the
+// first .link file was written: rebooted once it reports a later one.
+type NICRenameHost struct {
+	FirewallID uint       `json:"firewall_id"`
+	Name       string     `json:"name"`
+	BootTime   *time.Time `json:"boot_time,omitempty"`
+}

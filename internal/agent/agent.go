@@ -286,6 +286,7 @@ func (a *Agent) renderOptions() render.Options {
 		DHCPDNS:     a.dhcp.DNSServers(),
 		Delegated:   a.dhcp6.Prefixes(),
 		IPsecRADIUS: a.ipsecRADIUSSecret(),
+		NICNames:    a.nicNames(),
 	}
 }
 

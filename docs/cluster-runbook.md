@@ -109,6 +109,23 @@ in this order for you.
 **Configuration changes** are made on the primary. They wait while the primary is
 down.
 
+## Renaming network interfaces
+
+The two firewalls of a cluster run one configuration, so their interfaces must have
+the same names. The setup names them (`wan`, `lan`, `mgmt`, `cluster`); give both
+firewalls the same names there. To rename an interface later, or to make two
+firewalls whose kernel names differ match:
+
+1. On the primary, *Network → Interfaces*: the tag button on the interface's row,
+   *Rename NIC*. Give the new name and, when the secondary's interface has another
+   name now, that name under *On the secondary*.
+2. Both firewalls take the name at their next boot. The configuration is frozen
+   until then.
+3. **Reboot both firewalls together.** One at a time does not work: the first one back
+   would run the configuration with the old names. The cluster is down until both
+   are back.
+4. When both are back with the new names, the rename is committed by itself.
+
 ## No firewall active: safe manual recovery
 
 Both firewalls show *fenced* (or one is fenced and the other down), and no traffic

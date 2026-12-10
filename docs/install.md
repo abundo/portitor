@@ -55,7 +55,11 @@ step, where the setup applies your answers.
 3. **Interfaces.** Each is listed with its MAC address and link state. Plug cables in
    one at a time and click *Reload interfaces* to see which is which. Pick one and
    press the number of its role: **WAN** or **LAN**.
-4. **Addresses.**
+4. **Interface names.** The setup proposes `wan` and `lan` (and `mgmt` and `cluster` for
+   a firewall cluster). The interfaces keep these names at every boot, and the rules,
+   logs and configuration use them. Clear a name to keep the one the kernel gave
+   (`ens18`, say). A name may not look like a kernel name (`eth0`, `ens18`).
+5. **Addresses.**
    - **LAN:** a static address such as `192.168.1.1/24` (the default), or DHCP.
    - **LAN DHCP server:** on or off. When it is on, give the range it hands out, for
      example `192.168.1.100-192.168.1.199`.
@@ -100,6 +104,9 @@ Run `sudo portitor setup` again to change:
 - time zone, keyboard layout, password
 
 Previous answers are filled in. The rest of the configuration is kept.
+
+To rename a network interface later, use *Rename NIC* on *Network → Interfaces*
+(see [Renaming a network interface](first-firewall.md#renaming-a-network-interface)).
 
 Use the console rather than SSH: an SSH session over the old LAN address drops.
 

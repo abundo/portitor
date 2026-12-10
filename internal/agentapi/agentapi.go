@@ -211,7 +211,11 @@ type NICStatus struct {
 	// Netns is empty for the root namespace.
 	Netns string `json:"netns,omitempty"`
 	MAC   string `json:"mac,omitempty"`
-	State string `json:"state"`
+	// PermMAC is the NIC's own (hardware) address, which MAC differs from
+	// when it is set (a cluster's shared address); what a NIC's name at
+	// boot is matched by (dev/design-nic-names.md).
+	PermMAC string `json:"perm_mac,omitempty"`
+	State   string `json:"state"`
 	// Up is the administrative state (IFF_UP), which the agent sets from
 	// Interface.Enabled; State is the operational one.
 	Up  bool `json:"up"`

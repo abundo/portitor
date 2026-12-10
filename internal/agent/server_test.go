@@ -36,6 +36,7 @@ func testAgent(t *testing.T, allowFrom ...string) (*Agent, http.Handler) {
 			FRRDir:       filepath.Join(dir, "std", "frr"),
 			FRRRunDir:    filepath.Join(dir, "run", "frr"),
 			FRRStateDir:  filepath.Join(dir, "state", "frr"),
+			LinkDir:      filepath.Join(dir, "std", "network"),
 		},
 		token: testToken,
 	}

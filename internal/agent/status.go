@@ -190,6 +190,7 @@ func parseNICs(ns string, data []byte, declared map[string]bool) []NICStatus {
 		ipLink
 		Operstate string `json:"operstate"`
 		Address   string `json:"address"`
+		Permaddr  string `json:"permaddr"`
 	}
 	if len(data) == 0 || json.Unmarshal(data, &links) != nil {
 		return nil
@@ -199,7 +200,10 @@ func parseNICs(ns string, data []byte, declared map[string]bool) []NICStatus {
 		if l.Ifname == "lo" || (l.kind() != "" && !declared[l.Ifname]) {
 			continue
 		}
-		n := NICStatus{Name: l.Ifname, Netns: ns, MAC: l.Address, State: strings.ToLower(l.Operstate), Up: l.up(), MTU: l.MTU, Addresses: []string{}}
+		n := NICStatus{Name: l.Ifname, Netns: ns, MAC: l.Address, PermMAC: l.Permaddr, State: strings.ToLower(l.Operstate), Up: l.up(), MTU: l.MTU, Addresses: []string{}}
+		if n.PermMAC == "" {
+			n.PermMAC = l.Address
+		}
 		for _, ad := range l.AddrInfo {
 			p, err := ad.prefix()
 			if err != nil || ad.Scope == "link" || ad.Scope == "host" {

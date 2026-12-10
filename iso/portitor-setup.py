@@ -35,7 +35,10 @@ Every step can be repeated; a failed one is retried with the same answers.
 The text UI has the steps in a list on the left and the form of the selected
 one on the right: keyboard layout, machine type, interfaces (the NICs in one
 column, the roles WAN, LAN, management, HA link in another, numbered:
-arrows pick a NIC, a digit gives it that role), addresses (or
+arrows pick a NIC, a digit gives it that role), the interfaces' names (wan,
+lan, mgmt, cluster proposed; a .link file each, written by `portitor-agent
+nic-name`, and the NIC renamed before the bootstrap; dev/design-nic-names.md),
+addresses (or
 DHCP) of those interfaces, account, apply. Up and Down in the list switch step,
 Enter or Tab move into the form, Escape back to the list; F8 and F7 go
 to the next and previous step, F10 to the last step, where it applies. A step
@@ -102,7 +105,11 @@ reads lan and address (its own interface: the LAN, or with cluster yes the
 Management interface), gateway and, with cluster yes (the manager of a firewall
 cluster), portal (its optional LAN), portal_address, portal_gateway,
 gateway_on (lan or portal: the one interface with the default gateway, static or from DHCP) and join (a portal
-string, optional). primary and secondary read mgmt (a name or MAC address),
+string, optional). names (not web): yes for the roles' proposed names (wan,
+lan, mgmt, cluster) and/or KEY=NAME pairs, KEY a role or a NIC's MAC address
+(a cluster secondary's WAN and LAN: 52:54:00:00:04:01=wan); absent, the NICs
+keep their kernel names.
+primary and secondary read mgmt (a name or MAC address),
 mgmt_address, mgmt_gateway (optional: empty, the other host of the pair is the
 gateway) and ha_link (no address: the hosts use IPv6
 link-local addresses on it); primary may read join (a
@@ -776,6 +783,32 @@ def step_links(a: dict) -> None:
             run(["ip", "link", "set", n["name"], "down"], check=False, quiet=True)
 
 
+def step_nic_names(a: dict) -> None:
+    """Names the NICs: a .link file each (portitor-agent nic-name, which
+    updates the initramfs), so udev names them at every boot, and the name
+    now, before the bootstrap writes the configuration with it. a["nic_names"]
+    is the names by MAC address; a retry finds the NICs renamed already."""
+    names = a.get("nic_names") or {}
+    for n in nics():
+        new = names.get(n["mac"].lower())
+        if not new:
+            continue
+        run(["portitor-agent", "nic-name", n["mac"], new])
+        old = n["name"]
+        if old == new:
+            continue
+        up = "UP" in json.loads(run(["ip", "-j", "link", "show", "dev", old], quiet=True).stdout or "[{}]")[0].get("flags", [])
+        run(["ip", "link", "set", "dev", old, "down"])
+        run(["ip", "link", "set", "dev", old, "name", new])
+        if up:
+            run(["ip", "link", "set", "dev", new, "up"])
+        for k in NIC_KEYS:
+            if a.get(k) == old:
+                a[k] = new
+        say(f"    {old} is {new} now")
+    save_state(a)
+
+
 def step_dns(a: dict) -> None:
     dns = a["dns"]
     if not dns:
@@ -1153,6 +1186,7 @@ Certificate SHA-256: {fp}
 STEPS = [
     ("Console password", step_console_password),
     ("Keyboard layout", step_keyboard),
+    ("Interface names", step_nic_names),
     ("Interfaces", step_links),
     ("DNS servers", step_dns),
     ("Time zone", step_timezone),
@@ -1215,6 +1249,7 @@ PRIMARY_STEPS = STEPS[:-2] + [("Cluster link and management", step_ha_primary)] 
 SECONDARY_STEPS = [
     ("Console password", step_console_password),
     ("Keyboard layout", step_keyboard),
+    ("Interface names", step_nic_names),
     ("Interfaces", step_links),
     ("Cluster link and management", step_ha_network),
     ("DNS servers", step_dns),
@@ -1298,6 +1333,30 @@ def read_answers() -> dict:
                            if raw.get("portal_gateway") and cluster else None),
         "gateway_on": "portal" if raw.get("gateway_on") == "portal" and raw.get("portal") and cluster else "lan",
     }
+    # names: yes (the roles' proposals: wan, lan, mgmt, cluster) and/or
+    # KEY=NAME pairs, KEY a role or a MAC address (a cluster secondary's
+    # traffic NICs: 52:54:00:00:04:01=wan); absent, the NICs keep the
+    # kernel's names.
+    a["nic_names"] = {}
+    if raw.get("names") and role != "web":
+        macs = {n["name"]: n["mac"].lower() for n in nics()}
+        known = set(macs.values())
+        for word in raw["names"].split():
+            pairs = ([(k, v) for k, v in NIC_NAME_PROPOSALS.items() if a.get(k)]
+                     if word.lower() in ("yes", "true", "1") else [tuple(word.split("=", 1))])
+            for k, name in pairs:
+                if k in NIC_NAME_PROPOSALS:
+                    if not a.get(k):
+                        continue
+                    mac = macs[a[k]]
+                elif k.lower() in known:
+                    mac = k.lower()
+                else:
+                    raise RuntimeError(f"{ANSWERS}: names: {word}: neither a role nor a NIC's MAC address")
+                try:
+                    a["nic_names"][mac] = check_nic_name(name)
+                except ValueError as exc:
+                    raise RuntimeError(f"{ANSWERS}: names: {k}={name}: {exc}") from None
     if a["gateway_on"] == "portal":
         a["gateway"] = None
     else:
@@ -1430,6 +1489,9 @@ def summary(a: dict) -> list[str]:
         if a["role"] == "primary" and a.get("mgmt"):
             out += [f"Management      {nic_label(a['mgmt'])} {a['mgmt_address']}, gateway {a['mgmt_gateway'] or 'the other host'}",
                     f"Cluster link    {nic_label(a['ha_link'])}"]
+    if a.get("nic_names"):
+        by_mac = {n["mac"].lower(): n["name"] for n in nics()}
+        out.append("Interface names " + ", ".join(f"{by_mac.get(m, m)} \u2192 {n}" for m, n in a["nic_names"].items()))
     out += [f"DNS servers     {' '.join(a['dns']) or 'from DHCP'}",
             f"Host name       {a['hostname']}",
             f"Time zone       {a['tz']}",
@@ -1550,6 +1612,39 @@ NIC_ROLES = {
 TAGS = {"Management": "Mgmt", "cluster link": "HA"}  # on the interface's line, which is short
 NIC_KEYS = ("wan", "lan", "mgmt", "ha_link", "portal")
 OPTIONAL_ROLES = ("portal",)  # a role that may stay without an interface
+
+
+# Names the NICs get at boot (dev/design-nic-names.md), proposed by role;
+# the portal LAN of a manager keeps its kernel name.
+NIC_NAME_PROPOSALS = {"wan": "wan", "lan": "lan", "mgmt": "mgmt", "ha_link": "cluster"}
+NIC_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,14}$")
+# The names the kernel and udev give (as fwconfig.IsKernelStyleName).
+KERNEL_STYLE_RE = re.compile(r"^((eth|wlan|usb)[0-9]+|(en|wl|ww|ib|sl)[opsxPvbaiud][0-9a-f].*)$")
+RESERVED_PREFIXES = ("ifb-", "n64-", "ovt-", "ha-", "vrrp4-", "vrrp6-", "l3vx-", "l3br-")
+
+
+def check_nic_name(name: str) -> str:
+    """A NIC's name at boot, as fwconfig.CheckNICName; "" keeps the kernel's."""
+    if not name:
+        return ""
+    if not NIC_NAME_RE.match(name):
+        raise ValueError("1-15 letters, digits, '.', '_' or '-', starting with a letter or digit")
+    if name == "lo":
+        raise ValueError("lo is the loopback device")
+    if KERNEL_STYLE_RE.match(name):
+        raise ValueError(f"{name} looks like a name the kernel gives; choose another (wan, lan, mgmt)")
+    if name.startswith(RESERVED_PREFIXES):
+        raise ValueError("that prefix is for the firewall's own devices")
+    return name
+
+
+def name_roles(a: dict) -> list[tuple[str, str]]:
+    """The roles whose interfaces may be named: a firewall's (the manager's
+    one interface is ifupdown's, by its kernel name)."""
+    if a.get("role") == "web":
+        return []
+    roles = NIC_ROLES[choice_of(a["role"], manager_cluster(a))]
+    return [(k, t) for k, t in roles if k in NIC_NAME_PROPOSALS]
 
 
 def nic_roles(a: dict, reconfigure: bool) -> list[tuple[str, str]]:
@@ -1863,6 +1958,58 @@ class NicPage(Page):
                 a[k] = ""
         if a["role"] == "web" and not manager_cluster(a):
             a["portal"] = ""  # a standalone manager has the one interface
+
+
+class NamePage(Page):
+    """Names the interfaces: those the last page assigned get wan, lan, mgmt
+    or cluster proposed, every other NIC may get one too (a cluster
+    secondary's traffic interfaces: the primary's names). The NICs keep them
+    at every boot; empty keeps the kernel's name."""
+
+    title = "Interface names"
+    heading = "Name the interfaces"
+
+    def body(self) -> ComposeResult:
+        yield Static("Rules, logs and the configuration name an interface by its name. Give each one a name that "
+                     "says what it is; empty keeps the name the kernel gave it. In a firewall cluster, give the "
+                     "same interfaces the same names on both firewalls (the WAN and LAN of the secondary too).",
+                     classes="text")
+        self.nic_list = nics()[:26]
+        if self.a.get("role") == "web":
+            yield Static("portitor-manager's interfaces keep their names.", classes="text")
+            return
+        for i, n in enumerate(self.nic_list):
+            yield Horizontal(Label(n["name"], classes="label", id=f"nl{i}"),
+                             Input(id=f"nn{i}", placeholder=n["name"]), classes="row")
+
+    def on_show(self) -> None:
+        if self.a.get("role") == "web":
+            return
+        by_nic = {self.a.get(k): (k, t) for k, t in name_roles(self.a) if self.a.get(k)}
+        given = self.a.get("nic_names") or {}
+        for i, n in enumerate(self.nic_list):
+            k, t = by_nic.get(n["name"], ("", ""))
+            self.query_one(f"#nl{i}", Label).update(f"{t or 'Other'} ({n['name']})")
+            inp = self.query_one(f"#nn{i}", Input)
+            if not inp.value:
+                inp.value = given.get(n["mac"].lower()) or NIC_NAME_PROPOSALS.get(k, "")
+
+    def save(self) -> None:
+        names: dict[str, str] = {}
+        if self.a.get("role") == "web":
+            self.a["nic_names"] = names
+            return
+        kernel = {n["name"] for n in self.nic_list}
+        for i, n in enumerate(self.nic_list):
+            name = self.field(n["name"], check_nic_name, self.value(f"#nn{i}"))
+            if not name or name == n["name"]:
+                continue
+            if name in names.values():
+                raise ValueError(f"{n['name']}: {name} is another interface's name")
+            if name in kernel:
+                raise ValueError(f"{n['name']}: an interface is named {name} already")
+            names[n["mac"].lower()] = name
+        self.a["nic_names"] = names
 
 
 class NetworkPage(Page):
@@ -2601,7 +2748,7 @@ class SetupApp(App):
             self.a["cluster"] = bool(state.get("cluster"))
             self.pages = [KeyboardPage, NicPage, NetworkPage, AccountPage, SummaryPage]
         else:
-            self.pages = [KeyboardPage, RolePage, NicPage, NetworkPage, AccountPage, SummaryPage]
+            self.pages = [KeyboardPage, RolePage, NicPage, NamePage, NetworkPage, AccountPage, SummaryPage]
 
     def on_mount(self) -> None:
         if self.mode == "join":

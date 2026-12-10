@@ -201,6 +201,47 @@ submodule portitor-state {
             }
           }
         }
+        action rename-nic {
+          px:action "operation";
+          description "Renames a physical NIC: the interface is renamed in the configuration (not committed), and each host of the firewall (both in a cluster) names the NIC so from its next boot, matched by MAC address. Until the hosts have rebooted and portitor-config has committed the rename by itself, the configuration is frozen: no other change is taken (the users, roles, directory and firewalls excepted). Run again to rename more NICs before the reboot. The reboot is the administrator's; in a cluster both hosts reboot together. Global admins only.";
+          input {
+            leaf interface { type string; mandatory true; description "The interface's name in the configuration: a physical NIC's, of the host or a virtual firewall."; }
+            leaf name { type string; mandatory true; description "The new name: up to 15 characters, not one the kernel gives (eth0, ens18), such as wan, lan or mgmt."; }
+            leaf secondary-device { type string; description "In a cluster, the NIC's name on the secondary now, when it differs from the interface's name."; }
+          }
+          output {
+            leaf message { type string; }
+          }
+        }
+        action cancel-nic-rename {
+          px:action "operation";
+          description "Cancels the pending NIC rename before any host has rebooted: the NICs keep their names at boot, the configuration's renames are reverted and the freeze is lifted. Global admins only.";
+          output {
+            leaf message { type string; }
+          }
+        }
+        action nic-rename-status {
+          px:action "view";
+          description "The pending NIC rename: the interfaces renamed, each host's NIC and whether it has its new name yet. Empty when there is none.";
+          output {
+            leaf pending { type boolean; }
+            leaf user { type string; }
+            leaf started { type string; }
+            leaf error { type string; description "Why the commit after the reboot failed; it is tried again."; }
+            list nics {
+              key "interface";
+              leaf interface { type string; description "The name before."; }
+              leaf name { type string; description "The new name."; }
+            }
+            list hosts {
+              key "name";
+              leaf name { type string; }
+              leaf rebooted { type boolean; }
+              leaf renamed { type boolean; description "Every NIC of the rename has its new name on this host."; }
+              leaf error { type string; description "Its agent didn't answer."; }
+            }
+          }
+        }
       }
       leaf hostname { config false; type string; }
       leaf version { config false; type string; description "portitor-agent's version."; }

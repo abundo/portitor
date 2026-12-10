@@ -96,6 +96,8 @@ type agentAPI interface {
 	System(ctx context.Context) (*agentapi.SystemStatus, error)
 	StartSystemJob(ctx context.Context, req agentapi.SystemJobRequest) error
 	Reboot(ctx context.Context) error
+	NICNames(ctx context.Context) (*agentapi.NICNamesResponse, error)
+	RenameNIC(ctx context.Context, req agentapi.NICRenameRequest) (*agentapi.NICNamesResponse, error)
 	HA(ctx context.Context) (*agentapi.HAStatus, error)
 	HASwitchover(ctx context.Context) error
 	HAVote(ctx context.Context, seconds int) (*agentapi.HAStatus, error)
@@ -119,6 +121,11 @@ type Server struct {
 	maint maintenance
 	// nicMu serializes syncNICs (every open browser polls the status).
 	nicMu sync.Mutex
+	// nicRenameMu serializes the NIC rename's actions and its commit
+	// (nicrename.go); nicBypass lets the rename action's own edit through
+	// the freeze.
+	nicRenameMu sync.Mutex
+	nicBypass   atomic.Bool
 	// newAgent builds a client for a firewall's agent (at agentURL).
 	newAgent func(f *models.Firewall) (agentAPI, error)
 	static   fs.FS
@@ -390,6 +397,7 @@ func (s *Server) Serve(ctx context.Context) error {
 	go s.runMaintenance(ctx)
 	go s.runEventChecks(ctx)
 	go s.runNotify(ctx)
+	go s.runNICRename(ctx)
 	go s.runSSH(ctx)
 	go s.runSNMP(ctx)
 	sc := echo.StartConfig{Address: s.cfg.Bind, HideBanner: true}

@@ -7,7 +7,7 @@ import CrudPage from '@/components/CrudPage.vue'
 import DhcpClientLease from '@/components/DhcpClientLease.vue'
 import NeedInstance from '@/components/NeedInstance.vue'
 import SearchInput from '@/components/SearchInput.vue'
-import { computed, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { config, path, vfApi, vfPath } from '@/api/config'
 import http, { errMsg } from '@/api/http'
 import { useToast } from '@nuxt/ui/composables'
@@ -18,6 +18,9 @@ import { useDeployStore } from '@/stores/deploy'
 import { bytes } from '@/utils/bytes'
 import { formatMac } from '@/utils/mac'
 import { useSearch } from '@/utils/search'
+import { useFormGuard } from '@/composables/useFormGuard'
+import { useNicRename } from '@/composables/useNicRename'
+import { inlineField, wideModal } from '@/utils/form'
 
 const { store, ifaceList, vrfList, ifaceText, zonesOf, reload } = useInstanceRefs()
 const deploy = useDeployStore()
@@ -123,7 +126,7 @@ const fields = [
     label: 'Name',
     required: true,
     placeholder: 'eth0',
-    hint: 'The Linux interface name.',
+    hint: "The Linux interface name. To give a physical NIC another name, use Rename NIC in the table: the NIC takes it at the firewall's next boot.",
   },
   {
     key: 'label',
@@ -521,6 +524,41 @@ function brokerOf(row) {
 const stateColor = { ok: 'success', error: 'error', pending: 'neutral', 'dry-run': 'neutral' }
 
 const count = (n) => (n ?? 0).toLocaleString()
+
+// Rename NIC (dev/design-nic-names.md): the NIC takes the name at the
+// firewall's next boot; the configuration is renamed now and frozen until
+// the reboot's commit.
+const nicRename = useNicRename()
+const renameOpen = ref(false)
+const renaming = ref(false)
+const renameForm = reactive({ interface: '', name: '', secondary: '' })
+const renameGuard = useFormGuard(renameForm, renameOpen)
+const proposal = (row) => {
+  const l = (row.label || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '')
+  return l && !/^(eth|en|wl)/.test(l) ? l.slice(0, 15) : ''
+}
+function openRename(row) {
+  Object.assign(renameForm, { interface: row.name, name: proposal(row), secondary: '' })
+  renameOpen.value = true
+}
+async function doRename() {
+  renaming.value = true
+  try {
+    const res = await nicRename.rename(
+      renameForm.interface,
+      renameForm.name.trim(),
+      renameForm.secondary.trim(),
+    )
+    toast.add({ title: 'NIC rename pending', description: res?.message, color: 'warning' })
+    renameOpen.value = false
+    reload()
+    deploy.refresh()
+  } catch (err) {
+    toast.add({ title: errMsg(err), color: 'error' })
+  } finally {
+    renaming.value = false
+  }
+}
 const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
 </script>
 
@@ -585,6 +623,17 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
           @click="statsOpen = true"
         />
       </template>
+      <template #row-actions="{ row }">
+        <UButton
+          v-if="auth.isAdmin && row.type === 'physical' && !auth.replica"
+          size="xs"
+          color="neutral"
+          variant="ghost"
+          icon="i-lucide-tag"
+          title="Rename NIC"
+          @click="openRename(row)"
+        />
+      </template>
       <template #cell-name="{ row }">
         <span class="font-mono font-medium">{{ row.name }}</span>
         <UTooltip v-if="isMissing(row)" text="Not found on the firewall">
@@ -641,6 +690,56 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
         />
       </template>
     </CrudPage>
+    <UModal
+      :open="renameOpen"
+      title="Rename NIC"
+      :dismissible="false"
+      :ui="wideModal"
+      @update:open="renameGuard.onUpdateOpen"
+    >
+      <template #body>
+        <form id="nic-rename" class="space-y-3 text-sm" @submit.prevent="doRename">
+          <p>
+            The NIC takes the new name at the firewall's next boot; the interface is renamed in the
+            configuration now, with everything that names it. Until the firewall has rebooted and
+            the rename is committed (by itself), the configuration takes no other change.
+            <template v-if="nicRename.clustered.value">
+              In a firewall cluster, both firewalls' NICs are renamed, and both reboot together.
+            </template>
+          </p>
+          <UFormField label="Interface" :ui="inlineField">
+            <span class="font-mono">{{ renameForm.interface }}</span>
+          </UFormField>
+          <UFormField
+            label="New name"
+            :ui="inlineField"
+            hint="Up to 15 characters, not one the kernel gives (eth0, ens18): wan, lan, mgmt"
+          >
+            <UInput v-model="renameForm.name" class="w-full font-mono" placeholder="wan" required />
+          </UFormField>
+          <UFormField
+            v-if="nicRename.clustered.value"
+            label="On the secondary"
+            :ui="inlineField"
+            hint="The NIC's name on the secondary now, when it differs"
+          >
+            <UInput
+              v-model="renameForm.secondary"
+              class="w-full font-mono"
+              :placeholder="renameForm.interface"
+            />
+          </UFormField>
+        </form>
+      </template>
+      <template #footer>
+        <div class="flex w-full justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="renameGuard.close">Cancel</UButton>
+          <UButton type="submit" form="nic-rename" :loading="renaming" icon="i-lucide-tag"
+            >Rename</UButton
+          >
+        </div>
+      </template>
+    </UModal>
     <UModal
       v-model:open="statsOpen"
       title="Interface statistics"

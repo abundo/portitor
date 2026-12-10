@@ -100,6 +100,11 @@ func (s *Server) syncNICs(firewallID uint, nics []agentapi.NICStatus) (*nicSync,
 	if len(fresh) == 0 {
 		return res, nil
 	}
+	// While a NIC rename waits for its reboot the configuration is frozen:
+	// a new NIC is imported after the rename's commit.
+	if r, err := s.rec.NICRename(); err != nil || r != nil {
+		return res, err
+	}
 	err = s.editConfig(ctx, func(work *datastore.Tree) error {
 		res.Imported, res.Problems = []string{}, []string{}
 		for _, n := range fresh {

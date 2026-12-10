@@ -437,7 +437,19 @@ func (c *Client) StartSystemJob(ctx context.Context, req agentapi.SystemJobReque
 	return c.do(ctx, http.MethodPost, "/v1/system/jobs", req, nil)
 }
 
-// Reboot restarts the firewall.
+// NICNames are the NIC names the host gives at boot.
+func (c *Client) NICNames(ctx context.Context) (*agentapi.NICNamesResponse, error) {
+	var out agentapi.NICNamesResponse
+	return &out, c.do(ctx, http.MethodGet, "/v1/nics/names", nil, &out)
+}
+
+// RenameNIC gives the NIC with the MAC address its name at the next boot
+// ("" takes it away).
+func (c *Client) RenameNIC(ctx context.Context, req agentapi.NICRenameRequest) (*agentapi.NICNamesResponse, error) {
+	var out agentapi.NICNamesResponse
+	return &out, c.do(ctx, http.MethodPost, "/v1/nics/rename", req, &out)
+}
+
 // Certificate fetches a stored ACME certificate and its private key.
 func (c *Client) Certificate(ctx context.Context, instance, name string) (*agentapi.CertificateFiles, error) {
 	var out agentapi.CertificateFiles
@@ -445,6 +457,7 @@ func (c *Client) Certificate(ctx context.Context, instance, name string) (*agent
 	return &out, err
 }
 
+// Reboot restarts the firewall.
 func (c *Client) Reboot(ctx context.Context) error {
 	return c.do(ctx, http.MethodPost, "/v1/system/reboot", struct{}{}, nil)
 }

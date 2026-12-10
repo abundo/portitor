@@ -447,6 +447,9 @@ func applyConfigEdit(work *datastore.Tree, p datastore.Path, method, action stri
 
 // configError answers a datastore's error: what is wrong where, or a lock.
 func configError(c *echo.Context, err error) error {
+	if errors.Is(err, errNICFrozen) {
+		return errJSON(c, http.StatusConflict, err.Error())
+	}
 	var le *datastore.LockedError
 	if errors.As(err, &le) {
 		return errJSON(c, http.StatusConflict, le.Error())

@@ -69,6 +69,13 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	if err != nil {
 		return err
 	}
+	// The NICs' .link files (nic-names.json) take effect at the next boot,
+	// from the initramfs too.
+	if a.linkChanged(changed) {
+		if err := a.updateInitramfs(ctx); err != nil {
+			return err
+		}
+	}
 
 	existing, err := a.listNamespaces(ctx)
 	if err != nil {
@@ -533,6 +540,13 @@ func (a *Agent) writeBundle(b *render.Bundle) (map[string]bool, error) {
 		}
 	}
 	a.integ.keepOnly(keep)
+	// Our .link files of NIC names no longer kept (an unreadable
+	// nic-names.json rendered none: then they stay).
+	if _, err := LoadNICNames(a.cfg.Paths.StateDir); err == nil {
+		for _, p := range a.removeStaleLinks(keep) {
+			changed[p] = true
+		}
+	}
 	// Stale WireGuard configs hold private keys: remove them. In the
 	// standard directory, only ours: the sysadmin may keep wg-quick's there.
 	matches, _ := filepath.Glob(filepath.Join(a.cfg.Paths.EtcDir, "instances", "*", "wireguard", "*.conf"))

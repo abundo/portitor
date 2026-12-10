@@ -33,6 +33,29 @@ their addresses and the labels *LAN* and *WAN*.
 - An *interface zone* (*Network → Interface zones*) groups interfaces, so one rule
   can cover several of them.
 
+### Renaming a network interface
+
+A physical interface's name (`ens18`) comes from the kernel. To give it a name that
+says what it is (`wan`, `dmz`), click the tag button on its row in *Network →
+Interfaces*, *Rename NIC*:
+
+1. Type the new name: up to 15 characters, not one the kernel gives (`eth0`, `ens18`).
+2. The interface is renamed in the configuration at once, with every rule, zone and
+   route that names it. The network interface itself takes the name at the next
+   boot.
+3. Until then the configuration is **frozen**: it takes no other change (users,
+   roles, the directory and the firewalls excepted), and the top bar shows *NIC
+   rename pending*. You can rename more interfaces before the reboot.
+4. Reboot the firewall when it suits you (*Reboot* in the badge's dialog). Once it is
+   back with the new names, the rename is committed by itself, and the configuration
+   takes changes again.
+
+Before the reboot, *Cancel the rename* in the badge's dialog puts everything back.
+After it, rename the interface again instead.
+
+Other interfaces (VLANs, bridges, tunnels) are renamed by editing their name and
+committing: no reboot.
+
 ## Firewall rules
 
 *Firewall → Rules* has a tab for each kind of traffic. The two you'll use most:

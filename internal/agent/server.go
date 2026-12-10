@@ -463,6 +463,27 @@ func (a *Agent) routes() *http.ServeMux {
 		}
 		writeStarted(w, req.Job, err)
 	})
+	mux.HandleFunc("GET /v1/nics/names", func(w http.ResponseWriter, r *http.Request) {
+		names, err := LoadNICNames(a.cfg.Paths.StateDir)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+		writeJSONResponse(w, http.StatusOK, agentapi.NICNamesResponse{Names: nonNilNames(names)})
+	})
+	mux.HandleFunc("POST /v1/nics/rename", func(w http.ResponseWriter, r *http.Request) {
+		var req agentapi.NICRenameRequest
+		if !decode(w, r, &req) {
+			return
+		}
+		slog.Info("api: nic rename", "mac", req.MAC, "name", req.Name, "remote", r.RemoteAddr)
+		names, err := a.RenameNIC(r.Context(), req.MAC, req.Name)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, err)
+			return
+		}
+		writeJSONResponse(w, http.StatusOK, agentapi.NICNamesResponse{Names: nonNilNames(names)})
+	})
 	mux.HandleFunc("POST /v1/system/reboot", func(w http.ResponseWriter, r *http.Request) {
 		slog.Warn("api: reboot requested", "remote", r.RemoteAddr)
 		a.sys.Reboot()

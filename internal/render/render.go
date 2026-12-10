@@ -65,6 +65,9 @@ type Paths struct {
 	// firewall's FRR has <instance> directories in them.
 	FRRRunDir   string `yaml:"frr_run_dir" json:"frr_run_dir"`
 	FRRStateDir string `yaml:"frr_state_dir" json:"frr_state_dir"`
+	// LinkDir holds the systemd .link files that name the host's physical
+	// NICs at boot (NICLinkFile; dev/design-nic-names.md).
+	LinkDir string `yaml:"link_dir" json:"link_dir"`
 }
 
 func DefaultPaths() Paths {
@@ -88,6 +91,7 @@ func DefaultPaths() Paths {
 		FRRDir:         "/etc/frr",
 		FRRRunDir:      "/run/frr",
 		FRRStateDir:    "/var/lib/frr",
+		LinkDir:        "/etc/systemd/network",
 	}
 }
 
@@ -505,6 +509,9 @@ type Options struct {
 	// agent's RADIUS server (password logins of IPsec remote access): the
 	// agent's, made once.
 	IPsecRADIUS string
+	// NICNames are the host's physical NICs' names by MAC address (the
+	// agent's nic-names.json), rendered as .link files in Paths.LinkDir.
+	NICNames []fwconfig.NICName
 }
 
 type File struct {
@@ -535,6 +542,9 @@ func Render(doc fwconfig.Document, opt Options) (*Bundle, error) {
 	b := &Bundle{Dnsmgr: map[string]dnsmgr.ConfigRoot{}}
 	add := func(path, content string, mode os.FileMode, secret bool) {
 		b.Files = append(b.Files, File{Path: path, Content: content, Mode: mode, Secret: secret})
+	}
+	if opt.Paths.LinkDir != "" {
+		b.Files = append(b.Files, nicLinkFiles(opt.Paths.LinkDir, opt.NICNames)...)
 	}
 
 	for i := range doc.Instances {
