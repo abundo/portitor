@@ -74,6 +74,19 @@ const terminalText = (s) =>
     .split('\n')
     .map((l) => l.replace(/\r+$/, '').split('\r').pop())
     .join('\n')
+// jobOutput ends a finished job's output with a line saying how it ended, so
+// the end of a long output shows that nothing more is coming.
+const jobOutput = (j) => {
+  const text = terminalText(j.output ?? '').replace(/\n+$/, '')
+  if (j.state === 'running') return text
+  const end =
+    j.state === 'succeeded'
+      ? '=== Done ==='
+      : j.state === 'failed'
+        ? '=== Failed ==='
+        : `=== ${j.state} ===`
+  return text ? `${text}\n\n${end}` : end
+}
 const stateColor = (s) => (s === 'succeeded' ? 'success' : s === 'failed' ? 'error' : 'info')
 
 // With several firewalls the page shows one: at first the one this GUI runs
@@ -628,9 +641,9 @@ const tab = computed({
                 >
               </div>
               <pre
-                v-if="shownJob.output"
+                v-if="shownJob.output || shownJob.state !== 'running'"
                 class="max-h-96 overflow-auto rounded bg-elevated p-3 font-mono text-xs whitespace-pre-wrap"
-                >{{ terminalText(shownJob.output) }}</pre
+                >{{ jobOutput(shownJob) }}</pre
               >
               <div v-else class="text-sm text-muted">No output.</div>
             </template>
