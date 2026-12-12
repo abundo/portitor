@@ -476,8 +476,8 @@ func (a *Agent) routes() *http.ServeMux {
 		if !decode(w, r, &req) {
 			return
 		}
-		slog.Info("api: nic rename", "mac", req.MAC, "name", req.Name, "remote", r.RemoteAddr)
-		names, err := a.RenameNIC(r.Context(), req.MAC, req.Name)
+		slog.Info("api: nic rename", "mac", req.MAC, "from", req.From, "name", req.Name, "remote", r.RemoteAddr)
+		names, err := a.RenameNIC(req.MAC, req.From, req.Name)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err)
 			return

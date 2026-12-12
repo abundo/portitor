@@ -11,7 +11,7 @@ import (
 	"github.com/abundo/portitor/internal/schema"
 )
 
-// Guard refuses edits and a discard; EditRaw passes it.
+// Guard refuses edits; EditRaw and Discard pass it.
 func TestStoreGuard(t *testing.T) {
 	ctx := context.Background()
 	root := schema.MustLoad()
@@ -25,14 +25,12 @@ func TestStoreGuard(t *testing.T) {
 	if err := s.Edit(ctx, "", func(tr *Tree) error { return tr.Set(Path{{Name: "hostname"}}, "fw3") }); !errors.Is(err, frozen) {
 		t.Fatalf("Edit: %v", err)
 	}
-	if err := s.Discard(ctx, ""); !errors.Is(err, frozen) {
-		t.Fatalf("Discard: %v", err)
-	}
 	if c, _ := s.Candidate(ctx); c.Root.Leaf("hostname") != "fw2" {
 		t.Errorf("the candidate changed: %s", c.Root.Leaf("hostname"))
 	}
+	must(t, s.Discard(ctx, ""))
 	must(t, s.EditRaw(ctx, func(tr *Tree) error { return tr.Set(Path{{Name: "hostname"}}, "fw4") }))
-	if calls != 2 {
-		t.Errorf("guard called %d times, want 2", calls)
+	if calls != 1 {
+		t.Errorf("guard called %d times, want 1", calls)
 	}
 }

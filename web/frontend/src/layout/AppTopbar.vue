@@ -15,7 +15,6 @@ import { confirmDiscard } from '@/composables/useFormGuard'
 import ConfirmBanner from '@/components/ConfirmBanner.vue'
 import ChangesBanner from '@/components/ChangesBanner.vue'
 import ReplicaBanner from '@/components/ReplicaBanner.vue'
-import NicRenameBanner from '@/components/NicRenameBanner.vue'
 import FirewallSwitcher from '@/components/FirewallSwitcher.vue'
 import PortalLink from '@/components/PortalLink.vue'
 
@@ -88,7 +87,6 @@ const userMenu = computed(() => [
     <USelect v-model="current" :items="instances.topItems" class="w-56" placeholder="none" />
   </div>
   <ReplicaBanner />
-  <NicRenameBanner v-if="!auth.replica" />
   <ConfirmBanner />
   <ChangesBanner v-if="!auth.replica" />
   <div class="ml-auto flex items-center gap-2">

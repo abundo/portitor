@@ -29,7 +29,8 @@ type ipLink struct {
 	Ifname   string   `json:"ifname"`
 	Link     string   `json:"link"` // vlan parent / veth peer, when in the same netns
 	Master   string   `json:"master"`
-	Address  string   `json:"address"` // MAC address
+	Address  string   `json:"address"`  // MAC address
+	PermAddr string   `json:"permaddr"` // a NIC's own MAC address, when another is set
 	MTU      int      `json:"mtu"`
 	Flags    []string `json:"flags"`
 	LinkInfo *struct {

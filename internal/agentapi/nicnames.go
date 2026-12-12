@@ -5,16 +5,17 @@ package agentapi
 
 import "github.com/abundo/portitor/internal/fwconfig"
 
-// NICRenameRequest is POST /v1/nics/rename: the NIC with the MAC address
-// gets the name at the next boot (a .link file); Name "" takes its name
-// away, so it keeps its kernel name.
+// NICRenameRequest is POST /v1/nics/rename: the configuration may name the
+// NIC with the MAC address Name (and From, its name now, for a rollback).
+// The NIC is renamed by the apply of a document that names it so.
 type NICRenameRequest struct {
 	MAC  string `json:"mac"`
+	From string `json:"from,omitempty"`
 	Name string `json:"name"`
 }
 
 // NICNamesResponse is GET /v1/nics/names and POST /v1/nics/rename's
-// answer: every NIC name the host gives at boot.
+// answer: the host's NICs' names.
 type NICNamesResponse struct {
 	Names []fwconfig.NICName `json:"names"`
 }

@@ -40,7 +40,7 @@ func (a *Agent) managedFile() string { return filepath.Join(a.cfg.Paths.StateDir
 // applyLocked makes the system match doc. Caller holds a.mu.
 func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	a.ipsecCerts = map[string]ipsecCertWatch{}
-	opt := a.renderOptions()
+	opt := a.renderOptions(&doc)
 	bundle, err := render.Render(doc, opt)
 	if err != nil {
 		return err
@@ -69,8 +69,15 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	if err != nil {
 		return err
 	}
-	// The NICs' .link files (nic-names.json) take effect at the next boot,
-	// from the initramfs too.
+	// The NICs take the names the document gives them now (a rename's
+	// commit, or its rollback), before anything configures them; the
+	// .link files keep the names at boot, from the initramfs too.
+	if err := saveNICNames(a.cfg.Paths.StateDir, opt.NICNames); err != nil {
+		return err
+	}
+	if err := a.renameNICs(ctx, opt.NICNames); err != nil {
+		return err
+	}
 	if a.linkChanged(changed) {
 		if err := a.updateInitramfs(ctx); err != nil {
 			return err

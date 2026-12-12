@@ -890,19 +890,20 @@ the certificate portitor-config serves, chosen under Settings
   mark 0` test (`writePolicyRouteUnmark`). They are the main table's: no
   interface in a VRF.
 - **NIC names** (`fwconfig/nicname.go`, `render/nicnames.go`, `internal/agent/nicnames.go`,
-  `web/nicrename.go`; design `dev/design-nic-names.md`): a physical NIC's name is
-  given by udev at boot, from a `.link` file matched by MAC address, never by the
-  agent at runtime. The agent keeps the names in `nic-names.json`
-  (`POST /v1/nics/rename`, `portitor-agent nic-name` for `portitor-setup` at install)
-  and renders them as Bundle files through `Options.NICNames`, so the integrity
-  check covers them; a changed one runs `update-initramfs -u`. The firewall's
-  `rename-nic` action renames the interface in the candidate and has each host's agent
-  write its file; the pending rename (`records` `NICRename`, `nic-rename.json`)
-  freezes the configuration: the store's `Guard` (`nicFreeze`) refuses every edit and
-  discard but the global lists', and `deploy` every commit but `runNICRename`'s, which
-  commits once every host reports the NICs under their new names. A name may not look
-  like a kernel name (`fwconfig.CheckNICName`), on a rename only: older names stay
-  valid. Logical interfaces are the agent's and rename at a commit.
+  `web/nicrename.go`; design `dev/design-nic-names.md`): a physical NIC's name is kept
+  by the agent in `nic-names.json`, by MAC address (the permanent one, `permaddr`: a
+  cluster sets a shared address), and given at boot by udev from a `.link` file
+  (rendered through `Options.NICNames`, so the integrity check covers them; a changed
+  one runs `update-initramfs -u`). The firewall's `rename-nic` action has each host's
+  agent record the names the NIC may have (`POST /v1/nics/rename`, `AllowNICName`: the
+  new one and the one before) and renames the interface in the candidate; at every
+  apply the agent makes the name the document uses the NIC's (`FollowNICNames`) and
+  renames the NIC to it before anything else (`planNICRenames`: link down, rename,
+  up), so a commit renames it and a rollback renames it back. The store's `Guard`
+  (`nicGuard`) refuses an edit that renames a physical interface named after a known
+  NIC; the GUI's interface form runs the action instead. `portitor-agent nic-name`
+  names a NIC for `portitor-setup` at install. A name may not look like a kernel name
+  (`fwconfig.CheckNICName`), on a rename only: older names stay valid.
 - **Dual stack:** rule and NAT address lists may mix IPv4 and IPv6;
   `fwconfig.MatchFamilies` decides which versions a rule is rendered for, and
   validation uses the same function.

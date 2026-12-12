@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -55,8 +56,19 @@ func NormalizeMAC(s string) (string, error) {
 
 // NICName is one physical NIC's name, by its MAC address: the agent's
 // <state_dir>/nic-names.json, rendered as a .link file
-// (render.NICLinkFile).
+// (render.NICLinkFile) when Name is set. Names are the other names the
+// configuration may give the NIC (a rename's new name, and the one before
+// it, for a rollback): at an apply the agent makes the one the document
+// uses its Name, and renames the NIC to it.
 type NICName struct {
-	MAC  string `json:"mac"`
-	Name string `json:"name"`
+	MAC   string   `json:"mac"`
+	Name  string   `json:"name,omitempty"`
+	Names []string `json:"names,omitempty"`
 }
+
+// ValidIfaceName reports whether name is a Linux interface name the
+// configuration takes.
+func ValidIfaceName(name string) bool { return ifnameRe.MatchString(name) }
+
+// Has reports whether name is one of the NIC's names.
+func (n NICName) Has(name string) bool { return n.Name == name || slices.Contains(n.Names, name) }

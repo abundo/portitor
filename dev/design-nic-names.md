@@ -3,11 +3,12 @@
 
 # Design: names for the network interfaces
 
-Status: built 2026-12-10, not yet tested on a real install or the lab.
-Decided: match a NIC by MAC address; propose names by role; rename from the
-GUI (an action) with a reboot, the configuration frozen meanwhile; a
-cluster's hosts reboot together; the reboot is the administrator's; a
-pending rename can be extended.
+Status: built 2026-12-10; reworked 2026-12-12 to rename at the commit (no
+reboot, no freeze), after the lab showed that a renamed management NIC or
+cluster link deadlocked the reboot design.
+Decided: match a NIC by MAC address (the permanent one); propose names by
+role; rename from the GUI (an action), the NIC renamed by the agent at the
+commit and kept at boot by a `.link` file.
 
 ## Problem
 
@@ -34,12 +35,9 @@ An interface's kernel name is the name the administrator chose (`wan`, `lan`,
 - **Physical NICs** are renamed by udev at boot, from a `.link` file per NIC
   matched by MAC address. It is done:
   - at first install by `portitor-setup`;
-  - later by the firewall's Rename NIC action (GUI, CLI `tools`, NETCONF), which
-    takes effect at the next reboot. Until then the configuration is frozen, and
-    after the reboot portitor-config commits the rename itself.
-
-The agent never renames a physical NIC at runtime, and there is no translation
-between the configuration's names and the kernel's.
+  - later by the firewall's rename-nic action (GUI, CLI `tools`, NETCONF). The
+    configuration's rename is an ordinary change; the commit's apply renames the
+    NIC (link down, rename, up), and a rollback renames it back.
 
 ## The `.link` file
 
@@ -98,8 +96,7 @@ Setup's interfaces step gets a name column, filled with the proposals. Setup wri
 the `.link` files and runs `update-initramfs -u`. While the NICs are still down,
 before `bootstrap`, it renames the devices at once (`ip link set dev ens18 name
 wan`), then runs `portitor-config bootstrap` with the new names. So the
-configuration has `wan` from its first commit, with no freeze and no commit after
-a reboot. Nothing uses the NICs yet, so this one rename by `ip link` is safe. The
+configuration has `wan` from its first commit. Nothing uses the NICs yet, so this one rename by `ip link` is safe. The
 installer's own reboot then shows that the `.link` files work.
 
 In a cluster, setup names the secondary's NICs the same way: role `secondary`
@@ -109,109 +106,50 @@ primary's `--join` finds them under the pair's names.
 `--reconfigure` doesn't rename NICs: on a running firewall that is the action's
 job.
 
-## Later: the Rename NIC action
+## Later: the rename-nic action
 
 ### Input
 
 An action on the configuration's firewall (YANG `action`, `px:action` operation,
-handled in `web/configactions.go`): the interface's current name and its new
-name. On a cluster the action resolves the NIC on each host separately: the
-primary's by the interface's current name in its known NICs, the secondary's
-likewise in its own known NICs. A host where that name is no known NIC is an
-error that names the host. Several NICs can be renamed in one run (a list in the
-input), so a cluster with mismatched names is fixed with one reboot.
+`web/nicrename.go`): the interface's current name, the new name, and on a cluster
+the NIC's name on the secondary when it differs. Global admins only, never on a
+replica, never on the secondary's entry.
 
 ### Steps
 
-1. **Refuse** if the candidate has uncommitted changes ("commit or revert
-   first"), a commit is pending confirmation, or this portitor-config is a
-   replica. A rename already pending is extended: the uncommitted changes then
-   allowed are its own renames, and the new NICs join its record. Once any host
-   has rebooted with the new names, the action is refused until the commit.
-2. **Ask each host's agent** to rename (`POST /v1/nics/rename`: the MAC address
-   and the name). The agent writes the `.link` file, runs `update-initramfs -u`
-   through the Runner, and answers with the files it changed. If any host fails,
-   the files written so far are taken back (`POST /v1/nics/rename` with the old
-   name, which removes the file) and the action fails, changing nothing.
-3. **Record the pending rename** in `records` (`nic-rename.json`, next to
-   `maintenance.json`, not in copies): the NICs (old and new names, each host's
-   MAC address and name at boot before, for a cancel), each host's boot time,
-   who and when. From here the configuration is frozen.
+1. **Check** the name (`fwconfig.CheckNICName`), that the interface is a physical
+   one of the configuration, that no interface has the name, and the rename on a
+   copy of the candidate as the edit will be checked (a zone or VRF of the name),
+   before any host is told.
+2. **Find the NIC on each host** by its name there, from the agent's status: its
+   permanent MAC address (`permaddr`), not a cluster's shared one. A host without
+   it fails the action, naming the host.
+3. **Tell each host's agent** (`POST /v1/nics/rename`: MAC, the name now and the
+   new one). The agent records both as names the NIC may have
+   (`AllowNICName`, `nic-names.json`). Nothing changes on the host.
 4. **Rename the interface in the candidate** (`userEdit`, as the API's rename:
-   leafrefs and `renameIfaceRefs` rewrite every reference), let through the
-   freeze by `nicBypass`. Not committed. If it fails, the files and the record
-   are taken back.
-5. **Raise an alarm** `nic.rename-pending` (a new event kind, mode clear),
-   through portitor-config's own agent: "NIC ens18 is renamed wan at the next
-   reboot".
+   leafrefs and `renameIfaceRefs` rewrite every reference), let through
+   `nicGuard` by `nicBypass`. Not committed.
 
-The action never reboots. The administrator reboots when it suits: the
-firewall's reboot, or a maintenance run.
+### At the commit
 
-### The freeze
+At every apply the agent makes each NIC's name the one of its names the document
+gives a physical interface (`FollowNICNames`), renders the `.link` files from
+that, and, before namespaces, rulesets or addresses, renames each NIC whose name
+differs (`planNICRenames`, pure over `ip -j`: link down, `name`, up if it was up),
+in the root namespace or the instance's it is in. The rest of the apply then
+finds the NIC under the document's name. A rollback (or a commit of a document
+naming the old name) renames it back the same way, as the old name is one of its
+names too. In a cluster both hosts get the commit, so both rename at once.
 
-While a rename is pending, the candidate store's `Guard` (`nicFreeze`) refuses
-every edit and discard of the configuration tree, whichever frontend makes it
-(API, CLI, NETCONF, portitor-config's own edits), and `deploy` refuses every
-commit: "a NIC rename waits for the firewall's reboot". A new NIC found then is
-imported after the rename's commit (`syncNICs` waits).
-Excepted:
+The cost is the link going down for a moment on that NIC. Nothing outside
+Portitor should name the NIC (an `/etc/network/interfaces` stanza would break at
+the commit, not at a reboot); the install leaves none.
 
-- the global lists' scoped commits (`globalLists`: users, roles, the directory,
-  firewalls), which name no interface;
-- the commit after the reboot (below);
-- reading, the live views and actions that don't change the configuration.
-
-The GUI shows a badge in the top bar, whose dialog lists the pending renames and
-each host, with the Cancel and Reboot buttons. The rename's own commit is
-the only change that leaves the candidate while frozen, so no other change can
-fail it or be rolled back with it.
-
-### After the reboot
-
-portitor-config looks every 15 s (`runNICRename`, not on a replica). With a
-pending rename it asks each host's agent for its devices. Once every host has a
-device of the new name with the recorded MAC address, it commits the candidate
-(`deploy`, as user `nic-rename`, without a confirm timeout; a cluster's commit
-confirms both hosts together, as every commit to several firewalls does). Then it
-removes `nic-rename.json`, which lifts the freeze, and clears the alarms.
-
-Between the agent's start and that commit, the agent applies the last committed
-document, which still names `ens18`. Rules naming the NIC match nothing for those
-seconds. Management access isn't lost: the boot-time policy allows it by source
-address (`agent.yaml`'s `allow_from`), not by interface, and the anti-lockout
-rule is the same.
-
-A host that comes back with the old name (the `.link` file didn't match, or the
-initramfs wasn't updated) leaves the rename pending. portitor-config keeps waiting,
-and the alarm says which host and NIC still have the old name.
-
-A commit that fails keeps the freeze, raises `nic.rename-failed` with the error,
-and is retried at the next start and from the banner's Commit button. Revert
-isn't allowed while frozen: the renamed configuration is the only one that
-matches the devices now.
-
-### Cancel
-
-Before the reboot, Cancel takes the `.link` files back on every host (with
-`update-initramfs -u`), reverts the candidate (`Store.Discard`: step 1 refused
-uncommitted changes, so that loses nothing else), removes `nic-rename.json` and
-clears the alarm. After a host has rebooted with the new name, Cancel is refused:
-a new rename back to the old name is the way.
-
-### In a cluster
-
-The two hosts reboot together, a planned outage of the whole cluster for one
-boot. One host at a time doesn't work: the first host up with its new names
-would run the old document, and with the cluster link renamed the pair wouldn't
-hear each other until the commit. The action's banner and the runbook
-(`docs/cluster-runbook.md`) say so. The banner's Reboot button reboots both
-hosts, at the administrator's click.
-
-portitor-config on the primary does the commit. The replica copies the frozen
-candidate like any other, and refuses writes anyway. The record isn't in copies:
-a replica promoted while a rename is pending has the renamed candidate but no
-freeze and no commit after the reboot; it commits by hand. Rare enough to leave.
+An edit (API, CLI, NETCONF) that renames a physical interface named after a NIC a
+host has reported is refused (`nicGuard`, `nicRenamedByEdit`): the agents must
+learn which NIC is meant. A name no host reported (a port configured wrong) may
+still be corrected by an edit.
 
 ## Logical interfaces
 
@@ -232,42 +170,37 @@ To check: that every GUI page lets an interface of each logical kind be renamed
 
 ## Not done
 
-- **No runtime rename of a physical NIC,** and no translation between the
-  configuration's names and the kernel's. A cluster rename without an outage
-  would need that translation (the agent rewriting the document's names to the
-  devices present, before rendering). It can be added later without changing
-  the action or the freeze.
 - **No match by PCI path.** MAC address only.
 - **No rename from `portitor-setup --reconfigure`.**
 
 ## Work
 
-- `yang/`: the action's input and output; event kinds `nic.rename-pending` and
-  `nic.rename-failed` (`events.Kinds` and the typedef).
-- `internal/agent`: `POST /v1/nics/rename` (the `.link` file through `writeFile`,
-  `update-initramfs -u` through the Runner), the devices' names and MAC
-  addresses for the check after the boot (status already has them), the `.link`
-  file's text as a pure function with a test.
-- `web`: the action's handler, the freeze beside `refuseOnReplica`, the commit at
-  startup, Cancel, `records`' `nic-rename.json`, the alarm.
-- `fwconfig.CheckNICName`: the name rules, checked by the action, the agent and
-  (ported) setup; not by `Validate`, where older names stay valid.
+- `fwconfig`: `NICName` (MAC, Name, Names), `CheckNICName`.
+- `internal/agent`: `POST /v1/nics/rename` (`AllowNICName`), `FollowNICNames` and
+  `planNICRenames` in the apply, the `.link` files through `writeFile`,
+  `update-initramfs -u` through the Runner; `portitor-agent nic-name` for setup.
+- `web`: the action (`renameNIC`), `nicGuard`.
 - `iso/portitor-setup.py`: the name column, proposals, the `.link` files, the
   rename before `bootstrap`.
-- GUI: Rename NIC, a row action of a physical interface on Network → Interfaces
-  (on a cluster, the secondary's NIC by its name there), and the top bar's badge.
-- Docs: `docs/install.md` (naming at install), the interfaces guide (renaming
-  later), `docs/cluster-runbook.md` (both hosts reboot).
-- Tests: the freeze (every edit and commit refused, the global lists allowed),
-  the startup commit with fake agents (renamed, not yet renamed, failing), Cancel;
-  `iso/test.sh` an install with named NICs; `iso/test-ha.sh` a cluster whose two
-  hosts have different kernel names (`VM_NICS` in another order), renamed with
-  one action and one reboot.
+- GUI: renaming a physical interface on Network → Interfaces whose name is a NIC
+  the firewall reports runs the action after a confirmation (on a cluster, the
+  secondary's NIC by its name there).
+- Docs: `docs/install.md` (naming at install), `docs/first-firewall.md` (renaming
+  later), `docs/cluster-runbook.md`.
+- Tests: the agent's pure functions; the action with fake agents that rename at an
+  apply (`web/nicrename_test.go`); `iso/test-ha.sh` names the cluster's NICs at
+  install.
 
 ## Decisions
 
 - Match a NIC by MAC address only (2026-12-10).
 - Propose names by role (2026-12-10).
-- The action never reboots; the administrator does (2026-12-10).
+- The action never reboots; the administrator does (2026-12-10; replaced
+  2026-12-12, below).
 - A pending rename can be extended with more NICs until a host has rebooted
-  (2026-12-10).
+  (2026-12-10; replaced 2026-12-12: there is nothing pending).
+- Rename at the commit, by the agent, instead of at a reboot with the
+  configuration frozen (2026-12-12): the reboot design deadlocked when the
+  management NIC or the cluster link was renamed in a cluster (the old document
+  after the reboot left them without addresses, so the primary couldn't reach the
+  secondary to commit), and needed a reboot of the whole cluster.

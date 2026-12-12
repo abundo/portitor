@@ -18,7 +18,6 @@ import { useDeployStore } from '@/stores/deploy'
 import { bytes } from '@/utils/bytes'
 import { formatMac } from '@/utils/mac'
 import { useSearch } from '@/utils/search'
-import { useFormGuard } from '@/composables/useFormGuard'
 import { useNicRename } from '@/composables/useNicRename'
 import { inlineField, wideModal } from '@/utils/form'
 
@@ -110,6 +109,7 @@ const interfaces = {
     return made
   },
   update: async (id, r) => {
+    if (r.type === 'physical' && r.name !== id && isHostNic(id)) return renameNic(id, r)
     const saved = await ifaceApi.update(id, r)
     await moveTo(saved, r._instance)
     return saved
@@ -126,7 +126,7 @@ const fields = [
     label: 'Name',
     required: true,
     placeholder: 'eth0',
-    hint: "The Linux interface name. To give a physical NIC another name, use Rename NIC in the table: the NIC takes it at the firewall's next boot.",
+    hint: "The Linux interface name. A physical NIC's new name is given to the network card at the commit; its link goes down for a moment.",
   },
   {
     key: 'label',
@@ -525,39 +525,32 @@ const stateColor = { ok: 'success', error: 'error', pending: 'neutral', 'dry-run
 
 const count = (n) => (n ?? 0).toLocaleString()
 
-// Rename NIC (dev/design-nic-names.md): the NIC takes the name at the
-// firewall's next boot; the configuration is renamed now and frozen until
-// the reboot's commit.
+// Renaming a physical NIC (dev/design-nic-names.md): a save that renames
+// a NIC the firewall has runs the firewall's rename-nic action, after a
+// confirmation, so the hosts learn which NIC it is; the commit renames it.
 const nicRename = useNicRename()
+const isHostNic = (name) => !!deploy.status?.nics?.some((n) => n.name === name)
 const renameOpen = ref(false)
-const renaming = ref(false)
 const renameForm = reactive({ interface: '', name: '', secondary: '' })
-const renameGuard = useFormGuard(renameForm, renameOpen)
-const proposal = (row) => {
-  const l = (row.label || '').toLowerCase().replace(/[^a-z0-9_.-]/g, '')
-  return l && !/^(eth|en|wl)/.test(l) ? l.slice(0, 15) : ''
-}
-function openRename(row) {
-  Object.assign(renameForm, { interface: row.name, name: proposal(row), secondary: '' })
+let renameAnswer = null
+function askRename(iface, name) {
+  Object.assign(renameForm, { interface: iface, name, secondary: '' })
   renameOpen.value = true
+  return new Promise((resolve) => (renameAnswer = resolve))
 }
-async function doRename() {
-  renaming.value = true
-  try {
-    const res = await nicRename.rename(
-      renameForm.interface,
-      renameForm.name.trim(),
-      renameForm.secondary.trim(),
-    )
-    toast.add({ title: 'NIC rename pending', description: res?.message, color: 'warning' })
-    renameOpen.value = false
-    reload()
-    deploy.refresh()
-  } catch (err) {
-    toast.add({ title: errMsg(err), color: 'error' })
-  } finally {
-    renaming.value = false
-  }
+function answerRename(yes) {
+  renameOpen.value = false
+  renameAnswer?.(yes)
+  renameAnswer = null
+}
+async function renameNic(id, r) {
+  if (!(await askRename(id, r.name))) throw new Error(`${id} keeps its name: nothing was saved`)
+  // The other fields first, under the NIC's name now; then the rename.
+  const saved = await ifaceApi.update(id, { ...r, name: id })
+  await moveTo(saved, r._instance)
+  const res = await nicRename.rename(id, r.name, renameForm.secondary.trim())
+  toast.add({ title: 'Network card renamed', description: res?.message, color: 'info' })
+  return { ...r, id: r.name }
 }
 const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
 </script>
@@ -623,17 +616,6 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
           @click="statsOpen = true"
         />
       </template>
-      <template #row-actions="{ row }">
-        <UButton
-          v-if="auth.isAdmin && row.type === 'physical' && !auth.replica"
-          size="xs"
-          color="neutral"
-          variant="ghost"
-          icon="i-lucide-tag"
-          title="Rename NIC"
-          @click="openRename(row)"
-        />
-      </template>
       <template #cell-name="{ row }">
         <span class="font-mono font-medium">{{ row.name }}</span>
         <UTooltip v-if="isMissing(row)" text="Not found on the firewall">
@@ -692,36 +674,26 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
     </CrudPage>
     <UModal
       :open="renameOpen"
-      title="Rename NIC"
+      title="Rename network card"
       :dismissible="false"
       :ui="wideModal"
-      @update:open="renameGuard.onUpdateOpen"
+      :close="false"
     >
       <template #body>
-        <form id="nic-rename" class="space-y-3 text-sm" @submit.prevent="doRename">
+        <form id="nic-rename" class="space-y-3 text-sm" @submit.prevent="answerRename(true)">
           <p>
-            The NIC takes the new name at the firewall's next boot; the interface is renamed in the
-            configuration now, with everything that names it. Until the firewall has rebooted and
-            the rename is committed (by itself), the configuration takes no other change.
-            <template v-if="nicRename.clustered.value">
-              In a firewall cluster, both firewalls' NICs are renamed, and both reboot together.
-            </template>
+            Rename <span class="font-mono">{{ renameForm.interface }}</span> to
+            <span class="font-mono">{{ renameForm.name }}</span
+            >? The interface is renamed in the configuration now, with everything that names it. The
+            commit gives the network card the new name<template v-if="nicRename.clustered.value">
+              on both firewalls of the cluster</template
+            >; its link goes down for a moment.
           </p>
-          <UFormField label="Interface" :ui="inlineField">
-            <span class="font-mono">{{ renameForm.interface }}</span>
-          </UFormField>
-          <UFormField
-            label="New name"
-            :ui="inlineField"
-            hint="Up to 15 characters, not one the kernel gives (eth0, ens18): wan, lan, mgmt"
-          >
-            <UInput v-model="renameForm.name" class="w-full font-mono" placeholder="wan" required />
-          </UFormField>
           <UFormField
             v-if="nicRename.clustered.value"
             label="On the secondary"
             :ui="inlineField"
-            hint="The NIC's name on the secondary now, when it differs"
+            hint="The card's name on the secondary now, when it differs"
           >
             <UInput
               v-model="renameForm.secondary"
@@ -733,10 +705,8 @@ const { search: statsSearch, filtered: statsFiltered } = useSearch(statsRows)
       </template>
       <template #footer>
         <div class="flex w-full justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="renameGuard.close">Cancel</UButton>
-          <UButton type="submit" form="nic-rename" :loading="renaming" icon="i-lucide-tag"
-            >Rename</UButton
-          >
+          <UButton color="neutral" variant="ghost" @click="answerRename(false)">No</UButton>
+          <UButton type="submit" form="nic-rename" icon="i-lucide-tag">Yes, rename</UButton>
         </div>
       </template>
     </UModal>

@@ -41,6 +41,9 @@ Name=%s
 func nicLinkFiles(dir string, names []fwconfig.NICName) []File {
 	var out []File
 	for _, n := range names {
+		if n.Name == "" {
+			continue
+		}
 		out = append(out, File{Path: NICLinkPath(dir, n.Name), Content: NICLinkFile(n), Mode: 0o644})
 	}
 	return out

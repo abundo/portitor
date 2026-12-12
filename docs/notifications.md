@@ -75,8 +75,6 @@ routing sessions are not checked: they belong to the active host.
 | `login.locked` | Logins from an address are refused after too many failures | no alarm |
 | `gui.error` | An error the GUI showed someone | no alarm |
 | `notify.failed` | Notifications could not be sent to a target | gone |
-| `nic.rename-pending` | A network interface rename waits for the firewall's reboot | gone |
-| `nic.rename-failed` | The rename could not be committed after the reboot (tried again) | gone |
 
 Under **Notifications → Settings** a global admin changes a kind's severity,
 and whether it is an alarm and how it closes. Then commit, as for any other

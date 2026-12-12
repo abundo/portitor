@@ -278,7 +278,9 @@ func (a *Agent) Stop() {
 	a.dhcp6.Stop()
 }
 
-func (a *Agent) renderOptions() render.Options {
+// renderOptions are the options to render doc with: its NICs' names
+// follow the document (FollowNICNames).
+func (a *Agent) renderOptions(doc *fwconfig.Document) render.Options {
 	return render.Options{
 		Paths:       a.cfg.Paths,
 		Units:       a.cfg.Units,
@@ -286,22 +288,22 @@ func (a *Agent) renderOptions() render.Options {
 		DHCPDNS:     a.dhcp.DNSServers(),
 		Delegated:   a.dhcp6.Prefixes(),
 		IPsecRADIUS: a.ipsecRADIUSSecret(),
-		NICNames:    a.nicNames(),
+		NICNames:    FollowNICNames(a.nicNames(), doc),
 	}
 }
 
 func (a *Agent) Render(doc fwconfig.Document) (*RenderResult, error) {
-	b, err := render.Render(doc, a.renderOptions())
+	b, err := render.Render(doc, a.renderOptions(&doc))
 	if err != nil {
 		return nil, err
 	}
 	res := &RenderResult{Files: b.Redacted(), Current: []render.File{}, Rulesets: map[string]string{}}
-	paths := a.renderOptions().Paths
+	paths := a.cfg.Paths
 	a.mu.Lock()
 	applied := a.applied
 	a.mu.Unlock()
 	if applied != nil {
-		if cur, err := render.Render(*applied, a.renderOptions()); err == nil {
+		if cur, err := render.Render(*applied, a.renderOptions(applied)); err == nil {
 			res.Current = cur.Redacted()
 		}
 		for i := range applied.Instances {
@@ -492,7 +494,7 @@ func (a *Agent) onDHCPChange(instance string) {
 	if !named && !resolver {
 		return
 	}
-	b, err := render.Render(*a.applied, a.renderOptions())
+	b, err := render.Render(*a.applied, a.renderOptions(a.applied))
 	if err != nil {
 		return
 	}

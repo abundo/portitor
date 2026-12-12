@@ -579,31 +579,6 @@ func TestMaintenanceRun(t *testing.T) {
 	})
 }
 
-func TestNICRename(t *testing.T) {
-	each(t, func(t *testing.T, h harness) {
-		if r, err := h.store.NICRename(); err != nil || r != nil {
-			t.Fatalf("before any: %v, %v", r, err)
-		}
-		r := &models.NICRename{User: "anna", NICs: []models.NICRenameNIC{{Interface: "ens18", Name: "wan", MACs: map[string]string{"fw": "bc:24:11:00:00:01"}}}}
-		if err := h.store.SetNICRename(r); err != nil {
-			t.Fatal(err)
-		}
-		got, err := h.store.NICRename()
-		if err != nil || got == nil || got.NICs[0].Name != "wan" || got.NICs[0].MACs["fw"] != "bc:24:11:00:00:01" {
-			t.Fatalf("read back %+v, %v", got, err)
-		}
-		if err := h.store.SetNICRename(nil); err != nil {
-			t.Fatal(err)
-		}
-		if r, err := h.store.NICRename(); err != nil || r != nil {
-			t.Errorf("after removing: %v, %v", r, err)
-		}
-		if err := h.store.SetNICRename(nil); err != nil {
-			t.Errorf("removing none: %v", err)
-		}
-	})
-}
-
 func TestNotifyCursors(t *testing.T) {
 	each(t, func(t *testing.T, h harness) {
 		if c, err := h.store.NotifyCursors(); err != nil || len(c) != 0 {

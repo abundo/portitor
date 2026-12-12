@@ -105,7 +105,7 @@ Run `sudo portitor setup` again to change:
 
 Previous answers are filled in. The rest of the configuration is kept.
 
-To rename a network interface later, use *Rename NIC* on *Network → Interfaces*
+To rename a network interface later, change its name in *Network → Interfaces*
 (see [Renaming a network interface](first-firewall.md#renaming-a-network-interface)).
 
 Use the console rather than SSH: an SSH session over the old LAN address drops.

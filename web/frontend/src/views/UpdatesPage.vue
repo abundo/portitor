@@ -76,9 +76,23 @@ const terminalText = (s) =>
     .join('\n')
 const stateColor = (s) => (s === 'succeeded' ? 'success' : s === 'failed' ? 'error' : 'info')
 
-// With several firewalls the page shows one; null is the first.
+// With several firewalls the page shows one: at first the one this GUI runs
+// on (a cluster's secondary shows itself), else the first.
 const instStore = useInstanceStore()
 const firewallId = ref(null)
+const shownName = computed(
+  () => instStore.firewallName(firewallId.value ?? instStore.firewalls[0]?.id) || 'the firewall',
+)
+async function pickLocal() {
+  try {
+    const local = (await api.haStatus()).local
+    const fw = instStore.firewalls.find((f) => f.name === local)
+    if (fw) firewallId.value = fw.id
+  } catch {
+    // The first firewall, then.
+  }
+  await load()
+}
 function pickFirewall(id) {
   firewallId.value = id
   sys.value = null
@@ -136,7 +150,7 @@ function schedule() {
 
 const reloadPage = () => window.location.reload()
 
-onMounted(load)
+onMounted(pickLocal)
 onUnmounted(() => {
   clearTimeout(timer)
   clearTimeout(maintTimer)
@@ -253,13 +267,13 @@ async function reboot() {
   if (
     !(await ask({
       title: 'Reboot',
-      message: 'Reboot the firewall? Traffic stops until it is back up.',
+      message: `Reboot firewall ${shownName.value}? Traffic through it stops until it is back up.`,
     }))
   )
     return
   try {
     await api.systemReboot(firewallId.value)
-    toast.add({ title: 'The firewall is rebooting', color: 'warning' })
+    toast.add({ title: `Firewall ${shownName.value} is rebooting`, color: 'warning' })
     expecting.value = 60
     setTimeout(load, 10000)
   } catch (err) {

@@ -36,25 +36,19 @@ their addresses and the labels *LAN* and *WAN*.
 ### Renaming a network interface
 
 A physical interface's name (`ens18`) comes from the kernel. To give it a name that
-says what it is (`wan`, `dmz`), click the tag button on its row in *Network →
-Interfaces*, *Rename NIC*:
+says what it is (`wan`, `dmz`), open it in *Network → Interfaces* and change its
+name:
 
 1. Type the new name: up to 15 characters, not one the kernel gives (`eth0`, `ens18`).
+   When you save, a dialog asks you to confirm the rename.
 2. The interface is renamed in the configuration at once, with every rule, zone and
-   route that names it. The network interface itself takes the name at the next
-   boot.
-3. Until then the configuration is **frozen**: it takes no other change (users,
-   roles, the directory and the firewalls excepted), and the top bar shows *NIC
-   rename pending*. You can rename more interfaces before the reboot.
-4. Reboot the firewall when it suits you (*Reboot* in the badge's dialog). Once it is
-   back with the new names, the rename is committed by itself, and the configuration
-   takes changes again.
-
-Before the reboot, *Cancel the rename* in the badge's dialog puts everything back.
-After it, rename the interface again instead.
+   route that names it.
+3. Commit. The network interface takes the new name at the commit, and keeps it
+   after a reboot. Its link goes down for a moment while it is renamed. A rollback
+   gives it its old name back.
 
 Other interfaces (VLANs, bridges, tunnels) are renamed by editing their name and
-committing: no reboot.
+committing.
 
 ## Firewall rules
 

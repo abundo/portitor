@@ -101,13 +101,6 @@ type History interface {
 	MaintenanceRun() (*models.MaintenanceRun, error)
 	SetMaintenanceRun(run *models.MaintenanceRun) error
 
-	// NICRename is the pending NIC rename, nil when there is none;
-	// SetNICRename replaces it, nil removes it. This installation's alone,
-	// like the maintenance run: neither a backup nor the replica's copy
-	// carries it.
-	NICRename() (*models.NICRename, error)
-	SetNICRename(r *models.NICRename) error
-
 	// NotifyCursors are, by firewall name, the journal cursor of the last
 	// event the notifications have looked at; SetNotifyCursors replaces
 	// them. This installation's alone, like the maintenance run: a

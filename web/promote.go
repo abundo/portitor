@@ -64,6 +64,9 @@ func (s *Server) haStatus(ctx context.Context) haStatus {
 	r.mu.Unlock()
 	if !st.Replica {
 		st.Replication = s.replication(ctx)
+		if fw, err := s.localFirewall(ctx); err == nil {
+			st.Local = fw.Name
+		}
 		return st
 	}
 	if _, me, err := s.localHA(ctx); me != nil && err == nil {

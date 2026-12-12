@@ -79,8 +79,6 @@ var Kinds = []Kind{
 	{"login.locked", Warning, ModeNone, false, "A user's logins are refused after failures"},
 	{"gui.error", Error, ModeNone, true, "An error shown in the GUI"},
 	{"notify.failed", Error, ModeClear, false, "Notifications could not be sent to a target"},
-	{"nic.rename-pending", Warning, ModeClear, false, "A NIC rename waits for the firewall's reboot"},
-	{"nic.rename-failed", Error, ModeClear, false, "A NIC rename could not be committed after the reboot"},
 }
 
 // KindOf finds a kind by name.
