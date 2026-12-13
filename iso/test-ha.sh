@@ -178,6 +178,8 @@ guest mgr python3 -c '
 import ssl, urllib.request
 urllib.request.urlopen("https://127.0.0.1:8444/api/version", context=ssl._create_unverified_context(), timeout=10).read()' &&
 	ok "mgr: portitor-config answers on 8444" || fail "mgr: portitor-config does not answer on 8444"
+guest mgr grep -q 'https://127.0.0.1:8444' /var/lib/portitor-manager/portal.json &&
+	ok "mgr: portitor-manager lists this host" || fail "mgr: portitor-manager does not list this host"
 guest mgr sh -c "nft list table inet firewall | grep -q 'dport 443'" &&
 	ok "mgr: portitor-manager opened" || fail "mgr: no rule for portitor-manager"
 

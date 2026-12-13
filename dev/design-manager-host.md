@@ -3,7 +3,7 @@
 
 # portitor-manager's host as a firewall
 
-Status: decided 2026-12-13 (option A). Built: part 1 (the setup role, bootstrap's manager profile: `--manager-port`, `--portal`).
+Status: decided 2026-12-13 (option A). Built: parts 1 and 2 (the setup role, the portal listing its host, bootstrap's manager profile: `--manager-port`, `--portal`).
 
 ## Problem
 

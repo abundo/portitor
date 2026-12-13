@@ -902,6 +902,9 @@ def step_config(a: dict) -> None:
     # An HA host's portitor-manager is on the management network (its agent accepts
     # only that network), so that is what it trusts to pass the browser's address.
     web_from = a.get("web_from") or (str(a["mgmt_address"].network) if a["role"] in HA_ROLES else "")
+    # The manager's host: portitor-manager on this host serves it (step_own_firewall).
+    if a["role"] == "web":
+        web_from = "127.0.0.1/32"
     proxies = f"[{web_from}]" if web_from else "[]"
     write(CONFIG_YAML, f"""# /etc/portitor/config.yaml - written by the first-boot setup.
 # portitor-config runs on the firewall; the ruleset lets the LAN reach it.
@@ -1092,11 +1095,20 @@ def step_no_agent(a: dict) -> None:
     run(["systemctl", "disable", "portitor-early.service"], check=False, quiet=True)
 
 
+def step_own_firewall(a: dict) -> None:
+    """The manager's host: portitor-manager serves the host's own GUI as a
+    firewall named after the host (dev/design-manager-host.md, part 2)."""
+    run(web_config("add-firewall", portal_name(a), f"https://127.0.0.1:{MANAGER_CONFIG_PORT}",
+                   "--fingerprint", cert_fingerprint(), "--description", "This host (portitor-manager's)"))
+
+
 def join(a: dict, text: str) -> bool:
     """portitor-manager only: serves the firewall of the manager string."""
     say("==> Serve the firewall's GUI")
     try:
         d = decode_portal(text)
+        if CONFIG_YAML.exists() and d["name"] == socket.gethostname().split(".", 1)[0]:
+            raise ValueError(f"{d['name']} is this host's own name; give the firewall another host name")
         add_portal_firewall(d)
         run(["systemctl", "restart", "portitor-manager.service"])
         run(["portitor-manager", "-f", str(WEB_YAML), "check"], check=False)
@@ -1262,6 +1274,7 @@ WEB_STEPS = [
     ("Users", step_users),
     ("portitor-agent", step_agent),
     ("Deploy the host's configuration", step_bootstrap),
+    ("This host in portitor-manager", step_own_firewall),
     ("Start portitor-config and portitor-manager", step_web),
     ("Login screen", step_issue),
 ]
@@ -1290,6 +1303,7 @@ MANAGER_RECONFIGURE_STEPS = [
     ("portitor-config configuration", step_config),
     ("Users", step_users),
     ("Deploy the host's configuration", step_bootstrap),
+    ("This host in portitor-manager", step_own_firewall),
     ("Restart portitor-config and portitor-manager", step_web),
     ("Login screen", step_issue),
 ]

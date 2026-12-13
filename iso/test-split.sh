@@ -112,6 +112,7 @@ check web "portitor-agent running" systemctl is-active --quiet portitor-agent.se
 check web "portitor-config running" systemctl is-active --quiet portitor-config.service
 check web "boot-time policy enabled" systemctl is-enabled --quiet portitor-early.service
 check web "nftables firewall table loaded" nft list table inet firewall
+check web "portitor-manager lists this host" grep -q 'https://127.0.0.1:8444' /var/lib/portitor-manager/portal.json
 check web "portitor-config answers on 8444" python3 -c '
 import ssl, urllib.request
 ctx = ssl._create_unverified_context()
