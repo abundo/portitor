@@ -929,6 +929,12 @@ def step_portal_config(a: dict) -> None:
     it); an old portal-only host (no portitor-config) makes it here."""
     if not CONFIG_YAML.exists() or not WEB_CERT.exists():
         step_cert(a)
+    # The manager's host: the certificate chosen under Settings in its own
+    # GUI (portitor-config keeps it there), tls_cert while none is.
+    follow = ""
+    if CONFIG_YAML.exists():
+        follow = ("# The certificate chosen under Settings in this host's GUI, while there is one.\n"
+                  f"tls_follow: {CONFIG_DB_DIR}/tls-certificate.pem\n")
     # What it needs to start; the firewalls, witness strings and users are
     # its configuration (data_dir, changed by portitor-manager's commands).
     write(WEB_YAML, f"""# /etc/portitor/manager.yaml - written by the first-boot setup.
@@ -937,7 +943,7 @@ def step_portal_config(a: dict) -> None:
 bind: ":{GUI_PORT}"
 tls_cert: {WEB_CERT}
 tls_key: {WEB_KEY}
-data_dir: {WEB_DATA}
+{follow}data_dir: {WEB_DATA}
 """, 0o640, WEB_GROUP)
     run(["install", "-d", "-o", WEB_USER, "-g", WEB_GROUP, "-m", "0750", str(WEB_DATA)])
     run(["systemctl", "daemon-reload"])

@@ -51,6 +51,10 @@ type PortalConfig struct {
 	// in front.
 	TLSCert string `yaml:"tls_cert"`
 	TLSKey  string `yaml:"tls_key"`
+	// TLSFollow, with TLSCert, is a file of chain and key to serve instead
+	// while it is there: on the manager's host, the certificate portitor-config
+	// has chosen under Settings (its data directory's tls-certificate.pem).
+	TLSFollow string `yaml:"tls_follow"`
 	// DataDir holds portal.json (the configuration) and the session key.
 	DataDir string `yaml:"data_dir"`
 	// SSHListen serves the configuration's CLI and NETCONF over SSH to the
@@ -144,6 +148,9 @@ func LoadPortalConfig(path string) (*PortalConfig, error) {
 }
 
 func (c *PortalConfig) check() error {
+	if c.TLSFollow != "" && c.TLSCert == "" {
+		return errors.New("tls_follow needs tls_cert and tls_key")
+	}
 	if (c.TLSCert == "") != (c.TLSKey == "") {
 		return errors.New("tls_cert and tls_key go together")
 	}
@@ -885,7 +892,14 @@ func (p *Portal) Serve(ctx context.Context) error {
 	}()
 	slog.Info("portitor-manager listening", "addr", p.cfg.Bind, "firewalls", len(p.firewalls()), "witness", len(p.store.Witnesses()), "tls", p.cfg.TLSCert != "")
 	var err error
-	if p.cfg.TLSCert != "" {
+	if p.cfg.TLSCert != "" && p.cfg.TLSFollow != "" {
+		fb, lerr := tls.LoadX509KeyPair(p.cfg.TLSCert, p.cfg.TLSKey)
+		if lerr != nil {
+			return lerr
+		}
+		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: newFollowCert(p.cfg.TLSFollow, &fb).get}
+		err = srv.ListenAndServeTLS("", "")
+	} else if p.cfg.TLSCert != "" {
 		srv.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}
 		err = srv.ListenAndServeTLS(p.cfg.TLSCert, p.cfg.TLSKey)
 	} else {

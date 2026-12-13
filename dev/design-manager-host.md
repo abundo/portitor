@@ -3,7 +3,7 @@
 
 # portitor-manager's host as a firewall
 
-Status: decided 2026-12-13 (option A). Built: parts 1 and 2 (the setup role, the portal listing its host, bootstrap's manager profile: `--manager-port`, `--portal`).
+Status: decided 2026-12-13 (option A). Built: parts 1-3 (the setup role, the portal listing its host, its certificate by `tls_follow`, bootstrap's manager profile: `--manager-port`, `--portal`).
 
 ## Problem
 
@@ -49,10 +49,15 @@ beside them. Each feature is the firewall's, configured on that host:
 2. **The portal lists its own host** as a firewall (added at setup without SSH:
    the fingerprints are local), so its GUI, Updates and certificates are one
    click away.
-3. **Certificate for portitor-manager**: `manager.yaml` names a certificate of the
-   host's configuration; the portal fetches it from its agent
-   (`GET /v1/certificates/<instance>/<name>`), as portitor-config does, and
-   reloads on renewal. Self-signed stays the default.
+3. **Certificate for portitor-manager** (as built): the certificate chosen
+   under the host GUI's Settings serves both GUIs. portitor-config already
+   fetches it from its agent and keeps it as `tls-certificate.pem` in its data
+   directory (`tlsCert`); portitor-manager, the same user, serves that file
+   while it is there (`manager.yaml` `tls_follow`, `web/portaltls.go`, read
+   again when it changes, at most every 10 s), else `tls_cert`. No agent client
+   or token in portitor-manager. Self-signed stays the default. The pinned
+   proxying of the host at 127.0.0.1:8444 asks for `PinnedServerName`, so it
+   keeps getting `tls_cert`.
 4. **Cluster access helper** (optional, GUI only): an action on an `ha-firewall`
    that writes the DNAT rules and aliases for its two hosts into the host's
    candidate (`userEdit`), so it is not typed by hand. The rules stay plain NAT

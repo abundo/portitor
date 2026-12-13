@@ -31,6 +31,21 @@ From the [ISO](install.md), with the machine type *manager*. The setup asks for:
 
 The user `portitor` can then log in to portitor-manager with the same password.
 
+The machine is a firewall too, locked down: it lets in only SSH, ping and the two
+GUIs, and forwards nothing. portitor-manager is on port 443. The machine's own GUI
+is on port 8444, and portitor-manager lists it on the first page under the
+machine's host name. There you configure the machine itself: its interfaces,
+rules, SNMP, certificates and updates. Users on the second interface reach
+portitor-manager alone.
+
+## Certificate
+
+portitor-manager starts with a self-signed certificate, so browsers warn. To use
+your own: in the machine's own GUI, import a certificate or get one from ACME, and
+choose it under *Settings* as the GUI's certificate. portitor-manager serves the
+same certificate within a minute and follows its renewals. Choose none to go back
+to the self-signed one.
+
 On an existing Debian 13 machine: `./install.py --manager` from a release, then
 `sudo -u portitor portitor-manager createadmin <user>`.
 
@@ -104,6 +119,7 @@ portitor-manager createadmin <user>` makes another user or resets a password.
 |---|---|---|
 | `bind` | `127.0.0.1:8080` | The address and port it listens on. |
 | `tls_cert`, `tls_key` | | Serve HTTPS directly. Without them, put a TLS reverse proxy in front. |
+| `tls_follow` | | A file with a certificate chain and its key to serve instead of `tls_cert` while it is there. The setup points it at the certificate chosen in the machine's own GUI. |
 | `data_dir` | `/var/lib/portitor-manager` | Where it keeps its configuration. The files hold secrets: keep them private. |
 | `ssh_listen` | | Serve the configuration CLI over SSH, for example `:2222`. |
 
