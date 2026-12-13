@@ -65,7 +65,27 @@ type BootstrapOptions struct {
 	// LAN and WAN get exactly these settings, the IPv4 default route is the
 	// gateway or none, and the GUI and ping rules move to the LAN.
 	Reconfigure bool
+	// Manager is the host of portitor-manager (dev/design-manager-host.md):
+	// no WAN, DHCP server or DNS, nothing forwarded; the LAN (with Portal,
+	// the management network) reaches SSH, portitor-config on GUIPort and
+	// portitor-manager on ManagerPort.
+	Manager     bool
+	ManagerPort int
+	// Portal, with Manager, is the LAN where users browse portitor-manager
+	// (a cluster's manager, whose LAN is the management network): static with
+	// PortalAddress, or DHCP. PortalDefaultRoute puts the default route on
+	// it (Gateway in its prefix, or its DHCP lease's) instead of the LAN.
+	Portal             string
+	PortalAddress      netip.Prefix
+	PortalDefaultRoute bool
 }
+
+// The labels bootstrap gives its interfaces.
+const (
+	labelLAN  = "LAN"
+	labelWAN  = "WAN"
+	labelMgmt = "Management"
+)
 
 func (o *BootstrapOptions) check() error {
 	if len(o.ResolverDNS) > fwconfig.MaxResolverServers {
@@ -85,7 +105,13 @@ func (o *BootstrapOptions) check() error {
 			return err
 		}
 	}
+	if err := o.checkManager(); err != nil {
+		return err
+	}
 	gwNet := o.Address
+	if o.PortalDefaultRoute {
+		gwNet = o.PortalAddress
+	}
 	if o.WAN != "" {
 		if !fwconfig.ValidIfname(o.WAN) {
 			return fmt.Errorf("invalid interface name %q", o.WAN)
@@ -112,7 +138,7 @@ func (o *BootstrapOptions) check() error {
 	}
 	if o.Gateway.IsValid() {
 		if !gwNet.IsValid() {
-			return errors.New("the LAN uses DHCP, which brings the default gateway")
+			return errors.New("the interface with the default route uses DHCP, which brings the default gateway")
 		}
 		if !gwNet.Contains(o.Gateway) || o.Gateway == gwNet.Addr() {
 			return fmt.Errorf("the gateway %s must be another address in %s", o.Gateway, gwNet.Masked())
@@ -147,6 +173,48 @@ func (o *BootstrapOptions) check() error {
 	}
 	if o.GUIPort < 0 || o.GUIPort > 65535 {
 		return fmt.Errorf("invalid GUI port %d", o.GUIPort)
+	}
+	return nil
+}
+
+// checkManager checks the manager's options, and that the others are
+// left out without Manager.
+func (o *BootstrapOptions) checkManager() error {
+	if !o.Manager {
+		if o.ManagerPort != 0 || o.Portal != "" || o.PortalAddress.IsValid() || o.PortalDefaultRoute {
+			return errors.New("the manager port and portal LAN are for the manager's host")
+		}
+		return nil
+	}
+	switch {
+	case o.WAN != "":
+		return errors.New("the manager's host has no WAN")
+	case o.DHCPStart.IsValid():
+		return errors.New("the manager's host runs no DHCP server")
+	case o.ManagerPort <= 0 || o.ManagerPort > 65535:
+		return fmt.Errorf("invalid manager port %d", o.ManagerPort)
+	case o.ManagerPort == o.GUIPort || o.ManagerPort == 22:
+		return fmt.Errorf("the manager port %d is taken by the GUI or SSH", o.ManagerPort)
+	}
+	if o.Portal == "" {
+		if o.PortalAddress.IsValid() || o.PortalDefaultRoute {
+			return errors.New("a portal address or default route needs the portal interface")
+		}
+		return nil
+	}
+	if !fwconfig.ValidIfname(o.Portal) {
+		return fmt.Errorf("invalid interface name %q", o.Portal)
+	}
+	if o.Portal == o.LAN {
+		return errors.New("the portal LAN and the management network must be different interfaces")
+	}
+	if o.PortalAddress.IsValid() {
+		if err := checkHostPrefix("portal LAN", o.PortalAddress); err != nil {
+			return err
+		}
+		if o.Address.IsValid() && o.PortalAddress.Overlaps(o.Address) {
+			return fmt.Errorf("the portal LAN %s overlaps the management network %s", o.PortalAddress.Masked(), o.Address.Masked())
+		}
 	}
 	return nil
 }
@@ -248,9 +316,12 @@ func Bootstrap(ctx context.Context, s *Server, o BootstrapOptions) (*models.Depl
 		return nil, errors.New("the firewall has no default instance")
 	}
 	err = s.editConfig(ctx, func(work *datastore.Tree) error {
-		b := &bootTree{s: s, work: work, inst: instPath(work, host)}
+		b := &bootTree{s: s, work: work, inst: instPath(work, host), manager: o.Manager}
 		if err := b.network(o); err != nil {
 			return err
+		}
+		if o.Manager {
+			return nil
 		}
 		return b.dns(o)
 	})
@@ -284,6 +355,8 @@ type bootTree struct {
 	s    *Server
 	work *datastore.Tree
 	inst datastore.Path
+	// manager: the host of portitor-manager, which serves no DNS.
+	manager bool
 }
 
 func (b *bootTree) at(more ...datastore.Elem) datastore.Path {
@@ -358,6 +431,8 @@ func (o *BootstrapOptions) resolverInterface() string {
 		return o.WAN
 	case !o.Address.IsValid():
 		return o.LAN
+	case o.Portal != "" && !o.PortalAddress.IsValid():
+		return o.Portal
 	}
 	return ""
 }
@@ -398,8 +473,18 @@ func (b *bootTree) resolver(o BootstrapOptions) error {
 }
 
 func (b *bootTree) network(o BootstrapOptions) error {
-	if err := b.iface(o.LAN, o.Address, "LAN", o.WAN != "" && !o.DefaultRouteLAN, o.Reconfigure); err != nil {
+	lanLabel := labelLAN
+	if o.Portal != "" {
+		lanLabel = labelMgmt // the users' LAN is the portal's
+	}
+	lanNoRoute := (o.WAN != "" && !o.DefaultRouteLAN) || o.PortalDefaultRoute
+	if err := b.iface(o.LAN, o.Address, lanLabel, lanNoRoute, o.Reconfigure); err != nil {
 		return err
+	}
+	if o.Portal != "" {
+		if err := b.iface(o.Portal, o.PortalAddress, labelLAN, !o.PortalDefaultRoute, o.Reconfigure); err != nil {
+			return err
+		}
 	}
 	if err := b.dhcp(o); err != nil {
 		return err
@@ -442,6 +527,17 @@ func (b *bootTree) network(o BootstrapOptions) error {
 	rules := []rule{
 		{fwconfig.ChainInput, "management from the LAN", lan, nil, []string{mgmt}},
 		{fwconfig.ChainInput, "ping from the LAN", lan, nil, []string{"all-icmp"}},
+	}
+	if o.Portal != "" {
+		// The users on the portal LAN reach portitor-manager alone.
+		svc, err := b.portService(managerService, "portitor-manager's GUI", []int{o.ManagerPort}, o.Reconfigure)
+		if err != nil {
+			return err
+		}
+		portal := []string{o.Portal}
+		rules = append(rules,
+			rule{fwconfig.ChainInput, "portitor-manager from the portal LAN", portal, nil, []string{svc}},
+			rule{fwconfig.ChainInput, "ping from the portal LAN", portal, nil, []string{"all-icmp"}})
 	}
 	if o.WAN != "" {
 		rules = append(rules, rule{fwconfig.ChainForward, "LAN to WAN", lan, wan, nil})
@@ -627,16 +723,34 @@ func atoiLeaf(n *datastore.Node, leaf string) int {
 	return v
 }
 
-// mgmtService returns the name of the management service: SSH and the
-// GUI port (when portitor-config runs here), kept at the port on reconfigure.
+// The service objects bootstrap makes.
+const (
+	mgmtServiceName = "portitor-mgmt"
+	managerService  = "portitor-manager-gui"
+)
+
+// mgmtService returns the name of the management service: SSH, the GUI port
+// (when portitor-config runs here) and, on the manager's host,
+// portitor-manager's; kept at the ports on reconfigure.
 func (b *bootTree) mgmtService(o BootstrapOptions) (string, error) {
-	const name = "portitor-mgmt"
-	port := func(p int) map[string]any {
-		return map[string]any{"protocol": "tcp", "dst-lo": p, "dst-hi": 0, "src-lo": 0, "src-hi": 0}
-	}
-	ports := []map[string]any{port(22)}
+	ports := []int{22}
+	desc := "Portitor management: SSH and the GUI"
 	if o.GUIPort > 0 && o.GUIPort != 22 {
-		ports = append(ports, port(o.GUIPort))
+		ports = append(ports, o.GUIPort)
+	}
+	if o.Manager {
+		ports = append(ports, o.ManagerPort)
+		desc = "Portitor management: SSH, the GUI and portitor-manager"
+	}
+	return b.portService(mgmtServiceName, desc, ports, o.Reconfigure)
+}
+
+// portService makes the TCP service name with ports, or sets its ports on
+// reconfigure; a service there already is kept otherwise.
+func (b *bootTree) portService(name, desc string, ports []int, reconfigure bool) (string, error) {
+	var entries []map[string]any
+	for _, p := range ports {
+		entries = append(entries, map[string]any{"protocol": "tcp", "dst-lo": p, "dst-hi": 0, "src-lo": 0, "src-hi": 0})
 	}
 	at := datastore.Path{{Name: "objects"}, {Name: "service", Keys: []string{name}}}
 	switch old, _, err := b.work.Find(at); {
@@ -644,9 +758,9 @@ func (b *bootTree) mgmtService(o BootstrapOptions) (string, error) {
 		return "", err
 	case old == nil:
 		return name, b.create(datastore.Path{{Name: "objects"}, {Name: "service"}}, map[string]any{"name": name, "type": models.ServiceTypePorts,
-			"description": "Portitor management: SSH and the GUI", "port": ports})
-	case o.Reconfigure:
-		body, err := json.Marshal(ports)
+			"description": desc, "port": entries})
+	case reconfigure:
+		body, err := json.Marshal(entries)
 		if err != nil {
 			return "", err
 		}
@@ -712,16 +826,16 @@ func (b *bootTree) iface(name string, address netip.Prefix, role string, noRoute
 	// description goes if the user has not written one (bootstrap used to
 	// put the role there).
 	switch ifc.Leaf("label") {
-	case "", "LAN", "WAN":
+	case "", labelLAN, labelWAN, labelMgmt:
 		leaves["label"] = role
 	}
 	switch ifc.Leaf("description") {
-	case "found on the firewall", "LAN", "WAN":
+	case "found on the firewall", labelLAN, labelWAN:
 		leaves["description"] = ""
 	}
 	// The firewall answers DNS on a static LAN, and DHCP hands it out
 	// there, so LAN clients find fw.home.arpa (fwRecord).
-	if role == "LAN" && address.IsValid() {
+	if role == labelLAN && address.IsValid() && !b.manager {
 		leaves["dns-listen"] = true
 	}
 	switch {

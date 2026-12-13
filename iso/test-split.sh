@@ -106,9 +106,16 @@ check fw "nftables firewall table loaded" nft list table inet firewall
 check fw "boot-time policy enabled" systemctl is-enabled --quiet portitor-early.service
 check fw "no boot-time policy left after the apply" sh -c '! nft list table inet portitor_early >/dev/null 2>&1'
 check web "portitor-manager running" systemctl is-active --quiet portitor-manager.service
-check web "portitor-agent not running" sh -c '! systemctl is-active --quiet portitor-agent.service'
-check web "no boot-time policy on the portal" sh -c '! systemctl is-enabled --quiet portitor-early.service'
-check web "portitor-config not running" sh -c '! systemctl is-active --quiet portitor-config.service'
+# The manager's host is a firewall too (dev/design-manager-host.md): its own
+# GUI on 8444, its ruleset locked down.
+check web "portitor-agent running" systemctl is-active --quiet portitor-agent.service
+check web "portitor-config running" systemctl is-active --quiet portitor-config.service
+check web "boot-time policy enabled" systemctl is-enabled --quiet portitor-early.service
+check web "nftables firewall table loaded" nft list table inet firewall
+check web "portitor-config answers on 8444" python3 -c '
+import ssl, urllib.request
+ctx = ssl._create_unverified_context()
+urllib.request.urlopen("https://127.0.0.1:8444/api/version", context=ctx, timeout=10).read()'
 check web "the firewall answers on the LAN" ping -c 3 -W 2 192.168.1.1
 # The GUI from inside the web VM (python3: curl may not be installed).
 check web "GUI login through the portal, and the firewall reaches its agent" python3 -c '

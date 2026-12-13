@@ -16,7 +16,7 @@ Decide first what the machine will be. The first-boot setup asks for it as the
 |---|---|---|
 | **firewall** | A standalone firewall with its own GUI. | Most installations: a home, an office, a site. |
 | **managed** | The same firewall, also managed by a portitor-manager. | Several firewalls managed from one place. |
-| **manager** | portitor-manager only: no firewall on this machine. | The one place where you manage several firewalls and clusters. See [portitor-manager](portitor-manager.md). |
+| **manager** | portitor-manager, on a host locked down by its own firewall configuration (no routing for others). Its own GUI is on port 8444; portitor-manager on 443. | The one place where you manage several firewalls and clusters. See [portitor-manager](portitor-manager.md). |
 | **primary** / **secondary** | The two firewalls of a firewall cluster. | A firewall that keeps forwarding when one machine fails. See [Firewall clusters](cluster.md). |
 
 Every firewall keeps its own configuration and has its own GUI, managed or not.

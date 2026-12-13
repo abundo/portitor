@@ -237,7 +237,7 @@ func configCommand() *cobra.Command {
 	root.AddCommand(agentURLCmd)
 
 	var bo web.BootstrapOptions
-	var tokenFile, address, wanAddress, gateway, dhcpRange, dhcpDNS, defaultRoute, resolverDNS string
+	var tokenFile, address, wanAddress, gateway, dhcpRange, dhcpDNS, defaultRoute, resolverDNS, portalAddress string
 	bootstrap := &cobra.Command{
 		Use:   "bootstrap",
 		Short: "Configure and deploy this new firewall (the installer ISO's first boot)",
@@ -287,12 +287,20 @@ settings are kept unless --agent-fingerprint is given.`,
 					return fmt.Errorf("--wan-address: %w", err)
 				}
 			}
+			bo.Manager = bo.ManagerPort != 0
+			if portalAddress != "" && portalAddress != "dhcp" {
+				if bo.PortalAddress, err = netip.ParsePrefix(portalAddress); err != nil {
+					return fmt.Errorf("--portal-address: %w", err)
+				}
+			}
 			switch defaultRoute {
 			case "wan":
 			case "lan":
-				bo.DefaultRouteLAN = true
+				bo.DefaultRouteLAN = !bo.Manager // the manager's LAN has it unless the portal does
+			case "portal":
+				bo.PortalDefaultRoute = true
 			default:
-				return fmt.Errorf("--default-route: lan or wan, not %q", defaultRoute)
+				return fmt.Errorf("--default-route: lan, wan or portal, not %q", defaultRoute)
 			}
 			if gateway != "" {
 				if bo.Gateway, err = netip.ParseAddr(gateway); err != nil {
@@ -330,13 +338,16 @@ settings are kept unless --agent-fingerprint is given.`,
 	bf.StringVar(&bo.WAN, "wan", "", "WAN interface (optional)")
 	bf.StringVar(&wanAddress, "wan-address", "", "static WAN address with prefix length (default: DHCP)")
 	bf.StringVar(&gateway, "gateway", "", "default gateway (optional; on the WAN if it is static, else on the static LAN)")
-	bf.StringVar(&defaultRoute, "default-route", "wan", "which DHCP interface takes the default route when both the LAN and the WAN use DHCP: lan or wan")
+	bf.StringVar(&defaultRoute, "default-route", "wan", "which DHCP interface takes the default route when both the LAN and the WAN use DHCP: lan or wan (on the manager's host: lan or portal, the interface with the default route)")
 	bf.StringVar(&dhcpRange, "dhcp-range", "", "DHCP server on the static LAN, e.g. 192.168.1.100-192.168.1.199 (optional)")
 	bf.StringVar(&dhcpDNS, "dhcp-dns", "", "DNS servers DHCP hands out, comma separated (default: the firewall, if its DNS listens on the LAN)")
 	bf.StringVar(&resolverDNS, "dns", "", "DNS servers of the firewall's own resolver (/etc/resolv.conf), comma separated, up to three (optional)")
 	bf.BoolVar(&bo.ResolverDHCP, "dns-from-dhcp", false, "the firewall's own resolver follows the DNS servers of the DHCP lease of the WAN (else the LAN), as --dns until it has them")
 	bf.IntVar(&bo.GUIPort, "gui-port", 443, "port to open for the GUI on the LAN, 0 for none")
 	bf.BoolVar(&bo.Reconfigure, "reconfigure", false, "change the LAN and WAN of a deployed installation")
+	bf.IntVar(&bo.ManagerPort, "manager-port", 0, "portitor-manager's port: this is the manager's host (no WAN, DHCP server or DNS); opened with SSH and the GUI on the LAN")
+	bf.StringVar(&bo.Portal, "portal", "", "with --manager-port: the LAN where users browse portitor-manager, when --lan is the management network")
+	bf.StringVar(&portalAddress, "portal-address", "", "the portal LAN's address with prefix length, or dhcp (default)")
 	root.AddCommand(bootstrap)
 
 	root.AddCommand(&cobra.Command{

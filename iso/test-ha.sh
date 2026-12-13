@@ -167,6 +167,20 @@ guest mgr runuser -u portitor -- portitor-manager -f /etc/portitor/manager.yaml 
 	die "add-witness failed on mgr"
 guest mgr systemctl restart portitor-manager.service
 
+# The manager's host is a firewall too (dev/design-manager-host.md): its
+# ruleset loaded (portitor-manager's port opened), its own GUI on 8444.
+log "The manager's host"
+for unit in portitor-agent portitor-config portitor-manager; do
+	guest mgr systemctl is-active --quiet "$unit.service" && ok "mgr: $unit running" || fail "mgr: $unit not running"
+done
+guest mgr nft list table inet firewall >/dev/null && ok "mgr: ruleset loaded" || fail "mgr: no ruleset"
+guest mgr python3 -c '
+import ssl, urllib.request
+urllib.request.urlopen("https://127.0.0.1:8444/api/version", context=ssl._create_unverified_context(), timeout=10).read()' &&
+	ok "mgr: portitor-config answers on 8444" || fail "mgr: portitor-config does not answer on 8444"
+guest mgr sh -c "nft list table inet firewall | grep -q 'dport 443'" &&
+	ok "mgr: portitor-manager opened" || fail "mgr: no rule for portitor-manager"
+
 # state NAME: the firewall's cluster state (active, standby, fenced, stale),
 # "down" when it doesn't answer.
 state() {

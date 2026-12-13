@@ -516,3 +516,73 @@ func TestBootstrapResolverServersKeepFlag(t *testing.T) {
 		}
 	}
 }
+
+// The manager's host: SSH, portitor-config and portitor-manager from the
+// management network, portitor-manager alone from the portal LAN (which has
+// the default route), no DNS, DHCP, forwarding or NAT.
+func TestBootstrapManager(t *testing.T) {
+	env := newEnv(t)
+	fake := &applyAgent{statusAgent: statusAgent{nics: []agentapi.NICStatus{
+		{Name: "mgmt", Addresses: []string{}},
+		{Name: "lan", Addresses: []string{}},
+	}}}
+	env.srv.newAgent = func(*models.Firewall) (agentAPI, error) { return fake, nil }
+	o := BootstrapOptions{AgentURL: "https://127.0.0.1:8443", AgentToken: strings.Repeat("t", 43), AgentFingerprint: strings.Repeat("ab", 32),
+		LAN: "mgmt", Address: netip.MustParsePrefix("10.0.0.7/24"), GUIPort: 8444,
+		Manager: true, ManagerPort: 443, Portal: "lan", PortalAddress: netip.MustParsePrefix("192.168.1.7/24"),
+		PortalDefaultRoute: true, Gateway: netip.MustParseAddr("192.168.1.1")}
+	if _, err := Bootstrap(context.Background(), env.srv, o); err != nil {
+		t.Fatal(err)
+	}
+	svc := func(name string) []int {
+		var ports []int
+		for _, s := range rows(env, func(v *confview.View) []models.Service { return v.Services }, func(s *models.Service) bool { return s.Name == name }) {
+			for _, p := range s.Ports {
+				ports = append(ports, p.DstLo)
+			}
+		}
+		return ports
+	}
+	if p := svc("portitor-mgmt"); !slices.Equal(p, []int{22, 8444, 443}) {
+		t.Errorf("management ports %v", p)
+	}
+	if p := svc("portitor-manager-gui"); !slices.Equal(p, []int{443}) {
+		t.Errorf("manager ports %v", p)
+	}
+	if l := ifaceLabel(t, env.srv, "mgmt"); l != "Management" {
+		t.Errorf("mgmt label %q", l)
+	}
+	in := fake.applied.Instances[0]
+	inputs := map[string]bool{}
+	for _, r := range in.Rules {
+		if r.Chain == fwconfig.ChainForward {
+			t.Errorf("forward rule %+v", r)
+		}
+		if r.Chain == fwconfig.ChainInput {
+			inputs[r.Description] = true
+		}
+	}
+	for _, d := range []string{"management from the LAN", "portitor-manager from the portal LAN", "ping from the portal LAN"} {
+		if !inputs[d] {
+			t.Errorf("no input rule %q: %v", d, inputs)
+		}
+	}
+	if len(in.NAT) != 0 || len(in.DNS.ListenInterfaces) != 0 {
+		t.Errorf("NAT %+v, DNS on %v", in.NAT, in.DNS.ListenInterfaces)
+	}
+	if len(in.Routes) != 1 || in.Routes[0].Gateway != "192.168.1.1" {
+		t.Errorf("routes %+v", in.Routes)
+	}
+
+	bad := []BootstrapOptions{
+		{LAN: "mgmt", AgentFingerprint: "x", Manager: true, ManagerPort: 443, WAN: "lan"},
+		{LAN: "mgmt", AgentFingerprint: "x", Manager: true, ManagerPort: 443, GUIPort: 443},
+		{LAN: "mgmt", AgentFingerprint: "x", Manager: true, ManagerPort: 443, Portal: "mgmt"},
+		{LAN: "mgmt", AgentFingerprint: "x", ManagerPort: 443},
+	}
+	for _, b := range bad {
+		if err := b.check(); err == nil {
+			t.Errorf("accepted %+v", b)
+		}
+	}
+}

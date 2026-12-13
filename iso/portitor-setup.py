@@ -58,9 +58,13 @@ of its own (no database).
          firewall's name, GUI URL and certificate fingerprint. `sudo
          portitor setup --show-join` prints it again (plain text, to copy
          over SSH).
-  web    portitor-manager only, the portal. Its one interface goes in
-         /etc/network/interfaces (DHCP or static), the agent is disabled, and
-         the portal string of a firewall is pasted (now, or later over SSH
+  web    portitor-manager, the portal, on a host that is a firewall too
+         (dev/design-manager-host.md): the agent and portitor-config (its GUI
+         on MANAGER_CONFIG_PORT, 8444) with bootstrap's manager profile: SSH,
+         both GUIs and ping from the LAN (with a portal LAN, the management
+         network; the portal LAN reaches portitor-manager alone), nothing
+         forwarded, no DNS or DHCP server. A portal-only host installed before
+         keeps its ifupdown network when run again. The portal string of a firewall is pasted (now, or later over SSH
          with `sudo portitor setup --join`): that adds the firewall to
          the portal's configuration. Log in to the portal as the GUI user, and
          then to each firewall there with its own users.
@@ -189,6 +193,9 @@ CONFIG_DB_DIR = Path("/var/lib/portitor-config")
 AGENT_TOKEN = ETC / "agent.token"
 GUI_USER = "portitor"
 GUI_PORT = 443
+# The manager's host (role web): portitor-manager has 443, the host's own
+# GUI (portitor-config) this port (dev/design-manager-host.md).
+MANAGER_CONFIG_PORT = 8444
 AGENT_LISTEN = "127.0.0.1:8443"
 # From before portitor-config: the agent-only firewall's LAN address until
 # its first deploy, removed now.
@@ -228,6 +235,12 @@ CHOICES = {cid: (role, cluster, f"{group}: {label}", text)
 def choice_of(role: str, cluster: bool) -> str:
     """The machine type's choice id of a role."""
     return "web_cluster" if role == "web" and cluster else role
+
+
+def config_port(a: dict) -> int:
+    """portitor-config's port: 443, but on the manager's host, where
+    portitor-manager has it."""
+    return MANAGER_CONFIG_PORT if a.get("role") == "web" else GUI_PORT
 
 
 def manager_cluster(a: dict) -> bool:
@@ -777,7 +790,7 @@ def web_config(*args: str) -> list[str]:
 def step_links(a: dict) -> None:
     # Only the LAN and the WAN stay up; the others are imported as they
     # are, so down.
-    keep = (a["lan"], a["wan"], a.get("mgmt", ""), a.get("ha_link", ""))
+    keep = (a["lan"], a["wan"], a.get("mgmt", ""), a.get("ha_link", ""), a.get("portal", ""))
     for n in nics():
         if n["name"] not in keep:
             run(["ip", "link", "set", n["name"], "down"], check=False, quiet=True)
@@ -892,7 +905,7 @@ def step_config(a: dict) -> None:
     proxies = f"[{web_from}]" if web_from else "[]"
     write(CONFIG_YAML, f"""# /etc/portitor/config.yaml - written by the first-boot setup.
 # portitor-config runs on the firewall; the ruleset lets the LAN reach it.
-bind: ":{GUI_PORT}"
+bind: ":{config_port(a)}"
 tls_cert: {WEB_CERT}
 tls_key: {WEB_KEY}
 jwt_secret: "{secrets.token_urlsafe(32)}"
@@ -908,8 +921,11 @@ db:
 
 
 def step_portal_config(a: dict) -> None:
-    """portitor-manager only: portitor-manager, its firewalls added with manager strings."""
-    step_cert(a)
+    """portitor-manager, its firewalls added with manager strings. The
+    manager's host shares portitor-config's certificate (step_config made
+    it); an old portal-only host (no portitor-config) makes it here."""
+    if not CONFIG_YAML.exists() or not WEB_CERT.exists():
+        step_cert(a)
     # What it needs to start; the firewalls, witness strings and users are
     # its configuration (data_dir, changed by portitor-manager's commands).
     write(WEB_YAML, f"""# /etc/portitor/manager.yaml - written by the first-boot setup.
@@ -944,10 +960,11 @@ def step_users(a: dict) -> None:
     run(["usermod", "-aG", "wireshark", CONSOLE_USER])
     if not a["password"]:
         return
-    # The portal has users of its own (each firewall has its own too).
+    # The portal has users of its own (each firewall has its own too); the
+    # manager's host has both, with the same password.
     if a["role"] == "web":
         run(web_config("createadmin", GUI_USER), stdin=a["password"] + "\n")
-    else:
+    if a["role"] != "web" or CONFIG_YAML.exists():
         run(config("createadmin", GUI_USER), stdin=a["password"] + "\n")
 
 
@@ -1096,17 +1113,35 @@ def route_from(a: dict) -> str:
     return "lan" if both and a.get("default_route") == "lan" else "wan"
 
 
+def manager_bootstrap_args(a: dict) -> list[str]:
+    """bootstrap's manager profile: portitor-manager's port opened, no WAN,
+    DHCP server or DNS; a cluster's manager has the users' LAN as its portal
+    LAN, its own LAN being the management network. One interface has the
+    default gateway."""
+    out = ["--manager-port", str(GUI_PORT)]
+    on_portal = bool(a.get("portal")) and a.get("gateway_on") == "portal"
+    if a.get("portal"):
+        out += ["--portal", a["portal"], "--portal-address", str(a.get("portal_address") or "dhcp"),
+                "--default-route", "portal" if on_portal else "lan"]
+    gw = a.get("portal_gateway") if on_portal else a["gateway"]
+    if gw:
+        out += ["--gateway", str(gw)]
+    return out
+
+
 def step_bootstrap(a: dict) -> None:
-    argv = config("bootstrap", "--lan", a["lan"], "--address", str(a["address"] or "dhcp"), "--gui-port", str(GUI_PORT))
-    if a.get("dhcp_range"):
+    argv = config("bootstrap", "--lan", a["lan"], "--address", str(a["address"] or "dhcp"), "--gui-port", str(config_port(a)))
+    if a["role"] == "web":
+        argv += manager_bootstrap_args(a)
+    elif a.get("dhcp_range"):
         argv += ["--dhcp-range", fmt_range(a["dhcp_range"])]
     if a["wan"]:
         argv += ["--wan", a["wan"]]
     if a["wan_address"]:
         argv += ["--wan-address", str(a["wan_address"])]
-    if a["gateway"]:
+    if a["gateway"] and a["role"] != "web":
         argv += ["--gateway", str(a["gateway"])]
-    if route_from(a) == "lan":
+    if route_from(a) == "lan" and a["role"] != "web":
         argv += ["--default-route", "lan"]
     # The firewall's own resolver is the agent's from here: these servers, or
     # (empty) the DHCP lease's, which it follows as the lease changes.
@@ -1131,10 +1166,23 @@ def step_bootstrap(a: dict) -> None:
 
 
 def step_web(a: dict) -> None:
-    """Starts the GUI: portitor-config on a firewall, portitor-manager (the
-    portal) on its own."""
-    unit, other = ("portitor-manager", "portitor-config") if a["role"] == "web" else ("portitor-config", "portitor-manager")
-    run(["systemctl", "disable", "--now", f"{other}.service"], check=False, quiet=True)
+    """Starts the GUI: portitor-config on a firewall; on the manager's host
+    portitor-manager too (an old portal-only host: portitor-manager alone)."""
+    if a["role"] != "web":
+        start_gui("portitor-config", GUI_PORT, "/api/version", stop="portitor-manager")
+        return
+    if CONFIG_YAML.exists():
+        start_gui("portitor-config", MANAGER_CONFIG_PORT, "/api/version")
+        start_gui("portitor-manager", GUI_PORT, "/")
+    else:
+        start_gui("portitor-manager", GUI_PORT, "/", stop="portitor-config")
+
+
+def start_gui(unit: str, port: int, path: str, stop: str = "") -> None:
+    """Enables and restarts unit and waits for it to answer on port; stops
+    the unit stop, which this host doesn't run."""
+    if stop:
+        run(["systemctl", "disable", "--now", f"{stop}.service"], check=False, quiet=True)
     run(["systemctl", "enable", f"{unit}.service"])
     run(["systemctl", "restart", f"{unit}.service"])
     ctx = ssl.create_default_context()
@@ -1142,8 +1190,7 @@ def step_web(a: dict) -> None:
     ctx.verify_mode = ssl.CERT_NONE
     for _ in range(30):
         try:
-            path = "/" if a["role"] == "web" else "/api/version"
-            urllib.request.urlopen(f"https://127.0.0.1:{GUI_PORT}{path}", context=ctx, timeout=10).close()
+            urllib.request.urlopen(f"https://127.0.0.1:{port}{path}", context=ctx, timeout=10).close()
             return
         except OSError:
             time.sleep(1)
@@ -1200,17 +1247,22 @@ STEPS = [
     ("Login screen", step_issue),
 ]
 
+# The manager's host: a firewall (agent and portitor-config, the manager
+# profile of bootstrap) with portitor-manager (dev/design-manager-host.md).
 WEB_STEPS = [
     ("Console password", step_console_password),
     ("Keyboard layout", step_keyboard),
-    ("Network", step_host_network),
+    ("Interfaces", step_links),
     ("DNS servers", step_dns),
     ("Time zone", step_timezone),
     ("Host name", step_hostname),
+    ("Database", step_database),
+    ("portitor-config configuration", step_config),
     ("portitor-manager configuration", step_portal_config),
     ("Users", step_users),
-    ("Disable portitor-agent", step_no_agent),
-    ("Start portitor-manager", step_web),
+    ("portitor-agent", step_agent),
+    ("Deploy the host's configuration", step_bootstrap),
+    ("Start portitor-config and portitor-manager", step_web),
     ("Login screen", step_issue),
 ]
 
@@ -1229,6 +1281,21 @@ RECONFIGURE_STEPS = [
     ("Login screen", step_issue),
 ]
 
+MANAGER_RECONFIGURE_STEPS = [
+    ("Console password", step_console_password),
+    ("Keyboard layout", step_keyboard),
+    ("DNS servers", step_dns),
+    ("Time zone", step_timezone),
+    ("Host name", step_hostname),
+    ("portitor-config configuration", step_config),
+    ("Users", step_users),
+    ("Deploy the host's configuration", step_bootstrap),
+    ("Restart portitor-config and portitor-manager", step_web),
+    ("Login screen", step_issue),
+]
+
+# A portal-only host installed before the manager's host ran the agent
+# (no portitor-config): ifupdown has its network.
 WEB_RECONFIGURE_STEPS = [
     ("Console password", step_console_password),
     ("Keyboard layout", step_keyboard),
@@ -1275,8 +1342,15 @@ SECONDARY_RECONFIGURE_STEPS = [
 
 # The agent role is the firewall's, with a portal string at the end.
 FIRST_STEPS = {"both": STEPS, "agent": STEPS, "web": WEB_STEPS, "primary": PRIMARY_STEPS, "secondary": SECONDARY_STEPS}
-RECONFIGURE = {"both": RECONFIGURE_STEPS, "agent": RECONFIGURE_STEPS, "web": WEB_RECONFIGURE_STEPS,
+RECONFIGURE = {"both": RECONFIGURE_STEPS, "agent": RECONFIGURE_STEPS, "web": MANAGER_RECONFIGURE_STEPS,
                "primary": RECONFIGURE_STEPS, "secondary": SECONDARY_RECONFIGURE_STEPS}
+
+
+def reconfigure_steps(role: str) -> list:
+    """The steps run again: an old portal-only host's are its own."""
+    if role == "web" and not CONFIG_YAML.exists():
+        return WEB_RECONFIGURE_STEPS
+    return RECONFIGURE[role]
 
 
 def read_answers() -> dict:
@@ -2519,7 +2593,7 @@ class ProgressPage(LogPage):
 
     def on_mount(self) -> None:
         self.log_to_me()
-        self.steps = RECONFIGURE[self.app.a["role"]] if self.app.reconfigure else FIRST_STEPS[self.app.a["role"]]
+        self.steps = reconfigure_steps(self.app.a["role"]) if self.app.reconfigure else FIRST_STEPS[self.app.a["role"]]
         self.run_from(0)
 
     @work(thread=True, exclusive=True)
