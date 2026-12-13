@@ -71,6 +71,9 @@ type Store struct {
 	// OnChange, when set, is told each new candidate (s.mu is held).
 	// Normalize's before is the candidate before the edit.
 	OnChange func(*Tree) error
+	// Saved, when set, is told each time candidate.json is written (s.mu
+	// is held: it must not block or call back into the store).
+	Saved func()
 	// Normalize, when set, fixes up the entries an edit changed (in the
 	// edited tree) or refuses the edit; Check reports what is wrong with a
 	// candidate beyond the schema, at a commit and its validate.
@@ -235,6 +238,9 @@ func (s *Store) save() error {
 	}
 	s.bad = nil
 	s.seen = StampOf(s.path())
+	if s.Saved != nil {
+		s.Saved()
+	}
 	return nil
 }
 

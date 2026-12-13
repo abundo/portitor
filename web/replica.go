@@ -77,7 +77,14 @@ type hostRole struct {
 	// wake: the primary said it committed (POST replicaNotifyPath); the
 	// replica copies at once instead of at the next replicaEvery.
 	wake chan struct{}
+	// notifyTimer: on a primary, the notice of a candidate change, sent
+	// notifyDebounce after the first change of a burst.
+	notifyTimer *time.Timer
 }
+
+// notifyDebounce gathers a burst of candidate edits into one notice, so the
+// secondary copies once.
+const notifyDebounce = time.Second
 
 // isReplica tells whether this portitor-config is read-only: an HA
 // secondary's (or a taken-over primary's), or one with a pair whose agent
@@ -387,7 +394,7 @@ func peerClient(what, fingerprint string, timeout time.Duration) (*http.Client, 
 }
 
 // notifyReplica tells the secondary's portitor-config that this primary
-// committed, so it copies the files at once rather than up to replicaEvery
+// committed or changed its candidate, so it copies the files at once rather than up to replicaEvery
 // later: that narrows, not closes, the window in which a lost primary takes
 // its last changes with it. It doesn't wait, and a failure is only logged:
 // the replica still copies at its interval; whether the copy came is the
@@ -425,7 +432,26 @@ func (s *Server) notifyReplica() {
 	}()
 }
 
-// handleReplicaNotify is the primary telling this replica it committed: the
+// candidateSaved is the store's Saved: the candidate changed, so the
+// secondary's copy of it is behind. It notifies the secondary notifyDebounce
+// later, once for every change in between. It never blocks (the store's lock
+// is held).
+func (s *Server) candidateSaved() {
+	r := &s.role
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if !s.serving.Load() || r.replica || r.notifyTimer != nil {
+		return
+	}
+	r.notifyTimer = time.AfterFunc(notifyDebounce, func() {
+		r.mu.Lock()
+		r.notifyTimer = nil
+		r.mu.Unlock()
+		s.notifyReplica()
+	})
+}
+
+// handleReplicaNotify is the primary telling this replica it committed or changed its candidate: the
 // pair's secret (from this host's agent) its key. It only wakes the copy.
 func (s *Server) handleReplicaNotify(c *echo.Context) error {
 	r := &s.role

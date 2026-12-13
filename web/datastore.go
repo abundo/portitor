@@ -77,6 +77,8 @@ func (s *Server) core() (*treeState, error) {
 		// The roles name the virtual firewalls: they follow a rename, and
 		// a new one gets its role. New entries get their ids.
 		t.store.OnChange = func(c *datastore.Tree) error { return s.rec.FollowChange(t.mapping, c) }
+		// The secondary copies the candidate too: tell it of each change.
+		t.store.Saved = s.candidateSaved
 		// A NIC is renamed by the rename-nic action alone.
 		t.store.Guard = s.nicGuard
 	})
