@@ -8,7 +8,7 @@
 // when the primary is lost (web/promote.go). On the primary's, it says so,
 // and warns while the secondary has not copied its configuration
 // (web/replication.go).
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
 import { api } from '@/api'
@@ -30,50 +30,60 @@ const ha = ref(null)
 const busy = ref(false)
 const force = ref(false)
 
-const label = computed(() => (ha.value?.stale ? 'Taken over' : 'Cluster secondary'))
-
-// On the primary: whether the secondary holds its configuration, asked every
-// 15 s (the replica's interval).
-const replication = ref(null)
+// The cluster's two hosts as badges, on either host's GUI: each one's role
+// and whether it is active or standby, from the deploy store's pair summary
+// (web/hasummary.go; global admins and viewers only, the others see the
+// roles alone). Green while all is well; orange while the secondary's copy
+// of the configuration is not current or a host is neither active nor
+// standby; red when a host's agent does not answer.
 const isPrimary = computed(() => auth.user?.ha_primary && !auth.user?.replica)
-const unprotected = computed(() => replication.value && !replication.value.replicated)
-const primaryTip = computed(() => {
-  const r = replication.value
-  if (!r || r.replicated)
-    return (
-      "This firewall is its cluster's primary: the cluster's configuration is changed here, and its secondary keeps a read-only copy" +
-      (r?.copied ? ` (copied ${clock(r.copied)})` : '')
-    )
-  let tip =
-    'The configuration runs, but the secondary has not copied it yet: losing this firewall now loses it.'
-  if (r.error) tip += ` The secondary's copy failed: ${r.error}`
-  else if (!r.reported)
-    tip += ' The secondary has not reported a copy: it may be unreachable or need an update.'
-  else tip += ` The secondary last reported ${clock(r.reported)}.`
-  return tip
-})
-let timer = null
-async function pollReplication() {
-  try {
-    replication.value = (await api.haStatus()).replication || null
-  } catch {
-    // The next poll tries again.
-  }
-}
-watch(
-  isPrimary,
-  (on) => {
-    clearInterval(timer)
-    timer = null
-    replication.value = null
-    if (on) {
-      pollReplication()
-      timer = setInterval(pollReplication, 15000)
-    }
-  },
-  { immediate: true },
+const inCluster = computed(() => isPrimary.value || auth.user?.replica)
+const pair = computed(() => deploy.status?.ha_pairs?.[0] || null)
+const configCheck = computed(() =>
+  pair.value?.checks?.find((c) => c.name === 'configuration' && c.status !== 'ok'),
 )
-onBeforeUnmount(() => clearInterval(timer))
+const badges = computed(() =>
+  ['Primary', 'Secondary'].map((role, i) => {
+    const h = pair.value?.hosts?.[i]
+    const local = (i === 0) === !!isPrimary.value
+    const b = {
+      role,
+      icon: i === 0 ? 'i-lucide-crown' : 'i-lucide-copy',
+      color: 'success',
+      label: role,
+      tip: [],
+    }
+    if (h) {
+      b.tip.push(`${h.name}${local ? ' (this host)' : ''}: the cluster's ${role.toLowerCase()}`)
+      if (!h.reachable) {
+        b.color = 'error'
+        b.icon = 'i-lucide-unplug'
+        b.label += ' · not answering'
+        b.tip.push('its agent does not answer')
+      } else {
+        b.label += ` · ${h.state}`
+        if (h.state !== 'active' && h.state !== 'standby') b.color = 'warning'
+        for (const c of h.checks || []) b.tip.push(c.message)
+      }
+    } else if (local) b.tip.push('This host')
+    if (i === 0)
+      b.tip.push(
+        "the cluster's configuration is changed here; the secondary keeps a read-only copy",
+      )
+    if (i === 1 && configCheck.value && b.color !== 'error') {
+      b.color = 'warning'
+      b.icon = 'i-lucide-triangle-alert'
+      b.label += ' · config not current'
+      b.tip.push(configCheck.value.message)
+    }
+    return { ...b, tip: b.tip.join('. ') }
+  }),
+)
+
+function badgeClick() {
+  if (auth.user?.replica) show()
+  else if (auth.isAdmin) router.push('/firewalls')
+}
 
 async function show() {
   try {
@@ -112,29 +122,15 @@ async function promote() {
 </script>
 
 <template>
-  <div v-if="isPrimary" class="flex items-center">
-    <UTooltip :text="primaryTip">
+  <div v-if="inCluster" class="flex items-center gap-2">
+    <UTooltip v-for="b in badges" :key="b.role" :text="b.tip">
       <UBadge
-        :color="unprotected ? 'warning' : 'primary'"
+        :color="b.color"
         variant="subtle"
-        :icon="unprotected ? 'i-lucide-triangle-alert' : 'i-lucide-crown'"
-        :label="unprotected ? 'Cluster primary · not copied' : 'Cluster primary'"
-        :class="auth.isAdmin ? 'cursor-pointer' : ''"
-        @click="auth.isAdmin && router.push('/firewalls')"
-      />
-    </UTooltip>
-  </div>
-  <div v-if="auth.user?.replica" class="flex items-center">
-    <UTooltip
-      text="This firewall's configuration is a read-only copy of its cluster primary's: change it there"
-    >
-      <UBadge
-        color="warning"
-        variant="subtle"
-        icon="i-lucide-copy"
-        :label="label"
-        class="cursor-pointer"
-        @click="show"
+        :icon="b.icon"
+        :label="b.label"
+        :class="auth.user?.replica || auth.isAdmin ? 'cursor-pointer' : ''"
+        @click="badgeClick"
       />
     </UTooltip>
     <UModal v-model:open="open" title="Cluster secondary" :dismissible="false" :ui="wideModal">
