@@ -507,7 +507,7 @@ before they reached the lab. It passes 300,000 runs. A restart waiting `V` rathe
 ### Phase 3 lab results
 
 Two Debian 13 VMs on Proxmox, kernel 6.12, softdog, on the VLANs of
-`docs/portitor-ha.drawio`, the witness on `.7`, WAN by DHCP, and a client pinging its
+`dev/diagrams/portitor-ha.drawio`, the witness on `.7`, WAN by DHCP, and a client pinging its
 gateway and the Internet through the pair every 100 ms.
 
 | Failure | Outage | Result |

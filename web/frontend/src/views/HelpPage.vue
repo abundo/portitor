@@ -5,7 +5,7 @@
 import { computed, nextTick, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Marked } from 'marked'
-import { docs } from '@/docs'
+import { docImages, docs } from '@/docs'
 import { BASE } from '@/utils/base'
 
 const route = useRoute()
@@ -52,6 +52,12 @@ const marked = new Marked({
           REPO + new URL(href, 'http://x/docs/').pathname.slice(1) + (href.match(/#.*/)?.[0] ?? '')
       }
       return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${text}</a>`
+    },
+    // An image of docs/ by its file name; a large one opens whole in a new tab.
+    image({ href, text }) {
+      const url = docImages[href.replace(/^(?:\.\/)?(?:\.\.\/docs\/)?/, '')]
+      if (!url) return esc(text)
+      return `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(url)}" alt="${esc(text)}" class="max-w-full h-auto my-4 rounded"></a>`
     },
   },
 })

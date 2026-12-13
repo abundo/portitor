@@ -20,3 +20,13 @@ export const docs = Object.entries(files)
     return { slug, title, markdown }
   })
   .sort((a, b) => (a.slug === FIRST ? -1 : b.slug === FIRST ? 1 : a.title.localeCompare(b.title)))
+
+// The docs' images (docs/*.svg), by file name: their URLs in the build.
+const images = import.meta.glob('../../../docs/*.svg', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+})
+export const docImages = Object.fromEntries(
+  Object.entries(images).map(([path, url]) => [path.split('/').pop(), url]),
+)

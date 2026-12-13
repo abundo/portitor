@@ -1,0 +1,194 @@
+# SPDX-FileCopyrightText: 2026 The Portitor contributors
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# A firewall cluster in production: physical devices.
+# Sketch: dev/diagrams/portitor-ha-production.drawio (page Physical).
+# Render: d2 --pad 40 docs/portitor-ha-production.d2 docs/portitor-ha-production.svg
+
+vars: {
+  d2-config: {
+    layout-engine: dagre
+    theme-id: 200 # dark mauve, overridden below
+    theme-overrides: {
+      N7: "#0b1426"
+    }
+    dark-theme-overrides: {
+      N7: "#0b1426"
+    }
+}
+}
+
+
+
+classes: {
+  fw: {
+    shape: circle
+    width: 130
+    height: 130
+    style: {
+      fill: "#0d1b2e"
+      stroke: "#22d3ee"
+      stroke-width: 3
+      shadow: true
+      font-color: "#e2e8f0"
+      font-size: 18
+      bold: true
+    }
+}
+  fwstandby: {
+    shape: circle
+    width: 130
+    height: 130
+    style: {
+      fill: "#0d1b2e"
+      stroke: "#64748b"
+      stroke-width: 3
+      font-color: "#94a3b8"
+      font-size: 18
+      bold: true
+    }
+}
+  box: {
+    style: {
+      fill: "#0b1220"
+      stroke: "#22c55e"
+      stroke-width: 2
+      border-radius: 12
+      font-color: "#e2e8f0"
+      font: mono
+    }
+}
+  spof: {
+    style: {
+      fill: "#0b1220"
+      stroke: "#ef4444"
+      stroke-width: 2
+      stroke-dash: 4
+      border-radius: 12
+      font-color: "#fca5a5"
+      font: mono
+    }
+}
+  mgr: {
+    style: {
+      fill: "#0b1220"
+      stroke: "#f59e0b"
+      stroke-width: 3
+      border-radius: 12
+      shadow: true
+      font-color: "#fde68a"
+      font-size: 16
+      bold: true
+    }
+}
+  link: {
+    style: {
+      stroke: "#22c55e"
+      stroke-width: 2
+      font-color: "#cbd5e1"
+      font: mono
+      font-size: 13
+    }
+}
+  idle: {
+    style: {
+      stroke: "#475569"
+      stroke-width: 2
+      stroke-dash: 5
+      font-color: "#94a3b8"
+      font: mono
+      font-size: 13
+    }
+}
+  ha: {
+    style: {
+      stroke: "#22d3ee"
+      stroke-width: 3
+      font-color: "#67e8f9"
+      font: mono
+      font-size: 13
+    }
+}
+  mgmt: {
+    style: {
+      stroke: "#f59e0b"
+      stroke-width: 2
+      font-color: "#fcd34d"
+      font: mono
+      font-size: 13
+    }
+}
+}
+
+# Laid out by hand on a grid, filled row by row: Internet to the LAN from
+# left to right, the hosts above and below, the MGMT switch and
+# portitor-manager, the witness, between them. "_n" are empty cells.
+# grid-rows first: D2 fills the grid along the first one given.
+grid-rows: 3
+grid-columns: 7
+horizontal-gap: 150
+vertical-gap: 130
+
+classes.blank: {label: ""; style: {opacity: 0}}
+
+# Row 1
+title: "Firewall cluster\nphysical devices" {
+  shape: text
+  style: {font-size: 24; bold: true; font-color: "#e2e8f0"}
+}
+_1: {class: blank}
+active: "fw-1\nactive" {class: fw}
+_2: {class: blank}
+_3: {class: blank}
+_4: {class: blank}
+_5: {class: blank}
+
+# Row 2
+internet: "Internet" {
+  shape: cloud
+  width: 150
+  style: {fill: "#0b1220"; stroke: "#38bdf8"; stroke-width: 2; font-color: "#e2e8f0"}
+}
+isp: "ISP switch *" {class: spof}
+_6: {class: blank}
+mgmtsw: "MGMT switch *" {class: spof}
+manager: "portitor-manager\nwitness, may be a VM" {class: mgr}
+lan: "LAN switch *" {class: spof}
+clients: "LAN clients\nDHCP" {class: box; width: 180}
+
+# Row 3
+_7: {class: blank}
+_8: {class: blank}
+standby: "fw-2\nstandby" {class: fwstandby}
+_9: {class: blank}
+_10: {class: blank}
+_11: {class: blank}
+legend: "" {
+  grid-rows: 4
+  grid-columns: 2
+  grid-gap: 10
+  horizontal-gap: 24
+  style: {fill: "#0b1220"; stroke: "#334155"; border-radius: 10}
+  k0: "cluster link" {shape: text; style: {font: mono; font-size: 13; font-color: "#67e8f9"}}
+  v0: "heartbeats, sync" {shape: text; style: {font-size: 13; font-color: "#cbd5e1"}}
+  k1: "MGMT" {shape: text; style: {font: mono; font-size: 13; font-color: "#fcd34d"}}
+  v1: "always up, witness votes" {shape: text; style: {font-size: 13; font-color: "#cbd5e1"}}
+  k2: "WAN, LAN" {shape: text; style: {font: mono; font-size: 13; font-color: "#86efac"}}
+  v2: "active host only (dashed: standby)" {shape: text; style: {font-size: 13; font-color: "#cbd5e1"}}
+  k3: "*" {shape: text; style: {font: mono; font-size: 13; font-color: "#fca5a5"}}
+  v3: "single point of failure" {shape: text; style: {font-size: 13; font-color: "#cbd5e1"}}
+}
+
+# Each NIC's name is at its device's end of the line (the arrowhead's label).
+internet -- isp: {class: link}
+isp -- active: "WAN" {class: link; target-arrowhead.label: ens18}
+isp -- standby: "WAN" {class: idle; target-arrowhead.label: ens18}
+# Drawn from fw-2 so its ens20 label sits left of the line, clear of ens21.
+standby -- active: "cluster link" {class: ha; source-arrowhead.label: ens20; target-arrowhead.label: ens20}
+active -- lan: "LAN" {class: link; source-arrowhead.label: ens19}
+standby -- lan: "LAN" {class: idle; source-arrowhead.label: ens19}
+lan -- clients: {class: link}
+active -- mgmtsw: "MGMT" {class: mgmt; source-arrowhead.label: ens21}
+standby -- mgmtsw: "MGMT" {class: mgmt; source-arrowhead.label: ens21}
+mgmtsw -- manager: "MGMT" {class: mgmt; target-arrowhead.label: ens21}
+manager -- lan: "LAN" {class: link; source-arrowhead.label: ens19}

@@ -31,6 +31,8 @@ active, see the [cluster runbook](cluster-runbook.md).
 
 ## What you need
 
+![A firewall cluster: two firewalls, their switches and portitor-manager as the witness](portitor-ha-production.svg)
+
 - **Two firewalls with the same interface names**, `ens18`, `ens19` and so on. The
   traffic interfaces (LAN, WAN, ...) are the same on both.
 - **Two more interfaces on each firewall:**
