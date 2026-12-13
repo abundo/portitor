@@ -719,7 +719,7 @@ func TestHandoverCarriesTheVote(t *testing.T) {
 	old := newTestHA(t, fwconfig.HAPrimary)
 	old.active = true
 	old.giveVote(4*time.Second, false)
-	old.handOver(t.Context(), "test")
+	old.handOver(t.Context(), "test", false)
 	if st := old.status(); st.VoteUntil != nil || st.State == agentapi.HAActive {
 		t.Errorf("old host: %+v", st)
 	}
@@ -731,7 +731,7 @@ func TestNoVoteAfterHandover(t *testing.T) {
 	old := newTestHA(t, fwconfig.HAPrimary)
 	old.active = true
 	old.giveVote(4*time.Second, false)
-	old.handOver(t.Context(), "test")
+	old.handOver(t.Context(), "test", false)
 	old.giveVote(4*time.Second, false)
 	if st := old.status(); st.VoteUntil != nil {
 		t.Errorf("took a vote: %+v", st)
@@ -788,6 +788,26 @@ func TestHandover(t *testing.T) {
 	h.tick(t.Context())
 	if h.status().State != agentapi.HAActive {
 		t.Error("closed again on the promise of the handover")
+	}
+}
+
+// A handover from a primary whose agent is stopping counts as losing it,
+// so preempt hands back once it is back; one by choice doesn't.
+func TestHandoverWhenStopping(t *testing.T) {
+	for _, stopping := range []bool{false, true} {
+		h := newTestHA(t, fwconfig.HASecondary)
+		h.answer(agentapi.HAHeartbeatRequest{Node: fwconfig.HAPrimary, Active: true, Term: 4})
+		h.tick(t.Context())
+		if err := h.takeHandover(agentapi.HAHeartbeatRequest{Node: fwconfig.HAPrimary, Term: 4, Stopping: stopping}); err != nil {
+			t.Fatal(err)
+		}
+		h.tick(t.Context())
+		h.mu.Lock()
+		lost, active := h.primaryLost, h.active
+		h.mu.Unlock()
+		if !active || lost != stopping {
+			t.Errorf("stopping %v: active %v, primaryLost %v", stopping, active, lost)
+		}
 	}
 }
 

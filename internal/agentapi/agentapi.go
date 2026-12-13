@@ -1693,6 +1693,10 @@ type HAHeartbeatRequest struct {
 	// VoteMS, on a handover: what is left of this host's vote, which it
 	// has given up and the peer takes over.
 	VoteMS int `json:"vote_ms,omitempty"`
+	// Stopping, on a handover: the sender's agent is stopping (a restart,
+	// an update, a reboot), not handing over by choice, so a secondary
+	// with preempt hands back once the primary is back.
+	Stopping bool `json:"stopping,omitempty"`
 	// Version is the sender's release.
 	Version string `json:"version,omitempty"`
 }

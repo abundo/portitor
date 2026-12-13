@@ -92,8 +92,10 @@ type haManager struct {
 	primaryBack time.Time
 	// monitored are the devices that count, by namespace.
 	monitored map[string][]string
-	// handover: the peer has closed and told this host to open.
-	handover bool
+	// handover: the peer has closed and told this host to open;
+	// handoverStopping: because its agent was stopping, which counts as
+	// losing it (primaryLost), not as a switchover.
+	handover, handoverStopping bool
 	// switching asks tick to hand over; stopping ends it.
 	switching, stopping bool
 	// wake gets tick to look at once; gateWake checks the gate at once.
@@ -237,8 +239,8 @@ func (h *haManager) tick(ctx context.Context) {
 	switch mv {
 	case haOpen:
 		h.term = max(h.term, h.peer.Term) + 1
-		h.active, h.handover = true, false
-		h.primaryLost, h.primaryBack = !h.facts(now).peerAlive(), time.Time{}
+		h.primaryLost, h.primaryBack = !h.facts(now).peerAlive() || h.handoverStopping, time.Time{}
+		h.active, h.handover, h.handoverStopping = true, false, false
 	case haClose:
 		// active stays true until the gate is closed.
 	default:
@@ -260,7 +262,7 @@ func (h *haManager) tick(ctx context.Context) {
 		if hand {
 			hctx, cancel := context.WithTimeout(ctx, haActionTimeout)
 			defer cancel()
-			h.handOver(hctx, reason)
+			h.handOver(hctx, reason, false)
 			return
 		}
 		h.wd.feed()
@@ -380,7 +382,7 @@ func (h *haManager) preemptSays(now time.Time) bool {
 // open on it while the peer holds the one it was given. A peer that can't
 // be told leaves the pair closed until the promise runs out, and then the
 // witness decides.
-func (h *haManager) handOver(ctx context.Context, why string) {
+func (h *haManager) handOver(ctx context.Context, why string, stopping bool) {
 	h.mu.Lock()
 	cfg := h.cfg
 	now := time.Now()
@@ -410,6 +412,7 @@ func (h *haManager) handOver(ctx context.Context, why string) {
 	if h.cfg != nil {
 		req = h.request()
 		req.VoteMS = int(left / time.Millisecond)
+		req.Stopping = stopping
 	}
 	h.mu.Unlock()
 	var err error
@@ -449,7 +452,7 @@ func (h *haManager) takeHandover(req agentapi.HAHeartbeatRequest) error {
 	h.heard(now, req.Node, req.Epoch, req.Term, false, req.Health)
 	h.held = now.Add(haPromise)
 	h.given, h.noVoteUntil = time.Time{}, time.Time{}
-	h.handover = true
+	h.handover, h.handoverStopping = true, req.Stopping
 	if req.VoteMS > 0 {
 		h.vote = now.Add(min(time.Duration(req.VoteMS)*time.Millisecond, haVoteMax))
 	}
@@ -493,7 +496,7 @@ func (h *haManager) shutdown() {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if alive {
-		h.handOver(ctx, "the agent is stopping")
+		h.handOver(ctx, "the agent is stopping", true)
 		return
 	}
 	h.closeGate(ctx, "the agent is stopping")
