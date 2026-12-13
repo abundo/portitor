@@ -122,10 +122,25 @@ async function loadOpenvpn() {
     openvpn.value = []
   }
 }
+// The IPsec SAs likewise, from each virtual firewall's charon.
+const ipsec = ref([])
+async function loadIpsec() {
+  try {
+    ipsec.value = (await api.agentIpsec()).instances ?? []
+  } catch {
+    ipsec.value = []
+  }
+}
 watch(st, loadOpenvpn, { immediate: true })
+watch(st, loadIpsec, { immediate: true })
+const ipsecSAs = computed(() =>
+  ipsec.value.filter((x) => x.instance === instances.current?.name).flatMap((x) => x.sas ?? []),
+)
 
 // The VPN interfaces: name, state and how many of their peers are connected.
 // An OpenVPN server knows only its connected clients, one row per protocol.
+// An IPsec tunnel (an xfrm device) is up while it has an established IKE SA;
+// a remote-access one counts its clients.
 const vpns = computed(() =>
   [
     ...(inst.value?.wireguard ?? []).map((w) => ({
@@ -142,6 +157,24 @@ const vpns = computed(() =>
         state: o.connected ? 'up' : 'down',
         count: `${o.clients?.length ?? 0} clients connected`,
       })),
+    ...ifaces.value
+      .filter((i) => i.kind === 'xfrm')
+      .map((i) => {
+        const up = ipsecSAs.value.filter(
+          (sa) => sa.interface === i.name && sa.state === 'ESTABLISHED',
+        )
+        const users = up.filter((sa) => sa.user).length
+        return {
+          key: i.name,
+          name: ifaceText(i.name),
+          state: up.length ? 'up' : 'down',
+          count: users
+            ? `${users} clients connected`
+            : up.length
+              ? 'established'
+              : 'not established',
+        }
+      }),
   ].sort((a, b) => a.key.localeCompare(b.key, undefined, { numeric: true })),
 )
 
@@ -373,6 +406,7 @@ const memPath = computed(() => usagePath('mem'))
               to="/wireguard"
             />
             <UButton size="sm" variant="outline" label="OpenVPN" to="/openvpn" />
+            <UButton size="sm" variant="outline" label="IPsec" to="/ipsec" />
           </div>
           <div v-if="!vpns.length" class="text-sm text-muted">
             No VPN interfaces in this virtual firewall.
