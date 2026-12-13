@@ -12,7 +12,6 @@ import { useLogPanel } from '@/composables/useLogPanel'
 import { openConsoleWindow } from '@/composables/useConsoleWindow'
 import { openCaptureWindow } from '@/composables/useCaptureWindow'
 import { confirmDiscard } from '@/composables/useFormGuard'
-import ConfirmBanner from '@/components/ConfirmBanner.vue'
 import ChangesBanner from '@/components/ChangesBanner.vue'
 import ReplicaBanner from '@/components/ReplicaBanner.vue'
 import FirewallSwitcher from '@/components/FirewallSwitcher.vue'
@@ -87,8 +86,7 @@ const userMenu = computed(() => [
     <USelect v-model="current" :items="instances.topItems" class="w-56" placeholder="none" />
   </div>
   <ReplicaBanner />
-  <ConfirmBanner />
-  <ChangesBanner v-if="!auth.replica" />
+  <ChangesBanner />
   <div class="ml-auto flex items-center gap-2">
     <UTooltip
       v-if="!auth.canEdit && !auth.replica"

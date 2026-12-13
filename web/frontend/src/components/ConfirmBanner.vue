@@ -2,6 +2,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 
 <script setup>
+// The pending commit's countdown and Roll back; its Confirm button takes the
+// Commit button's place (ChangesBanner).
 import { computed, onUnmounted, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { api } from '@/api'
@@ -21,19 +23,6 @@ const secondsLeft = computed(() => {
   if (!deploy.pending) return 0
   return Math.max(0, Math.round((new Date(deploy.pending.deadline).getTime() - now.value) / 1000))
 })
-
-async function confirm() {
-  busy.value = true
-  try {
-    await api.deployConfirm()
-    toast.add({ title: `Commit ${deploy.pending.generation} confirmed`, color: 'success' })
-  } catch (err) {
-    toast.add({ title: errMsg(err, 'Confirm failed'), color: 'error' })
-  } finally {
-    busy.value = false
-    deploy.refresh()
-  }
-}
 
 async function rollback() {
   busy.value = true
@@ -70,9 +59,6 @@ async function rollback() {
         :loading="busy"
         @click="rollback"
         ><span class="hidden lg:inline">Roll back</span></UButton
-      >
-      <UButton size="sm" color="warning" :loading="busy" icon="i-lucide-check" @click="confirm"
-        >Confirm</UButton
       >
     </template>
   </div>

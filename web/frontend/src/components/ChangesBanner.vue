@@ -10,6 +10,7 @@ import { errMsg } from '@/api/http'
 import { useDeployStore } from '@/stores/deploy'
 import { useAuthStore } from '@/stores/auth'
 import CommitNoteModal from '@/components/CommitNoteModal.vue'
+import ConfirmBanner from '@/components/ConfirmBanner.vue'
 
 const { ask } = useConfirm()
 
@@ -66,6 +67,21 @@ async function commit() {
   }
 }
 
+// Confirm keeps the pending commit; it takes the Commit button's place.
+const confirming = ref(false)
+async function confirm() {
+  confirming.value = true
+  try {
+    await api.deployConfirm()
+    toast.add({ title: `Commit ${deploy.pending.generation} confirmed`, color: 'success' })
+  } catch (err) {
+    toast.add({ title: errMsg(err, 'Confirm failed'), color: 'error' })
+  } finally {
+    confirming.value = false
+    deploy.refresh()
+  }
+}
+
 // Revert puts the configuration back to what the firewall runs; nothing is
 // applied.
 async function revert() {
@@ -93,7 +109,28 @@ async function revert() {
 
 <template>
   <div class="flex items-center gap-2">
-    <template v-if="changes?.changed">
+    <!-- First, so it stays in place; always there: with no changes, a commit applies the current config again. -->
+    <UButton
+      v-if="auth.canDeploy && !auth.replica && !deploy.pending"
+      size="sm"
+      color="info"
+      icon="i-lucide-rocket"
+      :loading="busy"
+      :disabled="blocked || reverting"
+      @click="commit"
+      >Commit</UButton
+    >
+    <UButton
+      v-else-if="auth.canDeploy && deploy.pending"
+      size="sm"
+      color="warning"
+      icon="i-lucide-check"
+      :loading="confirming"
+      @click="confirm"
+      >Confirm</UButton
+    >
+    <ConfirmBanner />
+    <template v-if="!auth.replica && changes?.changed">
       <UTooltip :text="detail">
         <span
           class="flex items-center gap-1 text-sm"
@@ -125,17 +162,6 @@ async function revert() {
         ><span class="hidden lg:inline">Revert</span></UButton
       >
     </template>
-    <!-- Always there: with no changes, a commit applies the current config again. -->
-    <UButton
-      v-if="auth.canDeploy"
-      size="sm"
-      color="info"
-      icon="i-lucide-rocket"
-      :loading="busy"
-      :disabled="blocked || reverting"
-      @click="commit"
-      >Commit</UButton
-    >
     <CommitNoteModal ref="noteModal" />
   </div>
 </template>
