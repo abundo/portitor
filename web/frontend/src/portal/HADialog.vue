@@ -242,10 +242,22 @@ async function remove() {
                 <tr v-for="(role, i) in roles" :key="role">
                   <td class="py-1 pr-2 capitalize">{{ role }}</td>
                   <td class="py-1 pr-2">
-                    <UInput v-model="access.ssh[i]" type="number" min="0" max="65535" class="w-28" />
+                    <UInput
+                      v-model="access.ssh[i]"
+                      type="number"
+                      min="0"
+                      max="65535"
+                      class="w-28"
+                    />
                   </td>
                   <td class="py-1 pr-2">
-                    <UInput v-model="access.snmp[i]" type="number" min="0" max="65535" class="w-28" />
+                    <UInput
+                      v-model="access.snmp[i]"
+                      type="number"
+                      min="0"
+                      max="65535"
+                      class="w-28"
+                    />
                   </td>
                 </tr>
               </tbody>
