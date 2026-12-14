@@ -129,7 +129,7 @@ func (m *systemManager) Start(ctx context.Context, req agentapi.SystemJobRequest
 			return fmt.Errorf("%s is missing; update with install.py once", m.installer)
 		}
 		return m.startUnit(ctx, updateUnit, "Portitor: install release "+req.Release,
-			"python3", m.installer, "--install", req.Release, "--yes", "--skip-self-update")
+			"python3", m.installer, "--install", req.Release, "--yes", "--skip-self-update", "--this-host")
 	}
 	return fmt.Errorf("unknown job %q", req.Job)
 }

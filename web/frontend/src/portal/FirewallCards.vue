@@ -109,6 +109,10 @@ function open(r) {
             <div class="text-xs text-muted">
               {{ r.kind === 'ha' ? 'Firewall cluster' : 'Firewall' }}
               <template v-if="r.version"> · {{ r.version }}</template>
+              <template v-if="r.this_host"> · this host</template>
+            </div>
+            <div v-if="r.behind && !r.error" class="text-xs text-warning">
+              Older than {{ r.behind }}: update it under Updates
             </div>
           </div>
           <UIcon

@@ -15,7 +15,10 @@ What it does today:
 - **The witness of firewall clusters.** It is the third vote that lets a cluster fail
   over by itself. See [Firewall clusters](cluster.md#the-witness).
 - **Updates.** `install.py` on the manager's machine updates every firewall it
-  manages, and then the manager itself.
+  manages, and then the manager itself. The manager's own host is listed among the
+  firewalls as *this host*; updated from its own GUI (Updates, or a maintenance
+  schedule), it updates portitor-manager with it and never the other firewalls. The
+  list says when it is older than a firewall it manages, with a button to its Updates.
 
 portitor-manager has its own users. Each firewall still asks for its own login when
 you open it, and its own users and roles apply there. If portitor-manager is down,

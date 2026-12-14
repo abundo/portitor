@@ -71,9 +71,14 @@ beside them. Each feature is the firewall's, configured on that host:
    much of the host. Marked by their description `cluster access <name>: ...`,
    replaced on each write; ports 0 remove them. Deleting the cluster from
    portitor-manager leaves them.
-5. **Updates of the manager**: portitor-manager's update offer after a cluster's
-   maintenance run; `install.py` updates portitor-manager with the agent on such a
-   host (it already installs both on role `both`).
+5. **Updates of the manager** (as built): no offer in portitor-manager. The
+   host updates itself as any firewall does, from its GUI's Updates or a
+   maintenance schedule: the agent's update job runs `install.py --this-host`,
+   which updates the agent, portitor-config and portitor-manager there and never
+   goes on to the firewalls portitor-manager lists (as `install.py` run there by
+   a person does). portitor-manager's list marks its own host (`this_host`, a
+   loopback URL) and the newest release another firewall runs when that is newer
+   (`behind`, `markThisHost`), with a button to the host's Updates.
 6. **Existing `web`-role installs** (as built): `portitor setup
    --convert-manager` on an ISO manager-only host, with the answers it was set
    up with (`setup.json`) and a new password for the host GUI's user

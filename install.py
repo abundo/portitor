@@ -1400,6 +1400,10 @@ def install_config(host: Host, binary: Path, deploy: Path, version: str, assume_
     verify_version(host, WEB_BIN, version)
 
 
+def unit_enabled(host: Host, unit: str) -> bool:
+    return host.run(f"systemctl is-enabled --quiet {unit}", check=False, mutate=False).returncode == 0
+
+
 def agent_enabled(host: Host) -> bool:
     """True when host runs the agent: the ISO's portitor-manager alone has it
     installed but disabled."""
@@ -1491,7 +1495,26 @@ def wait_for_ha_peer(host: Host, timeout: float = 60) -> None:
          f"see `portitor show cluster` there")
 
 
+def this_host_plan(args: argparse.Namespace) -> Plan:
+    """What runs on this host alone: the agent (with portitor-config), and
+    portitor-manager where it runs beside them (the manager's host,
+    dev/design-manager-host.md). The agent's update job passes --this-host, so
+    an update from the manager host's GUI never goes on to the firewalls
+    portitor-manager lists, as install.py run there by a person does."""
+    here = Host("localhost", args.ssh_user, args.dry_run)
+    agents = [here] if Path(AGENT_BIN).exists() else []
+    web = None
+    if (Path(WEB_CONFIG).exists() or Path(OLD_WEB_CONFIG).exists()) and unit_enabled(here, WEB_UNIT):
+        web = Host("localhost", args.ssh_user, args.dry_run)
+    if not web and not agents:
+        raise InstallError("Portitor is not installed on this host")
+    agents, note, paired = order_agents(agents)
+    return Plan(web=web, agents=agents, agent_order_note=note, ha_agents=paired)
+
+
 def make_plan(args: argparse.Namespace) -> Plan:
+    if getattr(args, "this_host", False):
+        return this_host_plan(args)
     web_host: str | None = args.web
     agent_hosts: list[str] = [h for arg in args.agent or [] for h in arg.split(",") if h]
     if args.agent and not agent_hosts:
@@ -2376,6 +2399,9 @@ Environment:
                       help="portitor-agent on HOST (default this host); repeat it, or separate hosts "
                            "by commas, for several (one at a time, HA secondaries first)")
     what.add_argument("--no-agent", action="store_true", help="never install or update the agent")
+    what.add_argument("--this-host", action="store_true",
+                      help="only what runs on this host, never the firewalls portitor-manager lists "
+                           "(the agent's updates from the GUI)")
     what.add_argument("--config", action="store_true",
                       help=argparse.SUPPRESS)  # portitor-config goes with every agent now
     what.add_argument("--ssh-user", default=os.environ.get("SSH_USER", SSH_USER_DEFAULT),
@@ -2406,6 +2432,8 @@ def main(argv: list[str] | None = None) -> int:
         log_stream = sys.stderr
     if args.no_agent and args.agent is not None:
         raise InstallError("--agent and --no-agent exclude each other")
+    if args.this_host and (args.web is not None or args.agent is not None or args.no_agent):
+        raise InstallError("--this-host excludes --manager, --agent and --no-agent")
     if args.skip_build and not args.source:
         raise InstallError("--skip-build needs --source")
     if args.source and args.local:

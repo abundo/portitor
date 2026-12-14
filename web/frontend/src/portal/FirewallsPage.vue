@@ -39,11 +39,18 @@ function stateText(r) {
     const pair = r.connected ? 'clustered' : 'not clustered'
     return r.error ? `${pair}; ${r.active}: ${r.error}` : `${pair}; served by the ${r.active}`
   }
-  return r.error || 'answers'
+  if (r.error) return r.error
+  if (r.behind) return `older than ${r.behind}: update it under Updates`
+  return 'answers'
 }
 
 const columns = computed(() => [
-  { field: 'name', headerName: 'Name', minWidth: 140 },
+  {
+    field: 'name',
+    headerName: 'Name',
+    minWidth: 140,
+    valueFormatter: (p) => (p.data.this_host ? `${p.value} (this host)` : p.value),
+  },
   {
     field: 'kind',
     headerName: 'Kind',
@@ -56,6 +63,7 @@ const columns = computed(() => [
     minWidth: 200,
     valueGetter: (p) => stateText(p.data),
     cellClassRules: {
+      'text-warning': (p) => !p.data.error && !!p.data.behind,
       'text-error': (p) =>
         !!p.data.error || (p.data.kind === 'ha' && p.data.hosts?.length === 2 && !p.data.connected),
     },
@@ -97,6 +105,10 @@ async function created(name) {
 function openFirewall(row) {
   openTab(row.name, row.path)
 }
+// The manager's own host is updated from its own GUI, like any firewall.
+function openUpdates(row) {
+  openTab(row.name, `${row.path}updates`)
+}
 </script>
 
 <template>
@@ -123,7 +135,7 @@ function openFirewall(row) {
       edit
       state-key="portal-firewalls"
       empty-text="No firewalls yet. Add one."
-      :actions-width="80"
+      :actions-width="116"
       @edit="edit"
     >
       <template #row-actions="{ row }">
@@ -135,6 +147,16 @@ function openFirewall(row) {
           :title="`Open ${row.name}'s GUI`"
           aria-label="Open"
           @click="openFirewall(row)"
+        />
+        <UButton
+          v-if="row.behind && !row.error"
+          size="sm"
+          variant="soft"
+          color="warning"
+          icon="i-lucide-download"
+          :title="`${row.name} is older than ${row.behind}: open its Updates`"
+          aria-label="Updates"
+          @click="openUpdates(row)"
         />
       </template>
     </DataGrid>

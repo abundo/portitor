@@ -14,6 +14,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/netip"
 	"net/url"
 	"os"
 	"slices"
@@ -615,6 +616,11 @@ type portalStatus struct {
 	Path        string `json:"path"`
 	Version     string `json:"version,omitempty"`
 	Error       string `json:"error,omitempty"`
+	// ThisHost: the manager's own host (dev/design-manager-host.md), at a
+	// loopback URL; Behind: the newest release another firewall runs, when
+	// it is newer than this host's.
+	ThisHost bool   `json:"this_host,omitempty"`
+	Behind   string `json:"behind,omitempty"`
 	// An HA firewall's: whether the portal is to be its witness, its
 	// hosts, the one it is served from, and whether they are a pair.
 	Witness   bool         `json:"witness,omitempty"`
@@ -710,7 +716,61 @@ func (p *Portal) statuses(ctx context.Context) []portalStatus {
 	for j := range has {
 		p.settleHA(&out[len(fws)+j])
 	}
+	markThisHost(out)
 	return out
+}
+
+// markThisHost marks the manager's own host in the list and, when another
+// firewall or cluster host runs a newer release, that release: its host is
+// updated from its own GUI (Updates), never by portitor-manager. Pure.
+func markThisHost(out []portalStatus) {
+	newest, newestV := "", [3]int{}
+	consider := func(v string) {
+		if r, ok := releaseOf(v); ok && (newest == "" || slices.Compare(r[:], newestV[:]) > 0) {
+			newest, newestV = v, r
+		}
+	}
+	self := -1
+	for i := range out {
+		if out[i].Kind == "firewall" && loopbackURL(out[i].URL) {
+			out[i].ThisHost = true
+			self = i
+			continue
+		}
+		consider(out[i].Version)
+		for _, h := range out[i].Hosts {
+			consider(h.Version)
+		}
+	}
+	if self < 0 || newest == "" {
+		return
+	}
+	if mine, ok := releaseOf(out[self].Version); ok && slices.Compare(mine[:], newestV[:]) < 0 {
+		out[self].Behind = newest
+	}
+}
+
+// releaseOf reads the release of a version, "1.4.2" of "v1.4.2" or of a
+// build's "1.4.2-54-g7ae49c0-dirty".
+func releaseOf(s string) ([3]int, bool) {
+	s = strings.TrimPrefix(strings.TrimSpace(s), "v")
+	if i := strings.IndexAny(s, "-+"); i >= 0 {
+		s = s[:i]
+	}
+	return parseVersion(s)
+}
+
+// loopbackURL: a URL whose host is a loopback address or localhost.
+func loopbackURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if u.Hostname() == "localhost" {
+		return true
+	}
+	a, err := netip.ParseAddr(u.Hostname())
+	return err == nil && a.IsLoopback()
 }
 
 // settleHA picks the host an HA firewall is served from (the one that

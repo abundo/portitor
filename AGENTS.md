@@ -1024,7 +1024,9 @@ the certificate portitor-config serves, chosen under Settings
   Portitor update run as transient systemd units (`systemd-run`), never as children
   of the agent, because the update restarts the agent. The release tag is checked
   against a regex before it becomes an argument to `install.py`. `install.py
-  --list --json` is the interface between agent and installer; keep its fields stable.
+  --list --json` and `--install <tag> --this-host` are the interface between agent and
+  installer; keep its fields stable (`--this-host`: the host's own programs alone, never
+  the firewalls a manager's host lists).
   An update installs the Debian packages in `install.py`'s `AGENT_PACKAGES` that are
   missing (masking their distribution units first); a release that needs a new
   package adds it there and to `iso/packages.txt` (the ISO installs from its own
