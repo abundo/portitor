@@ -99,7 +99,7 @@ from typing import Sequence
 
 # Bump when the installer itself changes, so a release's copy can tell
 # whether it is newer than the one running.
-INSTALLER_VERSION = 15
+INSTALLER_VERSION = 16
 INSTALLER_FILENAME = "install.py"
 # Where the agent host keeps a copy, for updates from the GUI.
 INSTALLER_DEST = "/usr/lib/portitor/install.py"
@@ -1502,7 +1502,8 @@ def this_host_plan(args: argparse.Namespace) -> Plan:
     an update from the manager host's GUI never goes on to the firewalls
     portitor-manager lists, as install.py run there by a person does."""
     here = Host("localhost", args.ssh_user, args.dry_run)
-    agents = [here] if Path(AGENT_BIN).exists() else []
+    # An ISO manager-only host's agent is installed but disabled: left alone.
+    agents = [here] if Path(AGENT_BIN).exists() and agent_enabled(here) else []
     web = None
     if (Path(WEB_CONFIG).exists() or Path(OLD_WEB_CONFIG).exists()) and unit_enabled(here, WEB_UNIT):
         web = Host("localhost", args.ssh_user, args.dry_run)
@@ -2177,6 +2178,11 @@ def run_release_installer(rel: Release, root: Path, work: Path) -> int | None:
     payload = bundled.read_bytes() if bundled.is_file() else b""
     current = Path(__file__).resolve().read_bytes()
     if not looks_like_installer(payload) or payload == current:
+        return None
+    if "--this-host" in sys.argv[1:] and b"--this-host" not in payload:
+        # Its installer would refuse the option, or, without it, go on to the
+        # firewalls portitor-manager lists.
+        log(f"==> {rel.tag}'s {INSTALLER_FILENAME} has no --this-host; installing with this copy")
         return None
     if installer_version_of(current) > installer_version_of(payload):
         log(f"==> This {INSTALLER_FILENAME} is newer than {rel.tag}'s; installing with this copy")
