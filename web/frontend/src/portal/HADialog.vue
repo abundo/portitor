@@ -6,12 +6,16 @@
 // its hosts is primary now. Its name, description and whether the portal is
 // to be the pair's witness; edited, its two hosts as they answer, each added
 // (HAHostDialog) or removed, and Delete. Adding the second host pairs them.
+// Access from the LAN writes NAT rules into the manager's own host, so its
+// LAN reaches both hosts by SSH and SNMP on ports of its address
+// (web/portalaccess.go).
 import { computed, reactive, ref, watch } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import { confirmDiscard, useFormGuard } from '@/composables/useFormGuard'
 import { useConfirm } from '@/composables/useConfirm'
 import { inlineField, wideModal } from '@/utils/form'
 import HAHostDialog from './HAHostDialog.vue'
+import InfoTip from '@/components/InfoTip.vue'
 import { portal } from './api'
 
 const open = defineModel('open', { type: Boolean, default: false })
@@ -26,6 +30,10 @@ const busy = ref(false)
 const isNew = computed(() => !props.row)
 const guard = useFormGuard(form, open)
 const hostOpen = ref(false)
+// Ports on the manager's LAN address: the primary's and the secondary's.
+const access = reactive({ ssh: [2201, 2202], snmp: [16101, 16102] })
+const accessBusy = ref(false)
+const accessRules = ref([])
 const hostRole = ref('primary')
 
 watch(open, (o) => {
@@ -61,6 +69,22 @@ async function save() {
     toast.add({ title: 'Not saved', description: e.message, color: 'error' })
   } finally {
     busy.value = false
+  }
+}
+
+async function writeAccess() {
+  accessBusy.value = true
+  try {
+    const ports = { ssh: access.ssh.map(Number), snmp: access.snmp.map(Number) }
+    accessRules.value = (await portal.clusterAccess(props.row.name, ports)).rules || []
+    toast.add({
+      title: accessRules.value.length ? 'Access written and committed' : 'Access removed',
+      color: 'success',
+    })
+  } catch (e) {
+    toast.add({ title: 'Access not written', description: e.message, color: 'error' })
+  } finally {
+    accessBusy.value = false
   }
 }
 
@@ -197,6 +221,44 @@ async function remove() {
                 : 'Remove one of them and add it again: portitor-manager sets up the cluster when the second is added.'
             "
           />
+          <template v-if="row.hosts?.length === 2">
+            <div class="flex items-center gap-1 pt-2 text-sm font-semibold">
+              Access from the LAN
+              <InfoTip
+                text="Users on this portitor-manager's LAN reach each firewall by SSH and SNMP on these ports of its LAN address. The rules are written into this host's own configuration and committed; writing again replaces them.
+- 0: no port for that one
+- all 0: removes the rules"
+              />
+            </div>
+            <table class="text-sm">
+              <thead>
+                <tr class="text-left text-muted">
+                  <th class="py-1 pr-2 font-medium" />
+                  <th class="py-1 pr-2 font-medium">SSH</th>
+                  <th class="py-1 pr-2 font-medium">SNMP</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="(role, i) in roles" :key="role">
+                  <td class="py-1 pr-2 capitalize">{{ role }}</td>
+                  <td class="py-1 pr-2">
+                    <UInput v-model="access.ssh[i]" type="number" min="0" max="65535" class="w-28" />
+                  </td>
+                  <td class="py-1 pr-2">
+                    <UInput v-model="access.snmp[i]" type="number" min="0" max="65535" class="w-28" />
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="flex items-center gap-2">
+              <UButton size="sm" icon="i-lucide-network" :loading="accessBusy" @click="writeAccess">
+                Write rules
+              </UButton>
+              <span v-if="accessRules.length" class="text-xs text-muted">
+                {{ accessRules.map((r) => `${r.host} ${r.service}: ${r.port}`).join(', ') }}
+              </span>
+            </div>
+          </template>
         </template>
       </form>
     </template>

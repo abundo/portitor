@@ -38,6 +38,12 @@ machine's host name. There you configure the machine itself: its interfaces,
 rules, SNMP, certificates and updates. Users on the second interface reach
 portitor-manager alone.
 
+A manager installed from the ISO before this release runs portitor-manager alone.
+After updating it, make it a firewall too from its console with
+`sudo portitor setup --convert-manager`. It keeps its addresses and certificate,
+and asks for a password for its own GUI's user `portitor`. Run it from the console,
+not over SSH: the network is handed over while it runs.
+
 ## Certificate
 
 portitor-manager starts with a self-signed certificate, so browsers warn. To use
@@ -94,6 +100,26 @@ On the manager's machine, run `sudo portitor setup --join` and paste it.
 *Admin → Firewalls*, *Add firewall cluster*: give the cluster a name, then *Add* its primary
 and its secondary as above. When both are added, portitor-manager sets up the cluster
 and becomes its witness. See [Setting up a cluster](cluster.md#setting-up-a-cluster).
+
+## Reaching a cluster's firewalls from the LAN
+
+A firewall cluster's hosts are on the management network. To let the users on
+portitor-manager's LAN reach each of them by SSH and SNMP, open the cluster under
+*Admin → Firewalls* and use *Access from the LAN*. It maps ports of
+portitor-manager's LAN address to each firewall:
+
+| | SSH | SNMP |
+|---|---|---|
+| primary | 2201 | 16101 |
+| secondary | 2202 | 16102 |
+
+For example `ssh -p 2202 portitor@<manager address>` reaches the secondary. Change
+the ports there (for a second cluster, other ones), or set them all to 0 to remove
+the access. *Write rules* adds NAT rules to this machine's own configuration and
+commits them; you see them in its GUI under NAT. Writing again replaces them.
+
+From the console: `sudo -u portitor portitor-manager cluster-access <cluster>`,
+with `--ssh` and `--snmp` for other ports.
 
 ## The cluster witness page
 

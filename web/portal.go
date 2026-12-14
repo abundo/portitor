@@ -55,6 +55,9 @@ type PortalConfig struct {
 	// while it is there: on the manager's host, the certificate portitor-config
 	// has chosen under Settings (its data directory's tls-certificate.pem).
 	TLSFollow string `yaml:"tls_follow"`
+	// HostConfig is portitor-config's config.yaml on the manager's host,
+	// which cluster access writes NAT rules into (portalaccess.go).
+	HostConfig string `yaml:"host_config"`
 	// DataDir holds portal.json (the configuration) and the session key.
 	DataDir string `yaml:"data_dir"`
 	// SSHListen serves the configuration's CLI and NETCONF over SSH to the
@@ -560,6 +563,7 @@ func (p *Portal) Handler() http.Handler {
 	mux.HandleFunc("PUT /portal/v1/ha/{name}", p.authed(p.handlePutHA))
 	mux.HandleFunc("DELETE /portal/v1/ha/{name}", p.authed(p.handleDeleteHA))
 	mux.HandleFunc("POST /portal/v1/ha/{name}/{role}", p.authed(p.handleHAHost))
+	mux.HandleFunc("POST /portal/v1/ha/{name}/access", p.authed(p.handleClusterAccess))
 	mux.HandleFunc("DELETE /portal/v1/ha/{name}/{role}", p.authed(p.handleRemoveHAHost))
 	mux.HandleFunc("GET /portal/v1/version", p.handleVersion)
 	mux.HandleFunc("GET /portal/v1/witness", p.authed(p.handleWitnesses))

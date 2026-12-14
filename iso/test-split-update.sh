@@ -158,8 +158,8 @@ elif action == "deploy":
 EOF
 put web build/vm-sup-web/gui.py /root/gui.py >/dev/null
 gui() { guest web python3 /root/gui.py "$1" "$PASSWORD" "${@:2}"; }
-# Every instance's interfaces, from /api/config.
-names() { python3 -c 'import json, sys; print(sorted(i["name"] for x in json.load(sys.stdin) for i in x.get("interface", [])))'; }
+# The host's and every instance's interfaces, from /api/config.
+names_after() { python3 -c 'import json, sys; s = sys.stdin.read(); d = json.JSONDecoder(); a, n = d.raw_decode(s.lstrip()); b = d.raw_decode(s.lstrip()[n:].lstrip())[0]; t = [a, b]; print(sorted([i["name"] for i in t[0]] + [i["name"] for x in t[1] for i in x.get("interface", [])]))'; }
 
 log "Joining the firewall ($from)"
 shown=$(guest fw portitor-setup --show-join) || shown=
@@ -167,7 +167,9 @@ join=$(grep -o 'portitor-portal:[A-Za-z0-9_-]*' <<<"$shown") ||
 	{ echo "no portal string from portitor-setup --show-join on fw" >&2; exit 1; }
 check web "portitor-setup --join" portitor-setup --join "$join"
 before=https://127.0.0.1/fw/fw
-ifaces_before=$(gui "$before" get /api/config/candidate/instance | names) || fail "interfaces before the update"
+# From 1.1.0 the host's interfaces are the top level's (before, its instance's).
+ifaces_before=$({ gui "$before" get /api/config/candidate/interface 2>/dev/null || echo '[]'; echo; gui "$before" get /api/config/candidate/instance; } | names_after) ||
+	fail "interfaces before the update"
 check web "deploy ($from)" python3 /root/gui.py "$before" "$PASSWORD" deploy
 ((failed == 0)) || { log "FAILED before the update (logs in build/vm-sup-*/)"; exit 1; }
 
@@ -224,7 +226,6 @@ check web "the portal lists the firewall" sh -c "runuser -u portitor -- portitor
 check fw "the data directory has its layout" test -s /var/lib/portitor-config/layout.json
 portal=https://127.0.0.1/fw/fw
 # Since 1.1.0 the host's interfaces are the top level's.
-names_after() { python3 -c 'import json, sys; s = sys.stdin.read(); d = json.JSONDecoder(); a, n = d.raw_decode(s.lstrip()); b = d.raw_decode(s.lstrip()[n:].lstrip())[0]; t = [a, b]; print(sorted([i["name"] for i in t[0]] + [i["name"] for x in t[1] for i in x.get("interface", [])]))'; }
 if ifaces_after=$({ gui "$portal" get /api/config/candidate/interface; echo; gui "$portal" get /api/config/candidate/instance || echo '[]'; } | names_after) && [[ $ifaces_after == "$ifaces_before" ]]; then
 	echo "ok    interfaces kept through the portal: $ifaces_after"
 else
@@ -232,6 +233,19 @@ else
 fi
 check web "portitor-config reaches its agent" python3 /root/gui.py "$portal" "$PASSWORD" get /api/agent/status
 check web "deploy ($to)" python3 /root/gui.py "$portal" "$PASSWORD" deploy
+
+# A manager-only host from before becomes the manager's host
+# (dev/design-manager-host.md, part 6): install.py updated its idle agent,
+# portitor-setup --convert-manager hands its network to it, keeping its address.
+log "Converting the manager ($to)"
+check web "the idle agent updated" sh -c '[ "$(portitor-agent --version)" = "$(portitor-manager --version | sed s/portitor-manager/portitor-agent/)" ]'
+check web "portitor-setup --convert-manager" sh -c "printf '%s\\n%s\\n' '$PASSWORD' '$PASSWORD' | portitor-setup --convert-manager"
+check web "portitor-agent running" systemctl is-active --quiet portitor-agent.service
+check web "nftables firewall table loaded" nft list table inet firewall
+check web "address kept" sh -c "ip -o addr show | grep -qF ' 192.168.1.10/'"
+check web "no ifupdown stanza left" sh -c "! grep -q 'inet static\\|inet dhcp' /etc/network/interfaces"
+check web "portitor-manager lists this host" grep -q 'https://127.0.0.1:8444' /var/lib/portitor-manager/portal.json
+check web "the firewall still reached through the portal" python3 /root/gui.py "$portal" "$PASSWORD" get /api/agent/status
 
 if ((failed)); then
 	log "FAILED (logs in build/vm-sup-fw/ and build/vm-sup-web/)"

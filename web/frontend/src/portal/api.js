@@ -71,6 +71,7 @@ export const portal = {
   deleteHA: (name) => call('DELETE', `ha/${enc(name)}`),
   addHAHost: (name, role, req) => call('POST', `ha/${enc(name)}/${role}`, req),
   removeHAHost: (name, role) => call('DELETE', `ha/${enc(name)}/${role}`),
+  clusterAccess: (name, ports) => call('POST', `ha/${enc(name)}/access`, ports),
   witnesses: () => call('GET', 'witness'),
   addWitness: (string) => call('POST', 'witness', { string }),
   deleteWitness: (pair) => call('DELETE', `witness/${enc(pair)}`),

@@ -217,6 +217,33 @@ until witnessed fw1; do
 done
 ok "fw1 active, fw2 standby, fw1 holding the witness's vote"
 
+# Cluster access (dev/design-manager-host.md, part 4): the cluster in
+# portitor-manager's list, then its access rules written; from the cluster's
+# LAN, ports 2201 and 2202 of the manager's LAN address reach each firewall's
+# SSH on the management network.
+log "Cluster access through the manager"
+fp1=$(pconfig fw1 fingerprint) && fp2=$(pconfig fw2 fingerprint) || die "no fingerprints of the firewalls"
+printf '%s\n' configure "set cluster lab witness false" \
+	"set cluster lab primary url https://10.9.0.1:443" "set cluster lab primary fingerprint $fp1" \
+	"set cluster lab secondary url https://10.9.0.2:443" "set cluster lab secondary fingerprint $fp2" \
+	"commit now" >build/vm-mgr/cluster.cli
+guest mgr --put build/vm-mgr/cluster.cli /root/cluster.cli
+guest mgr sh -c 'runuser -u portitor -- portitor-manager -f /etc/portitor/manager.yaml cli </root/cluster.cli' >/dev/null &&
+	ok "mgr: the cluster added" || fail "mgr: the cluster not added"
+if guest mgr runuser -u portitor -- portitor-manager -f /etc/portitor/manager.yaml cluster-access lab; then
+	ok "mgr: cluster access written"
+else
+	fail "mgr: cluster-access failed"
+fi
+guest mgr sh -c "nft list table inet firewall | grep -q 'dnat'" && ok "mgr: DNAT rules loaded" || fail "mgr: no DNAT rules"
+for port in 2201 2202; do
+	if guest fw1 timeout 10 bash -c "exec 3<>/dev/tcp/192.168.1.10/$port && head -c 4 <&3" | grep -q '^SSH-'; then
+		ok "fw1: SSH banner through the manager's port $port"
+	else
+		fail "fw1: no SSH banner through the manager's port $port"
+	fi
+done
+
 # --- samples of the gates ----------------------------------------------------
 SAMPLER='while :; do n=$(nft list table netdev portitor_gate 2>/dev/null | grep -c "policy accept"); echo "$(date +%s.%N) $n"; sync /root/gate-samples; sleep 0.1; done'
 sample_start() {

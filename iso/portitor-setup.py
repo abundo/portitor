@@ -125,6 +125,7 @@ from __future__ import annotations
 import argparse
 import base64
 import functools
+import getpass
 import ipaddress
 import json
 import os
@@ -897,7 +898,8 @@ def step_config(a: dict) -> None:
     """portitor-config: the firewall's configuration and its GUI on port 443
     (its unit may bind it). Run again, a new certificate only for a new LAN
     address."""
-    if not a.get("reconfigure") or a.get("new_cert") or not WEB_CERT.exists():
+    # A converted manager keeps the certificate its users' browsers know.
+    if not (a.get("reconfigure") or a.get("convert")) or a.get("new_cert") or not WEB_CERT.exists():
         step_cert(a)
     # An HA host's portitor-manager is on the management network (its agent accepts
     # only that network), so that is what it trusts to pass the browser's address.
@@ -927,14 +929,16 @@ def step_portal_config(a: dict) -> None:
     """portitor-manager, its firewalls added with manager strings. The
     manager's host shares portitor-config's certificate (step_config made
     it); an old portal-only host (no portitor-config) makes it here."""
-    if not CONFIG_YAML.exists() or not WEB_CERT.exists():
+    if not hosts_firewall(a) or not WEB_CERT.exists():
         step_cert(a)
     # The manager's host: the certificate chosen under Settings in its own
     # GUI (portitor-config keeps it there), tls_cert while none is.
     follow = ""
-    if CONFIG_YAML.exists():
+    if hosts_firewall(a):
         follow = ("# The certificate chosen under Settings in this host's GUI, while there is one.\n"
-                  f"tls_follow: {CONFIG_DB_DIR}/tls-certificate.pem\n")
+                  f"tls_follow: {CONFIG_DB_DIR}/tls-certificate.pem\n"
+                  "# This host's own configuration, which cluster access writes NAT rules into.\n"
+                  f"host_config: {CONFIG_YAML}\n")
     # What it needs to start; the firewalls, witness strings and users are
     # its configuration (data_dir, changed by portitor-manager's commands).
     write(WEB_YAML, f"""# /etc/portitor/manager.yaml - written by the first-boot setup.
@@ -973,7 +977,7 @@ def step_users(a: dict) -> None:
     # manager's host has both, with the same password.
     if a["role"] == "web":
         run(web_config("createadmin", GUI_USER), stdin=a["password"] + "\n")
-    if a["role"] != "web" or CONFIG_YAML.exists():
+    if a["role"] != "web" or hosts_firewall(a):
         run(config("createadmin", GUI_USER), stdin=a["password"] + "\n")
 
 
@@ -1113,7 +1117,7 @@ def join(a: dict, text: str) -> bool:
     say("==> Serve the firewall's GUI")
     try:
         d = decode_portal(text)
-        if CONFIG_YAML.exists() and d["name"] == socket.gethostname().split(".", 1)[0]:
+        if hosts_firewall() and d["name"] == socket.gethostname().split(".", 1)[0]:
             raise ValueError(f"{d['name']} is this host's own name; give the firewall another host name")
         add_portal_firewall(d)
         run(["systemctl", "restart", "portitor-manager.service"])
@@ -1189,7 +1193,7 @@ def step_web(a: dict) -> None:
     if a["role"] != "web":
         start_gui("portitor-config", GUI_PORT, "/api/version", stop="portitor-manager")
         return
-    if CONFIG_YAML.exists():
+    if hosts_firewall(a):
         start_gui("portitor-config", MANAGER_CONFIG_PORT, "/api/version")
         start_gui("portitor-manager", GUI_PORT, "/")
     else:
@@ -1314,6 +1318,98 @@ MANAGER_RECONFIGURE_STEPS = [
     ("Login screen", step_issue),
 ]
 
+def step_config_admin(a: dict) -> None:
+    """A converted manager: the host GUI's user (portitor-manager's are kept)."""
+    run(config("createadmin", GUI_USER), stdin=a["password"] + "\n")
+
+
+def step_ifupdown_handover(a: dict) -> None:
+    """A converted manager: ifupdown gives its interfaces to the agent. Their
+    addresses stay until the bootstrap sets the same ones; ifupdown's DHCP
+    clients are stopped after it (step_stop_dhcp_clients), so the host stays
+    reachable."""
+    write(NET_INTERFACES, """# The Portitor agent configures every other interface.
+auto lo
+iface lo inet loopback
+""", 0o644)
+
+
+def step_stop_dhcp_clients(a: dict) -> None:
+    """A converted manager: the agent's DHCP client has the interfaces now;
+    ifupdown's would be a second one."""
+    for nic in (a["lan"], a.get("portal") or ""):
+        if nic:
+            for prog in ("dhclient", "dhcpcd"):
+                run(["pkill", "-f", f"^[^ ]*{prog} .*\\b{re.escape(nic)}\\b"], check=False, quiet=True)
+
+
+# A manager-only host installed before 1.2 (no portitor-config) made the
+# manager's host: --convert-manager, with the answers it was set up with.
+CONVERT_STEPS = [
+    ("Database", step_database),
+    ("portitor-config configuration", step_config),
+    ("portitor-manager configuration", step_portal_config),
+    ("portitor-agent", step_agent),
+    ("Hand the interfaces to the agent", step_ifupdown_handover),
+    ("Deploy the host's configuration", step_bootstrap),
+    ("Stop ifupdown's DHCP clients", step_stop_dhcp_clients),
+    ("The host's GUI user", step_config_admin),
+    ("This host in portitor-manager", step_own_firewall),
+    ("Start portitor-config and portitor-manager", step_web),
+    ("Login screen", step_issue),
+]
+
+
+def hosts_firewall(a: dict | None = None) -> bool:
+    """True when the manager's host is a firewall too (dev/design-manager-host.md):
+    while the first boot or --convert-manager sets it up, and after, when its
+    agent is enabled. An old portal-only host has the agent disabled; its
+    config.yaml proves nothing, since every ISO install has one."""
+    if not DONE.exists() or (a or {}).get("convert"):
+        return True
+    return run(["systemctl", "is-enabled", "--quiet", "portitor-agent.service"], check=False, quiet=True).returncode == 0
+
+
+def convert_manager(state: dict) -> int:
+    """Makes an old manager-only host the manager's host
+    (dev/design-manager-host.md, part 6)."""
+    if (state.get("role") or "") != "web" or not DONE.exists():
+        say("--convert-manager is for a machine set up from the ISO as the manager")
+        return 1
+    if hosts_firewall():
+        say("This manager's host runs its own firewall already.")
+        return 1
+    def version(prog: str) -> str:
+        out = run([prog, "--version"], check=False, quiet=True).stdout
+        words = out.split()
+        return words[-1] if words else ""
+    if not version("portitor-agent") or version("portitor-agent") != version("portitor-manager"):
+        say("portitor-agent and portitor-manager are of different releases; update this host with "
+            "install.py first (it updates the idle agent too).")
+        return 1
+    a = {**answers_of(state), "role": "web", "convert": True, "wan": "", "wan_address": None,
+         "hostname": state.get("hostname") or current_hostname()}
+    say("""This makes the manager's host a firewall too: the agent configures its
+interfaces (the same addresses), its ruleset lets in only SSH, ping and the two
+GUIs, and its own GUI is on port 8444. Run it from the console: the network is
+handed over while it runs.""")
+    while True:
+        pw = getpass.getpass(f"Password for the host GUI's user {GUI_USER}: ")
+        if len(pw) < MIN_PASSWORD:
+            say(f"At least {MIN_PASSWORD} characters.")
+        elif pw != getpass.getpass("Again: "):
+            say("They differ.")
+        else:
+            break
+    a["password"] = pw
+    for title, fn in CONVERT_STEPS:
+        if not run_step(a, title, fn):
+            say("Fix it and run sudo portitor setup --convert-manager again.")
+            return 1
+    say(f"Done. portitor-manager: {a['url']}  This host's GUI: port {MANAGER_CONFIG_PORT}, or from portitor-manager.")
+    return 0
+
+
 # A portal-only host installed before the manager's host ran the agent
 # (no portitor-config): ifupdown has its network.
 WEB_RECONFIGURE_STEPS = [
@@ -1368,7 +1464,7 @@ RECONFIGURE = {"both": RECONFIGURE_STEPS, "agent": RECONFIGURE_STEPS, "web": MAN
 
 def reconfigure_steps(role: str) -> list:
     """The steps run again: an old portal-only host's are its own."""
-    if role == "web" and not CONFIG_YAML.exists():
+    if role == "web" and not hosts_firewall():
         return WEB_RECONFIGURE_STEPS
     return RECONFIGURE[role]
 
@@ -2896,6 +2992,8 @@ def main() -> int:
     group.add_argument("--join", nargs="?", const="", default=None, metavar="STRING",
                        help="portitor-manager only: serve the firewall of a manager string; an cluster primary: add the "
                             "secondary of a secondary string (asked for without one)")
+    group.add_argument("--convert-manager", action="store_true",
+                       help="a manager-only machine from before: run the agent and its own GUI too (its own firewall)")
     group.add_argument("--show-join", action="store_true",
                        help="agent role or an HA host: print the manager string for portitor-manager; a cluster secondary: also the string for the primary")
     args = parser.parse_args()
@@ -2905,6 +3003,8 @@ def main() -> int:
         say("run as root")
         return 1
     state = load_state()
+    if args.convert_manager:
+        return convert_manager(state)
     if args.join is not None or args.show_join:
         want = ("web", "primary") if args.join is not None else ("agent", "primary", "secondary")
         role = state.get("role") or "both"

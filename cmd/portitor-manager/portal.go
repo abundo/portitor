@@ -139,6 +139,39 @@ func portalCommand() *cobra.Command {
 	addFW.Flags().StringVar(&addDesc, "description", "", "description")
 	root.AddCommand(addFW)
 
+	var accSSH, accSNMP []int
+	access := &cobra.Command{
+		Use:   "cluster-access <cluster>",
+		Short: "Let this host's LAN reach a firewall cluster's hosts by SSH and SNMP on ports of its address (NAT rules in this host's own configuration, committed); ports 0 remove them",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cfg, err := load()
+			if err != nil {
+				return err
+			}
+			store, err := openStore(cfg)
+			if err != nil {
+				return err
+			}
+			if len(accSSH) != 2 || len(accSNMP) != 2 {
+				return fmt.Errorf("--ssh and --snmp take two ports: the primary's and the secondary's")
+			}
+			ports := web.ClusterAccessPorts{SSH: [2]int{accSSH[0], accSSH[1]}, SNMP: [2]int{accSNMP[0], accSNMP[1]}}
+			made, err := web.ClusterAccess(cmd.Context(), store, cfg.HostConfig, args[0], ports)
+			if err != nil {
+				return err
+			}
+			for _, m := range made {
+				fmt.Fprintf(cmd.OutOrStdout(), "%s %s: %s port %d -> %s\n", m.Host, m.Service, m.Protocol, m.Port, m.To)
+			}
+			return nil
+		},
+	}
+	d := web.DefaultClusterAccessPorts
+	access.Flags().IntSliceVar(&accSSH, "ssh", d.SSH[:], "the ports for SSH to the primary and the secondary (0: none)")
+	access.Flags().IntSliceVar(&accSNMP, "snmp", d.SNMP[:], "the ports for SNMP to the primary and the secondary (0: none)")
+	root.AddCommand(access)
+
 	root.AddCommand(&cobra.Command{
 		Use:   "cli",
 		Short: "portitor-manager's configuration CLI (the same as portitor cli on a firewall); it reads commands from stdin when that is not a terminal",

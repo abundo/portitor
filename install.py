@@ -1308,9 +1308,30 @@ def install(
         kept = web_here or take_previous(plan.web, config=False, manager=True)
         try:
             install_web(plan.web, roots[archs["web"]] / "portitor-manager", deploy, version, assume_yes)
+            if not web_here:
+                refresh_idle_agent(plan.web, roots[archs["web"]] / "portitor-agent", deploy, assume_yes)
         except (InstallError, KeyboardInterrupt) as exc:
             raise restore_after(plan.web, kept, exc if str(exc) else InstallError("interrupted"), updated) from None
     log("==> Done")
+
+
+def refresh_idle_agent(host: Host, binary: Path, deploy: Path, assume_yes: bool) -> None:
+    """A manager-only host from the ISO has the agent installed but disabled:
+    its binary and units are updated too, so that `portitor setup
+    --convert-manager` (dev/design-manager-host.md, part 6) starts the
+    release's agent. Nothing is started here."""
+    # Every ISO install has config.yaml: the disabled agent alone tells it.
+    if not host.exists(AGENT_BIN) or agent_enabled(host):
+        return
+    host.put(binary, AGENT_BIN, "0755")
+    host.run(f"ln -sfn portitor-agent {shlex.quote(CLI_LINK)}", desc=f"ln -s portitor-agent {CLI_LINK}")
+    for u in AGENT_UNITS:
+        install_unit(host, deploy / "systemd" / u, assume_yes)
+    host.systemctl("daemon-reload")
+    if host.exists(f"{BIN_DIR}/portitor-setup"):
+        log(f"==> {host} runs portitor-manager alone. To make it a firewall too (its own ruleset,")
+        log("    SNMP, certificates, updates from the GUI), run from its console:")
+        log("      sudo portitor setup --convert-manager")
 
 
 def same_host(a: Host, b: Host) -> bool:

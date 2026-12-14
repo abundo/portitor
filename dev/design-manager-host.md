@@ -3,7 +3,7 @@
 
 # portitor-manager's host as a firewall
 
-Status: decided 2026-12-13 (option A). Built: parts 1-3 (the setup role, the portal listing its host, its certificate by `tls_follow`, bootstrap's manager profile: `--manager-port`, `--portal`).
+Status: decided 2026-12-13 (option A). Built: parts 1-4 and 6 (cluster access by ports, the conversion `portitor setup --convert-manager`, the setup role, the portal listing its host, its certificate by `tls_follow`, bootstrap's manager profile: `--manager-port`, `--portal`).
 
 ## Problem
 
@@ -58,17 +58,32 @@ beside them. Each feature is the firewall's, configured on that host:
    or token in portitor-manager. Self-signed stays the default. The pinned
    proxying of the host at 127.0.0.1:8444 asks for `PinnedServerName`, so it
    keeps getting `tls_cert`.
-4. **Cluster access helper** (optional, GUI only): an action on an `ha-firewall`
-   that writes the DNAT rules and aliases for its two hosts into the host's
-   candidate (`userEdit`), so it is not typed by hand. The rules stay plain NAT
-   rules afterwards.
+4. **Cluster access** (as built, `web/portalaccess.go`): the cluster dialog's
+   *Access from the LAN* (`POST /portal/v1/ha/<name>/access`) or `portitor-manager
+   cluster-access`. Ports of the LAN address by default (SSH 2201/2202, SNMP
+   16101/16102: the primary's, the secondary's), not alias addresses. DNAT rules
+   in on the interfaces labelled LAN to each host's management address (its URL's,
+   which must be an address), and one masquerade out of the Management interface
+   (the LAN on a one-interface manager) to those addresses, so replies come back
+   through the manager. Written by portitor-manager as the host's console admin
+   (`portitor-config api` and `commit`, `manager.yaml` `host_config`; the unit may
+   write `/var/lib/portitor-config`): portitor-manager's admins configure that
+   much of the host. Marked by their description `cluster access <name>: ...`,
+   replaced on each write; ports 0 remove them. Deleting the cluster from
+   portitor-manager leaves them.
 5. **Updates of the manager**: portitor-manager's update offer after a cluster's
    maintenance run; `install.py` updates portitor-manager with the agent on such a
    host (it already installs both on role `both`).
-6. **Existing `web`-role installs**: `install.py` installs the agent and
-   portitor-config on a host that has only portitor-manager when asked
-   (`--add-firewall-role`), moves portitor-manager off 443 only if the operator
-   says so; otherwise they stay as they are. Docs say how.
+6. **Existing `web`-role installs** (as built): `portitor setup
+   --convert-manager` on an ISO manager-only host, with the answers it was set
+   up with (`setup.json`) and a new password for the host GUI's user
+   (`CONVERT_STEPS`): portitor-config and the agent, `/etc/network/interfaces`
+   handed to the agent (the addresses stay until the bootstrap sets the same
+   ones; ifupdown's DHCP clients stopped after it), the certificate kept.
+   `install.py` doesn't change a host's network during an update: on such a host
+   it updates the idle agent's binary and units (`refresh_idle_agent`) and
+   prints the command. A manager installed by `install.py --manager` on a plain
+   Debian host has no setup answers: it stays as it is.
 
 ## Open questions
 
