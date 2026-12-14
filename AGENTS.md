@@ -25,7 +25,7 @@ cleanly now. Go on only once they've chosen.
 | Path | What |
 |---|---|
 | `cmd/portitor-manager` | One binary, two programs by name: `portitor-manager` is the portal (`portal.go`: `start`, `witness`, `check`, `createadmin`, `add-firewall`, `add-witness`); run as `portitor-config` (a symlink, `main.go`) the firewall's configuration, GUI and API: `start`, `migrate`, `createadmin`, `set-agent`, `agent-url`, `bootstrap` (ISO first boot), `fingerprint`, `portal-info`, `secondary-info`, `add-secondary`, `witness-string`, `promote`, `import-vf` and the console commands (`console.go`, `cli` among them) |
-| `cmd/portitor-agent` | Agent daemon on the firewall: `start`, `init`, `render`, `netns-exec`, `early` (the boot-time policy); run as `portitor` (a symlink, `cli.go`) it is a CLI over the agent's root-only socket `<run_dir>/agent.sock`: `show ...` over the GET routes, and actions that change no configuration (`request agent confirm`, `request agent rollback`, `request dhcp renew`, `request iplist update`, `request blocklist update`, `request ids ruleset update`, `clear connections`) over the POST routes in `localWrites`; and the one command for people: portitor-config's commands for people (`configCommands` in `cliconfig.go`: `cli`, `set`, `commit`, `confirm`, `rollback`, `createadmin`, `promote`, ...) it runs by exec with `PORTITOR_VIA`, so their help names `portitor`; `setup` runs the ISO's `portitor-setup` (`addSetupCommand`, only where that is installed); portitor-config run by them as root runs itself again as its data directory's owner (`runAsOwner`), and warns a person at a terminal who types them as `portitor-config` (`moved.go`, until 1.2.0) |
+| `cmd/portitor-agent` | Agent daemon on the firewall: `start`, `init`, `render`, `netns-exec`, `early` (the boot-time policy); run as `portitor` (a symlink, `cli.go`) it is a CLI over the agent's root-only socket `<run_dir>/agent.sock`: `show ...` over the GET routes, and actions that change no configuration (`request agent confirm`, `request agent rollback`, `request dhcp renew`, `request iplist update`, `request blocklist update`, `request ids ruleset update`, `clear connections`) over the POST routes in `localWrites`; and the one command for people: portitor-config's commands for people (`configCommands` in `cliconfig.go`: `cli`, `set`, `commit`, `confirm`, `rollback`, `createadmin`, `promote`, ...) it runs by exec with `PORTITOR_VIA`, so their help names `portitor`; `setup` runs the ISO's `portitor-setup` (`addSetupCommand`, only where that is installed); portitor-config run by them as root runs itself again as its data directory's owner (`runAsOwner`), and refuses them to a person at a terminal who types them as `portitor-config` (`moved.go`; scripts and portitor-manager's SSH calls still run them) |
 | `internal/fwconfig` | The desired-state document and `Validate()`. **The contract between web and agent.** |
 | `yang` | The YANG modules: the configuration's schema (module `portitor`, a submodule per area, the state in `portitor-state`, `portitor-extensions`), embedded by `yang.go`; edited by hand |
 | `internal/schema` | The modules compiled (goyang) into the tree every frontend walks: kinds, keys, order, types and their checks, defaults, descriptions, `px:` extensions, the lists' actions (`Action`: kind `px:action`, typed input and output) |
@@ -218,9 +218,8 @@ inside the program, units, function or set names; those go in `dev/`.
   serve the host's `/<list>` (`hookFor`, `handlerPath`); `instanceOf` is an entry's
   instance or the top level (`isHost`), `vfOf` its instance alone; web's `instPath`,
   `instNode`, `instNodes` (`web/host.go`) and the GUI's `instPath`/`instAt`
-  (`api/config.js`) name either by name. Until 1.2.0 a path may name the host as
-  `instance <hostname>` (`Tree.HostPath`, in every edit and find; an edit's
-  `Tree.Deprecated` warns in the API and the CLI). A tree of 1.0.0 (the host as the
+  (`api/config.js`) name either by name. Since 1.2.0 no path names the host as
+  `instance <hostname>`, nor a node by its name of before 1.1.0. A tree of 1.0.0 (the host as the
   instance with `is-default`) is migrated where a whole tree is read
   (`datastore.Migrate`, `hostToRoot`, in `Tree.UnmarshalJSON`: the candidate, kept
   commits, copies, backups, bundles), the host's kept ids move with it
@@ -739,7 +738,7 @@ the certificate portitor-config serves, chosen under Settings
   `/run/systemd/system` (`render.OpenVPNDropIn`, a Bundle file; `daemon-reload` when
   one is new or removed, `applyOpenVPN`), since systemd can't split the unit's name;
   without it the unit has no ExecStart. The units of before (one per protocol,
-  `Units.OpenVPNLegacy`) are stopped and their configs removed (until 1.2.0). Auto rule `openvpn <name>` on `Listen`. No script runs: the agent
+  `Units.OpenVPNLegacy`) are stopped and their configs removed (until 1.3.0). Auto rule `openvpn <name>` on `Listen`. No script runs: the agent
   is the management client (`management-client-auth`, socket
   `<run_dir>/openvpn/<instance>/<device>.sock`) and checks each login against
   `Users` (all of portitor-config's users: a local one's bcrypt hash, a directory
@@ -913,22 +912,21 @@ the certificate portitor-config serves, chosen under Settings
   leaf takes its default. Renaming or removing one breaks reading the candidate, the kept
   commits, backups, bundles and replica copies, which have it: since production
   (1.0.0) such a change needs a migration on read (`datastore.Migrate`, as
-  `hostToRoot` and `haToCluster`), old CLI/API paths kept or translated for a release,
-  and a test. A node moved below containers carries `px:moved-from "<old name>"`
+  `hostToRoot` and `haToCluster`), old CLI/API paths kept or translated for a release
+  where users need the time, and a test. A node moved below containers carries `px:moved-from "<old name>"`
   (its name before as a child of its entry or the top level): `schema.Node.Moved`
   gives the moves one table, which drives the migration of stored trees
-  (`moveObject`, last of `datastore.Migrate`), the kept ids (`MoveIDPaths`) and the
-  CLI's old paths (`movedChain`; what isn't a move, the routing lists of every VRF's,
-  `oldRouting`); a regrouping that is no move is its own migration
+  (`moveObject`, last of `datastore.Migrate`) and the kept ids (`MoveIDPaths`); a
+  regrouping that is no move is its own migration
   (`routingGroups`). `sqlmap` maps a container's leaves onto its entry's row, and
   maps by `px:fixed`, `px:inherit`, `px:from-parent`, `px:from-parent-ref`,
   `px:parent-table`, `px:parent-via` and `px:same-row-as` (see
   `portitor-extensions.yang`) what the tree groups otherwise than the rows; those
   tables are written through the tree, not by `sqlmap.Adder` (`writable`). A renamed node carries `px:was "<old name>"`: `schema.Node.Renamed`
-  finds it, so CLI paths (`childOf`), API paths (`datastore.RenamedPath`, in
-  `configRequest` and `Tree.HostPath`), API bodies (`mergeObject`, a value through
-  `renamedValue`) and the agent's state fields (`fillObject`) take the old name, with
-  a warning; keep its `px:column` so the model's field stays, and rename its keys in
+  finds it, so stored trees (`datastore.Migrate`) and the agent's state fields
+  (`fillObject`) take the old name. The CLI, the API and NETCONF take this release's
+  names alone (the old ones, with a warning, for one release: 1.1.0's were dropped
+  at 1.2.0); keep its `px:column` so the model's field stays, and rename its keys in
   `internal/snmp/mib/oids.json` so the SNMP numbers stay.
   What is not configuration is in files (`internal/records`): a new kind of
   runtime state or history is a field or a file there (with its place in the

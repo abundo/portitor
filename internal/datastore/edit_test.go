@@ -40,7 +40,7 @@ func TestEditJSON(t *testing.T) {
 
 	// Create at a list's path; twice is refused.
 	ifaces := append(host, Elem{Name: "interface"})
-	must(t, tr.EditJSON(ifaces, EditCreate, []byte(`{"name": "lo1", "kind": "loopback"}`)))
+	must(t, tr.EditJSON(ifaces, EditCreate, []byte(`{"name": "lo1", "type": "loopback"}`)))
 	if err := tr.EditJSON(ifaces, EditCreate, []byte(`{"name": "lo1"}`)); err == nil {
 		t.Error("created lo1 twice")
 	}
@@ -55,7 +55,7 @@ func TestEditJSON(t *testing.T) {
 		"unknown":   {wan, `{"colour": "red"}`},
 		"key":       {wan, `{"name": "wan9"}`},
 		"state":     {append(host, Elem{Name: "state"}), `{}`},
-		"no key":    {ifaces, `{"kind": "loopback"}`},
+		"no key":    {ifaces, `{"type": "loopback"}`},
 		"bad JSON":  {wan, `{`},
 		"not array": {ifaces, `{"name": "x"}`},
 	} {

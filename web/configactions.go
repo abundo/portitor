@@ -119,7 +119,7 @@ type resolvedAction struct {
 // is one.
 func lookupAction(t *datastore.Tree, p datastore.Path, name string) (resolvedAction, bool) {
 	list := t.Root.S // the top level: the host's own
-	if p = t.ResolveHost(p); len(p) > 0 {
+	if len(p) > 0 {
 		ss, err := datastore.ResolveAll(t.Root.S, p)
 		if err != nil || len(ss) == 0 {
 			return resolvedAction{}, false

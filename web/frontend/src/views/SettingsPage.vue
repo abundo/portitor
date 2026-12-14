@@ -41,7 +41,7 @@ const version = ref(null)
 // a select item is "<virtual firewall>/<name>", NONE for none.
 const certs = ref([])
 const certItems = computed(() => [
-  { label: 'None (tls_cert from web.yaml)', value: NONE },
+  { label: 'None (tls_cert from config.yaml)', value: NONE },
   ...certs.value
     .filter((c) => !c.is_ca)
     .map((c) => ({

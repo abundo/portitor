@@ -179,7 +179,7 @@ func (s *Server) Ready() error {
 // the files; a directory without it is older and refused (checkLayout). 3
 // (1.1.0) has the host at the top level of the configuration, which 1.0.0
 // would misread, so it refuses it; this release reads 2 and migrates it
-// (migrateHost) until 1.2.0.
+// (migrateHost).
 const layoutVersion = 3
 
 // layoutOldest is the oldest layout this release reads.

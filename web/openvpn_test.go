@@ -27,9 +27,9 @@ func TestOpenVPN(t *testing.T) {
 	env := newEnv(t)
 	env.srv.newAgent = func(*models.Firewall) (agentAPI, error) { return openvpnAgent{}, nil }
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "dhcp"})
-	env.put("instance=main/interface=eth1", map[string]any{"type": "physical", "enabled": true, "addresses": []string{"192.168.1.1/24"}})
-	env.mustCfg("POST", "instance=main/certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
+	env.put("interface=eth0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "dhcp"})
+	env.put("interface=eth1", map[string]any{"type": "physical", "enabled": true, "addresses": []string{"192.168.1.1/24"}})
+	env.mustCfg("POST", "certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
 	alice := env.create("/api/users", map[string]string{"username": "alice", "password": "a long password", "role": "none"})
 	env.create("/api/users", map[string]string{"username": "bob", "password": "another long password", "role": "none"})
 	role := env.create("/api/roles", map[string]any{"name": "vpn", "members": []map[string]any{{"user_id": alice, "level": "viewer"}}})
@@ -60,10 +60,10 @@ func TestOpenVPN(t *testing.T) {
 		}
 	}
 	env.mustIfaceVPN("main", "ovpn0", iface, base)
-	if rec := env.do("GET", "/api/config/candidate/instance=main/vpn/openvpn=ovpn0", nil); strings.Contains(rec.Body.String(), "Static key") {
+	if rec := env.do("GET", "/api/config/candidate/vpn/openvpn=ovpn0", nil); strings.Contains(rec.Body.String(), "Static key") {
 		t.Errorf("the tls-crypt key read back: %s", rec.Body)
 	}
-	if o := env.node("instance=main/vpn/openvpn=ovpn0"); o.Leaf("mode") != "adaptive" || o.Leaf("port") != "1194" || !on(o, "require-role") {
+	if o := env.node("vpn/openvpn=ovpn0"); o.Leaf("mode") != "adaptive" || o.Leaf("port") != "1194" || !on(o, "require-role") {
 		t.Errorf("defaults: %+v", o.Leaves)
 	}
 	if rec := env.ifaceVPN("main", "ovpn1", map[string]any{"type": "openvpn", "enabled": true, "addresses": []string{"10.10.0.1/24"}}, map[string]any{"mode": "udp"}); rec.Code != http.StatusBadRequest {
@@ -95,33 +95,33 @@ func TestOpenVPN(t *testing.T) {
 		t.Error("redacted document holds secrets")
 	}
 	// Without the role, every user with a password.
-	env.patch("instance=main/vpn/openvpn=ovpn0", map[string]any{"role": nil})
+	env.patch("vpn/openvpn=ovpn0", map[string]any{"role": nil})
 	doc, _ = builder.Build(env.input(), 1)
 	for _, u := range doc.Instance("main").Interface("ovpn0").OpenVPN.Users {
 		if u.Denied || u.Hash == "" {
 			t.Errorf("without a role: %+v", u)
 		}
 	}
-	env.patch("instance=main/vpn/openvpn=ovpn0", map[string]any{"role": "vpn"})
+	env.patch("vpn/openvpn=ovpn0", map[string]any{"role": "vpn"})
 
 	// References: the role, the certificate and the listen interface.
 	if rec := env.do("DELETE", fmt.Sprintf("/api/roles/%d", role), nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete role in use: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("DELETE", "instance=main/certificates/certificate=vpn", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "certificates/certificate=vpn", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete certificate in use: %d %s", rec.Code, rec.Body)
 	}
-	env.mustCfg("POST", "instance=main/interface=eth0?action=rename", map[string]any{"keys": []string{"wan0"}})
-	if got := env.node("instance=main/vpn/openvpn=ovpn0").Leaf("listen"); got != "wan0" {
+	env.mustCfg("POST", "interface=eth0?action=rename", map[string]any{"keys": []string{"wan0"}})
+	if got := env.node("vpn/openvpn=ovpn0").Leaf("listen"); got != "wan0" {
 		t.Errorf("listen after rename: %q", got)
 	}
-	if rec := env.cfg("DELETE", "instance=main/interface=wan0", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "interface=wan0", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete listen interface: %d %s", rec.Code, rec.Body)
 	}
 
 	// The client config: UDP then TCP, the CA, the name and the key.
 	client := func() string {
-		rec := env.do("GET", "/api/config/candidate/instance=main/vpn/openvpn=ovpn0?action=client-config", nil)
+		rec := env.do("GET", "/api/config/candidate/vpn/openvpn=ovpn0?action=client-config", nil)
 		var cc struct{ Config, Filename string }
 		_ = json.Unmarshal(rec.Body.Bytes(), &cc)
 		if cc.Filename != "main-ovpn0.ovpn" {
@@ -162,7 +162,7 @@ func TestOpenVPN(t *testing.T) {
 	if got := totps(); got["alice"] != "" {
 		t.Errorf("TOTP without two-factor login: %v", got)
 	}
-	env.patch("instance=main/vpn/openvpn=ovpn0", map[string]any{"two-factor": "user"})
+	env.patch("vpn/openvpn=ovpn0", map[string]any{"two-factor": "user"})
 	if got := totps(); got["alice"] != secret || got["bob"] != "" {
 		t.Errorf("TOTP secrets %v", got)
 	}
@@ -202,7 +202,7 @@ func TestOpenVPNTenant(t *testing.T) {
 	}
 	server["role"] = "vf-a"
 	env.mustIfaceVPN("a", "ovpn0", iface, server)
-	if o := env.node("instance=a/vpn/openvpn=ovpn0"); !on(o, "require-role") {
+	if o := env.node("virtual-firewall=a/vpn/openvpn=ovpn0"); !on(o, "require-role") {
 		t.Errorf("role not required: %v", o.Leaves)
 	}
 }
@@ -210,11 +210,11 @@ func TestOpenVPNTenant(t *testing.T) {
 // Both hosts of an HA pair have the OpenVPN server's addresses.
 func TestOpenVPNHA(t *testing.T) {
 	env, _, pair := haPairConfigured(t)
-	env.mustCfg("POST", "instance=main/certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
+	env.mustCfg("POST", "certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
 	env.mustIfaceVPN("main", "ovpn0", map[string]any{"type": "openvpn", "enabled": true,
 		"addresses": []string{"10.8.0.1/24", "fd00:8::1/64"}, "peer-addresses": []string{"10.8.0.2/24"}},
 		map[string]any{"tcp-addresses": []string{"10.9.0.1/24"}, "certificate": "vpn"})
-	if got := env.node("instance=main/interface=ovpn0").LeafLists["peer-addresses"]; len(got) != 0 {
+	if got := env.node("interface=ovpn0").LeafLists["peer-addresses"]; len(got) != 0 {
 		t.Errorf("peer addresses kept: %v", got)
 	}
 	for _, fw := range []uint{1, pair} {

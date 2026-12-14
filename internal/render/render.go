@@ -378,7 +378,7 @@ type Units struct {
 	// its instance's paths from the agent's drop-in (OpenVPNDropIn).
 	OpenVPNFmt string `yaml:"openvpn" json:"openvpn"`
 	// OpenVPNUDPFmt and OpenVPNTCPFmt ran a virtual firewall's OpenVPN
-	// before several servers: stopped when found (until 1.2.0).
+	// before several servers (1.1.0): stopped when found (until 1.3.0).
 	OpenVPNUDPFmt string `yaml:"openvpn_udp" json:"openvpn_udp"`
 	OpenVPNTCPFmt string `yaml:"openvpn_tcp" json:"openvpn_tcp"`
 	// SuricataFmt runs every instance's IDS, the default one's too.

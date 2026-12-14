@@ -255,7 +255,6 @@ func (s *Server) Echo() *echo.Echo {
 	g.POST("/firewalls/:id/switchover", s.handleSwitchover)
 	g.GET("/ha", s.handleHAStatus)
 	g.POST("/cluster/promote", s.handlePromote)
-	g.POST("/ha/promote", s.handlePromote) // before 1.1.0, until 1.2.0
 	// The configuration on the datastore (configapi.go).
 	g.GET("/schema", s.handleSchema)
 	g.GET("/config/changes", s.handleConfigChanges)

@@ -24,7 +24,7 @@ import (
 func TestIPsec(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "enabled": true, "addresses": []string{"192.0.2.1/24"}})
+	env.put("interface=eth0", map[string]any{"type": "physical", "enabled": true, "addresses": []string{"192.0.2.1/24"}})
 
 	iface := map[string]any{"type": "ipsec", "enabled": true, "ipv4-mode": "static", "addresses": []string{"169.254.20.1/30"}}
 	base := map[string]any{"underlay": "eth0", "peer": map[string]any{"address": "198.51.100.20", "psk": "an-example-key-0123456789"}}
@@ -47,7 +47,7 @@ func TestIPsec(t *testing.T) {
 		}
 	}
 	env.mustIfaceVPN("main", "ipsec0", iface, base)
-	if rec := env.do("GET", "/api/config/candidate/instance=main/vpn/ipsec=ipsec0", nil); strings.Contains(rec.Body.String(), "an-example-key") {
+	if rec := env.do("GET", "/api/config/candidate/vpn/ipsec=ipsec0", nil); strings.Contains(rec.Body.String(), "an-example-key") {
 		t.Errorf("the pre-shared key read back: %s", rec.Body)
 	}
 
@@ -67,7 +67,7 @@ func TestIPsec(t *testing.T) {
 	}
 
 	// A new key, answered once.
-	rec := env.mustCfg("POST", "instance=main/vpn/ipsec=ipsec0?action=generate-psk", map[string]any{})
+	rec := env.mustCfg("POST", "vpn/ipsec=ipsec0?action=generate-psk", map[string]any{})
 	var out struct {
 		PSK string `json:"psk"`
 	}
@@ -81,7 +81,7 @@ func TestIPsec(t *testing.T) {
 	// Certificates: this virtual firewall's, and the firewall's CA for
 	// the peer's.
 	env.mustCfg("POST", "certificates/authority=peer-ca?action=generate", map[string]any{"common-name": "Peer CA", "days": 30})
-	env.mustCfg("POST", "instance=main/certificates/certificate=fw?action=generate", map[string]any{"domains": []string{"fw.example.com"}, "key-type": "ec256", "days": 30})
+	env.mustCfg("POST", "certificates/certificate=fw?action=generate", map[string]any{"domains": []string{"fw.example.com"}, "key-type": "ec256", "days": 30})
 	env.mustIfaceVPN("main", "ipsec0", iface, map[string]any{"underlay": "eth0", "peer": map[string]any{
 		"address": "peer.example.org", "remote-id": "CN=peer", "auth": "certificate", "certificate": "fw", "ca": "peer-ca", "start": "passive",
 		"remote-ts": []string{"10.1.0.0/16"},
@@ -98,11 +98,11 @@ func TestIPsec(t *testing.T) {
 
 	// The interface deleted takes its settings along; an underlay in use
 	// can't be deleted.
-	if rec := env.cfg("DELETE", "instance=main/interface=eth0", nil); rec.Code/100 == 2 {
+	if rec := env.cfg("DELETE", "interface=eth0", nil); rec.Code/100 == 2 {
 		t.Errorf("underlay deleted: %d %s", rec.Code, rec.Body)
 	}
-	env.mustCfg("DELETE", "instance=main/interface=ipsec0", nil)
-	if env.node("instance=main/vpn/ipsec=ipsec0") != nil {
+	env.mustCfg("DELETE", "interface=ipsec0", nil)
+	if env.node("vpn/ipsec=ipsec0") != nil {
 		t.Errorf("the IPsec settings outlived their interface")
 	}
 }
@@ -124,8 +124,8 @@ func TestIPsecRemoteAccess(t *testing.T) {
 	env := newEnv(t)
 	env.srv.newAgent = func(*models.Firewall) (agentAPI, error) { return ipsecAgent{}, nil }
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "enabled": true, "addresses": []string{"192.0.2.1/24"}})
-	env.mustCfg("POST", "instance=main/certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
+	env.put("interface=eth0", map[string]any{"type": "physical", "enabled": true, "addresses": []string{"192.0.2.1/24"}})
+	env.mustCfg("POST", "certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
 	env.mustCfg("POST", "certificates/authority=users-ca?action=generate", map[string]any{"common-name": "Users CA", "days": 365})
 	alice := env.create("/api/users", map[string]string{"username": "alice", "password": "a long password", "role": "none"})
 	env.create("/api/users", map[string]string{"username": "bob", "password": "another long password", "role": "none"})
@@ -167,7 +167,7 @@ func TestIPsecRemoteAccess(t *testing.T) {
 	}
 
 	// A user's certificate: CN=alice, signed by the client CA, as PKCS#12.
-	rec := env.do("GET", "/api/config/candidate/instance=main/vpn/ipsec=ipsec1?action=user-certificate&user=alice", nil)
+	rec := env.do("GET", "/api/config/candidate/vpn/ipsec=ipsec1?action=user-certificate&user=alice", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("user-certificate: %d %s", rec.Code, rec.Body)
 	}
@@ -180,13 +180,13 @@ func TestIPsecRemoteAccess(t *testing.T) {
 	if err != nil || cert.Subject.CommonName != "alice" || strings.Join(cert.DNSNames, ",") != "alice" || len(cas) != 1 || cert.CheckSignatureFrom(cas[0]) != nil || out.Filename != "alice.p12" {
 		t.Errorf("pkcs12: %v %+v", err, out.Filename)
 	}
-	if rec := env.do("GET", "/api/config/candidate/instance=main/vpn/ipsec=ipsec1?action=user-certificate&user=nobody", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.do("GET", "/api/config/candidate/vpn/ipsec=ipsec1?action=user-certificate&user=nobody", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("unknown user: %d", rec.Code)
 	}
 
 	profile := func(q string) (string, string) {
 		t.Helper()
-		rec := env.do("GET", "/api/config/candidate/instance=main/vpn/ipsec=ipsec1?action="+q, nil)
+		rec := env.do("GET", "/api/config/candidate/vpn/ipsec=ipsec1?action="+q, nil)
 		if rec.Code != http.StatusOK {
 			return "", rec.Body.String()
 		}
@@ -220,7 +220,7 @@ func TestIPsecRemoteAccess(t *testing.T) {
 	}
 
 	// Ending a user's sessions.
-	if rec := env.do("POST", "/api/config/candidate/instance=main/vpn/ipsec=ipsec1?action=reset", map[string]any{"user": "alice"}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ended":2`) {
+	if rec := env.do("POST", "/api/config/candidate/vpn/ipsec=ipsec1?action=reset", map[string]any{"user": "alice"}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ended":2`) {
 		t.Errorf("reset: %d %s", rec.Code, rec.Body)
 	}
 }

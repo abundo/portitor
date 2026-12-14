@@ -38,7 +38,7 @@ func sample(t *testing.T) *Tree {
 	t.Helper()
 	tr := New(schema.MustLoad())
 	host := p("virtual-firewall", k("host"))
-	must(t, tr.Set(append(host, p("interface", k("wan0"), "kind")...), "physical"))
+	must(t, tr.Set(append(host, p("interface", k("wan0"), "type")...), "physical"))
 	must(t, tr.SetList(append(host, p("interface", k("wan0"), "addresses")...), []string{"192.0.2.10/24"}))
 	must(t, tr.Set(append(host, p("interface", k("lan0"), "mtu")...), "1500"))
 	must(t, tr.SetList(append(host, p("firewall", "rules", "rule", k("7"), "in-interfaces")...), []string{"wan0", "lan0"}))

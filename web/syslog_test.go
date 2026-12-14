@@ -30,7 +30,7 @@ func TestSyslogServers(t *testing.T) {
 		}
 		return body
 	}
-	if rec := env.cfg("POST", "instance=guest/log/syslog-server", server(nil)); rec.Code < 400 {
+	if rec := env.cfg("POST", "virtual-firewall=guest/log/syslog-server", server(nil)); rec.Code < 400 {
 		t.Errorf("a virtual firewall's accepted: %d %s", rec.Code, rec.Body)
 	}
 	for what, body := range map[string]map[string]any{

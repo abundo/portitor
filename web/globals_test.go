@@ -74,7 +74,7 @@ func TestScopedCommitDeploys(t *testing.T) {
 	before := len(agents[1].applied)
 	rules := ruleCount(env.running())
 	env.post("log/syslog-server", map[string]any{"address": "192.0.2.50", "enabled": true})
-	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 
 	msg := env.commitScope("log/syslog-server")
 	if !strings.Contains(msg, "applied") {
@@ -137,7 +137,7 @@ func TestScopedCommitDuringAPendingCommit(t *testing.T) {
 	env, agents := globalsEnv(t)
 	rules := ruleCount(env.running())
 	env.do("PUT", "/api/settings", map[string]any{"confirm_timeout": 60})
-	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"status":"pending"`) {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
@@ -167,8 +167,8 @@ func TestScopedCommitDuringAPendingCommit(t *testing.T) {
 // users' writes and the next commit all work.
 func TestRenamingARoleTheLiveCommitNames(t *testing.T) {
 	env, agents, _ := twoFirewalls(t)
-	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "dhcp"})
-	env.mustCfg("POST", "instance=main/certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
+	env.put("interface=eth0", map[string]any{"type": "physical", "enabled": true, "ipv4-mode": "dhcp"})
+	env.mustCfg("POST", "certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
 	ann := env.create("/api/users", map[string]string{"username": "ann", "password": "a long password", "role": "none"})
 	role := env.create("/api/roles", map[string]any{"name": "vpn", "members": []map[string]any{{"user_id": ann, "level": "viewer"}}})
 	env.mustIfaceVPN("main", "ovpn0", map[string]any{"type": "openvpn", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.8.0.1/24"}},
@@ -200,7 +200,7 @@ func TestRenamingARoleTheLiveCommitNames(t *testing.T) {
 	if len(agents[1].applied) != before+1 {
 		t.Errorf("the rename was not deployed")
 	}
-	if got := env.node("instance=main/vpn/openvpn=ovpn0").Leaf("role"); got != "vpn2" {
+	if got := env.node("vpn/openvpn=ovpn0").Leaf("role"); got != "vpn2" {
 		t.Errorf("role %q", got)
 	}
 }

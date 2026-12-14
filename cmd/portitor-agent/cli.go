@@ -207,10 +207,9 @@ func cliCommand() *cobra.Command {
 		},
 	})
 	show.AddCommand(&cobra.Command{
-		Use:     "cluster",
-		Aliases: []string{"ha"}, // before 1.1.0, until 1.2.0
-		Short:   "This firewall's place in its firewall cluster",
-		Args:    cobra.NoArgs,
+		Use:   "cluster",
+		Short: "This firewall's place in its firewall cluster",
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ctx, cancel := context.WithTimeout(cmd.Context(), 30*time.Second)
 			defer cancel()

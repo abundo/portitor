@@ -125,13 +125,6 @@ func CheckPortalHA(ha *PortalHA) error {
 
 func LoadPortalConfig(path string) (*PortalConfig, error) {
 	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) && path == DefaultConfigFile {
-		// Until 1.2.0: a manager not yet moved by install.py.
-		if old, oerr := os.ReadFile(OldConfigFile); oerr == nil {
-			slog.Warn("reading the config file of before 1.1.0; rename it", "file", OldConfigFile, "to", DefaultConfigFile)
-			path, data, err = OldConfigFile, old, nil
-		}
-	}
 	if err != nil {
 		return nil, err
 	}

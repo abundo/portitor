@@ -18,7 +18,7 @@ func testSecondaryInfo() SecondaryInfo {
 // information of secondary-info, and the pair is committed.
 func TestAddSecondary(t *testing.T) {
 	env, agents, _ := twoFirewalls(t)
-	env.mustCfg("DELETE", "instance=shop", nil)
+	env.mustCfg("DELETE", "virtual-firewall=shop", nil)
 	env.do("PUT", "/api/firewalls/1", map[string]any{"name": "firewall", "agent_url": "https://192.0.2.1:8443",
 		"agent_fingerprint": strings.Repeat("ab", 32)})
 	ctx := t.Context()
@@ -31,7 +31,7 @@ func TestAddSecondary(t *testing.T) {
 		t.Fatalf("no links: %v", err)
 	}
 	addHALinks(t, env)
-	env.mustCfg("PATCH", "instance=main/interface=mgmt0", map[string]any{"peer-addresses": []string{}})
+	env.mustCfg("PATCH", "interface=mgmt0", map[string]any{"peer-addresses": []string{}})
 
 	// An address outside the management network, and the primary's own.
 	for _, a := range []string{"198.51.100.3", "192.0.2.1", "nonsense", "2001:db8::3"} {
@@ -60,7 +60,7 @@ func TestAddSecondary(t *testing.T) {
 	if prim.HAWitness != "external" || prim.HAWitnessSecret == "" {
 		t.Errorf("witness: %q", prim.HAWitness)
 	}
-	code, body := env.srv.ConsoleRequest(ctx, "GET", "/api/config/candidate/instance=main/interface=mgmt0", nil)
+	code, body := env.srv.ConsoleRequest(ctx, "GET", "/api/config/candidate/interface=mgmt0", nil)
 	if code != http.StatusOK || !strings.Contains(string(body), "192.0.2.3/24") || !strings.Contains(string(body), "peer-addresses") {
 		t.Errorf("peer addresses: %d %s", code, body)
 	}

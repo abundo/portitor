@@ -34,9 +34,6 @@ func main() {
 	switch filepath.Base(os.Args[0]) {
 	case "portitor-config":
 		root = configCommand()
-	case "portitor-web":
-		// The manager's name before 1.1.0, kept as a symlink until 1.2.0.
-		fmt.Fprintln(os.Stderr, "portitor-web is now portitor-manager; the old name goes away in 1.2.0")
 	}
 	if err := root.Execute(); err != nil {
 		fmt.Fprintln(os.Stderr, "Error:", err)
@@ -65,9 +62,9 @@ func configCommand() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Version:       buildinfo.Version,
-		PersistentPreRun: func(cmd *cobra.Command, args []string) {
+		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
 			setLogging(&debug)(cmd, args)
-			warnMoved(cmd)
+			return refuseMoved(cmd)
 		},
 	}
 	root.PersistentFlags().StringVarP(&configFile, "config", "f", web.DefaultLocalConfigFile, "config file")

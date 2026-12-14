@@ -214,29 +214,16 @@ func TestMigrateHAToCluster(t *testing.T) {
 	}
 }
 
-// Until 1.2.0 an edit may name the leaves by their names of before 1.1.0,
-// in its path and in its body, with a warning.
-func TestRenamedNames(t *testing.T) {
+// Since 1.2.0 an edit's path and body take this release's names alone,
+// not those of before 1.1.0.
+func TestRenamedNamesRefused(t *testing.T) {
 	tr := New(schema.MustLoad())
 	if err := tr.EditJSON(Path{{Name: "interface", Keys: []string{"ha0"}}}, EditMerge,
-		[]byte(`{"type": "physical", "ha-role": "ha_link"}`)); err != nil {
-		t.Fatal(err)
+		[]byte(`{"type": "physical", "ha-role": "ha_link"}`)); err == nil {
+		t.Error("a body with ha-role taken")
 	}
-	if err := tr.Set(Path{{Name: "interface", Keys: []string{"ha0"}}, {Name: "ha-monitor"}}, "false"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tr.Set(Path{{Name: "interface", Keys: []string{"mgmt0"}}, {Name: "ha-role"}}, "ha_link"); err != nil {
-		t.Fatal(err)
-	}
-	if got := tr.Root.Entry("interface", []string{"mgmt0"}).Leaf("cluster-role"); got != "cluster_link" {
-		t.Errorf("set ha-role ha_link: %q", got)
-	}
-	ifc := tr.Root.Entry("interface", []string{"ha0"})
-	if ifc.Leaf("cluster-role") != "cluster_link" || ifc.Leaf("cluster-monitor") != "false" || ifc.Leaf("ha-role") != "" {
-		t.Errorf("interface: %v", ifc.Leaves)
-	}
-	if len(tr.Deprecated) != 2 { // the same warning once
-		t.Errorf("warnings: %q", tr.Deprecated)
+	if err := tr.Set(Path{{Name: "interface", Keys: []string{"mgmt0"}}, {Name: "ha-role"}}, "ha_link"); err == nil {
+		t.Error("a path with ha-role taken")
 	}
 }
 

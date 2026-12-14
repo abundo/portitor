@@ -6,7 +6,7 @@
 The major changes in each release. A release's notes on GitHub are its section
 here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
 
-## Unreleased
+## v1.2.0
 
 ### New
 
@@ -20,6 +20,53 @@ here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
   package can be accepted, with a comment.
 - **Hardening built in**: kernel and network settings, SSH and unused protocols are
   hardened at installation and by every update. See the Help page's *Hardening*.
+- **Notification Center** (Notifications): what happens on the firewalls as events,
+  open alarms to acknowledge and clear (the bell in the top bar), and rules that send
+  them by email, Signal or Telegram. Mail servers are under Admin → Mail.
+- **New VPN wizards** for WireGuard (remote access, site-to-site, an outbound client
+  VPN), OpenVPN and IPsec (with a generated pre-shared key, and the remote networks as
+  routes), each asking only what that kind of VPN needs. A virtual firewall can have
+  several OpenVPN servers.
+- **Network card names stay put:** each physical network card keeps its name, tied
+  to its MAC address at installation, so a kernel or hardware change can't swap
+  them. Renaming one in the interface form takes effect at
+  the commit, with no reboot, and a rollback renames it back.
+- **Commit comments:** Settings can ask for a comment and a reference at each commit,
+  kept in the deployment history; the CLI takes `commit comment <text> reference
+  <text>`.
+- **The manager's host is a firewall too:** the *manager* setup also runs the
+  firewall's GUI (port 8444) beside portitor-manager, which lists it, serves the
+  certificate chosen under its Settings, updates it from its own GUI, and can forward
+  SSH and SNMP to each cluster host. `portitor setup --convert-manager` converts a
+  manager host installed before.
+- **GUI:** the firewall rules are a data grid with column filters; the Commit button
+  becomes a yellow *Confirm* while a commit waits for confirmation; the cluster badges
+  show both hosts with their active/standby state; the Dashboard shows a cluster's
+  hosts and the IPsec tunnels with their clients; secret fields say whether a value
+  is stored; help text is shorter, with the rest behind info buttons.
+
+### Fixed
+
+- **Firewall clusters:**
+  - After the primary firewall restarted or was updated, the secondary stayed
+    active; it now hands back to the primary, as preemption should.
+  - The secondary's copy of the configuration follows changes you haven't committed
+    yet at once, instead of up to 15 seconds later.
+  - *Switch over* in the GUI works again.
+- **DNS updates:** records you remove from the configuration are now deleted from
+  the DNS server too. Updates can also be signed with an hmac-md5 key, for servers
+  that need it.
+- Changes to notifications, mail servers and certificate authorities now show as
+  uncommitted changes, so Commit picks them up.
+- The firewall's DHCP clients no longer send requests while the interface's cable
+  is unplugged or its link is down.
+- On hardware without a serial port, no serial console login is started.
+
+### Security
+
+- Built with Go 1.26.12 and updated libraries (golang.org/x/net 0.64.0, go-jose
+  4.1.6), which fix security issues in the web server and in the ACME proxy's
+  request checks.
 
 ### Changes to know about
 
@@ -28,6 +75,26 @@ here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
   clients don't. The RSA host key is no longer offered, so a client that pinned it
   asks once to accept the firewall's other key. portitor-manager is not affected.
 - SSH port, agent and X11 forwarding is off, and RSA user keys need 3072 bits.
+- **The old names of 1.0.0 are gone**, as announced in 1.1.0. Update scripts that
+  still use them; 1.1.0 showed a warning for each:
+  - The CLI and the API take only the paths of 1.1.0: no `instance <hostname> ...`
+    for the firewall itself (leave that part out), `virtual-firewall` instead of
+    `instance`, and the grouped paths (`firewall rules rule 7`, `ntp enabled`,
+    `routing bgp vrf red`, ...). See the Help page's *Command line* for the table.
+  - The settings' names of 1.0.0 (`ha-role`, an interface's `kind`, ...) are
+    refused; use `cluster-role`, `type` and the other new names.
+  - `show ha` is `show cluster`, and the API's `/api/ha/promote` is
+    `/api/cluster/promote`.
+  - The configuration commands (`cli`, `set`, `commit`, `createadmin`, `promote`,
+    ...) are run as `portitor`. Typed as `portitor-config` they are refused, with
+    the command to use instead; scripts that run them without a terminal are not
+    affected.
+  - `portitor-web` is only `portitor-manager`: the old command is removed,
+    `/etc/portitor/web.yaml` is no longer read, and `install.py --web` is
+    `--manager`.
+  - Configurations, backups and exported virtual firewalls of 1.0.0 are still
+    converted when they are read, and a 1.0.0 installation can still be updated
+    straight to this release.
 
 ## v1.1.0
 

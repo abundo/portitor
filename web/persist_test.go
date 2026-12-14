@@ -64,12 +64,12 @@ func restart(t *testing.T, env *testEnv, dir string) *Server {
 func TestFilesSurviveARestart(t *testing.T) {
 	dir := t.TempDir()
 	env, agents, branch := twoFirewallsIn(t, dir)
-	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
-	env.post("instance=shop/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
+	env.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
+	env.post("virtual-firewall=shop/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
-	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "forward", "action": "drop", "enabled": true})
+	env.post("firewall/rules/rule", map[string]any{"chain": "forward", "action": "drop", "enabled": true})
 	for _, f := range []string{"candidate.json", "entry-ids.json", "state.json", "deployments.jsonl", "ids.json"} {
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Errorf("%s: %v", f, err)

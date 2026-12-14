@@ -20,7 +20,7 @@ import (
 func TestIPListsAndTasks(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=wan", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("interface=wan", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 	fw := firstFirewall(t, env).Name
 
 	const key = "bouncer-key-0123456789"
@@ -81,11 +81,11 @@ func TestIPListsAndTasks(t *testing.T) {
 	env.put("objects/ip-list=drop", map[string]any{"url": "https://example.com/drop.txt", "username": "u", "password": "p"})
 
 	// Rules take IP lists; NAT rules and other address fields don't.
-	rule := env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "in-interfaces": []string{"wan"}, "src-addrs": []string{"@crowdsec", "@drop", "192.0.2.0/24"}, "action": "drop"})
-	if rec := env.cfg("POST", "instance=main/firewall/rules/rule", map[string]any{"chain": "input", "src-addrs": []string{"@nope"}, "action": "drop"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no IP list nope") {
+	rule := env.post("firewall/rules/rule", map[string]any{"chain": "input", "in-interfaces": []string{"wan"}, "src-addrs": []string{"@crowdsec", "@drop", "192.0.2.0/24"}, "action": "drop"})
+	if rec := env.cfg("POST", "firewall/rules/rule", map[string]any{"chain": "input", "src-addrs": []string{"@nope"}, "action": "drop"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no IP list nope") {
 		t.Errorf("unknown list: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("POST", "instance=main/firewall/nat/rule", map[string]any{"kind": "masquerade", "out-interfaces": []string{"wan"}, "src-addrs": []string{"@drop"}}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("POST", "firewall/nat/rule", map[string]any{"kind": "masquerade", "out-interfaces": []string{"wan"}, "src-addrs": []string{"@drop"}}); rec.Code != http.StatusBadRequest {
 		t.Errorf("list in NAT: %d %s", rec.Code, rec.Body)
 	}
 
@@ -109,7 +109,7 @@ func TestIPListsAndTasks(t *testing.T) {
 	// Renaming a list rewrites the rules and tasks; deleting one in use is
 	// refused.
 	env.mustCfg("POST", "objects/ip-list=crowdsec?action=rename", map[string]any{"keys": []string{"cs"}})
-	if got := env.node("instance=main/firewall/rules/rule=" + rule).LeafLists["src-addrs"]; strings.Join(got, " ") != "@cs @drop 192.0.2.0/24" {
+	if got := env.node("firewall/rules/rule=" + rule).LeafLists["src-addrs"]; strings.Join(got, " ") != "@cs @drop 192.0.2.0/24" {
 		t.Errorf("rule after rename: %v", got)
 	}
 	if rec := env.cfg("DELETE", "objects/ip-list=cs", nil); rec.Code != http.StatusBadRequest {

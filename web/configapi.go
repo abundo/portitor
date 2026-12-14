@@ -90,15 +90,6 @@ func (s *Server) configRequest(c *echo.Context) (ds string, p datastore.Path, er
 	if p, err = parseConfigPath(raw); err != nil {
 		return ds, p, err
 	}
-	// Names of before 1.1.0 (px:was), until 1.2.0.
-	t, err := s.tree()
-	if err != nil {
-		return ds, p, err
-	}
-	p, renamed := datastore.RenamedPath(t.schema, p)
-	if len(renamed) > 0 {
-		c.Response().Header().Add("X-Portitor-Warnings", strings.Join(renamed, "; "))
-	}
 	return ds, p, nil
 }
 
@@ -179,15 +170,6 @@ func (e *notFound) Error() string { return e.what + " is not there" }
 
 // configJSON is the JSON of what is at p in t.
 func configJSON(t *datastore.Tree, p datastore.Path, o datastore.JSONOptions) ([]byte, error) {
-	if len(p) > 0 && len(t.ResolveHost(p)) == 0 {
-		// The host named as its instance of 1.0.0 (until 1.2.0): it, in
-		// that shape, not the whole configuration.
-		entry, err := hostAsEntry(t)
-		if err != nil {
-			return nil, err
-		}
-		return datastore.NodeJSON(entry, o)
-	}
 	ss, err := datastore.ResolveAll(t.Root.S, p)
 	if err != nil {
 		return nil, err
@@ -709,10 +691,6 @@ func (s *Server) checkEdit(acc treeAccess, scope map[string]bool, before, work *
 	}
 	if errs := newProblems(was, warnings); len(errs) > 0 && !onlyFirewalls {
 		return nil, "", &datastore.ValidationError{Problems: errs}
-	}
-	// Paths of 1.0.0 the edit took (the host as an instance), until 1.2.0.
-	for _, d := range work.Deprecated {
-		warnings = append(warnings, errors.New(d))
 	}
 	return warnings, "", nil
 }

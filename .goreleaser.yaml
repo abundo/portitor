@@ -29,7 +29,8 @@ builds:
     ldflags:
       - -s -w -X github.com/abundo/portitor/internal/buildinfo.Version={{.Version}} -X github.com/abundo/portitor/internal/buildinfo.Commit={{.Commit}} -X github.com/abundo/portitor/internal/buildinfo.Date={{.CommitDate}}
 
-  # The same binary as portitor-web, until 1.2.0: the install.py of 1.0.x
+  # The same binary as portitor-web, while 1.0.x may update straight to
+  # this release: the install.py of 1.0.x
   # looks for portitor-web (and deploy/web.yaml) in an archive before it
   # hands over to the archive's own install.py, which installs
   # portitor-manager.

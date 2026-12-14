@@ -15,9 +15,9 @@ import (
 func TestDynDNS(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 	env.vf("lab")
-	env.put("instance=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
+	env.put("virtual-firewall=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
 
 	const secret = "c2VjcmV0c2VjcmV0c2VjcmV0"
 	client := map[string]any{
@@ -31,14 +31,14 @@ func TestDynDNS(t *testing.T) {
 	} {
 		c := maps.Clone(client)
 		c[field] = v
-		if rec := env.cfg("PUT", "instance=main/dns-update=home", c); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "dns-update=home", c); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad %s accepted: %d %s", field, rec.Code, rec.Body)
 		}
 	}
-	if rec := env.cfg("PUT", "instance=main/dns-update=..", client); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "dns-update=..", client); rec.Code != http.StatusBadRequest {
 		t.Errorf("bad name accepted: %d %s", rec.Code, rec.Body)
 	}
-	home := "instance=main/dns-update=home"
+	home := "dns-update=home"
 	env.put(home, client)
 	if d := env.node(home); d.Leaf("zone") != "example.com" || d.Leaf("tsig-algorithm") != "hmac-sha256" {
 		t.Errorf("not normalised: %+v", d.Leaves)
@@ -82,7 +82,7 @@ func TestDynDNS(t *testing.T) {
 		t.Errorf("zone change: %d %s", rec.Code, rec.Body)
 	}
 	// The interface can't go away under the client.
-	if rec := env.cfg("DELETE", "instance=main/interface=eth0", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "interface=eth0", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete used interface: %d %s", rec.Code, rec.Body)
 	}
 
@@ -104,13 +104,13 @@ func TestDynDNS(t *testing.T) {
 		t.Errorf("key not cleared: %+v", d.Leaves)
 	}
 	env.mustCfg("DELETE", home, nil)
-	env.mustCfg("DELETE", "instance=main/interface=eth0", nil)
+	env.mustCfg("DELETE", "interface=eth0", nil)
 }
 
 func TestDNSUpdateProvider(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 
 	const token = "cf-token-secret"
 	settings := func(m map[string]string) []map[string]any {
@@ -125,7 +125,7 @@ func TestDNSUpdateProvider(t *testing.T) {
 		"provider": "glesys", "provider-setting": settings(map[string]string{"project": "CL1", "api_key": token}),
 		"server": "192.0.2.53", "tsig-name": "k.example.com", // left out with a provider
 	}
-	home := "instance=main/dns-update=home"
+	home := "dns-update=home"
 	for name, s := range map[string]map[string]string{
 		"missing key":   {"project": "CL1"},
 		"unknown field": {"project": "CL1", "api_key": "k", "nope": "x"},
@@ -178,9 +178,9 @@ func TestDNSUpdateProvider(t *testing.T) {
 func TestDynDNSRecordsReplace(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
-	env.put("instance=main/dns-update=home", map[string]any{"enabled": false, "interface": "eth0", "server": "192.0.2.53", "zone": "example.com"})
-	path := "instance=main/dns-update=home/record"
+	env.put("interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("dns-update=home", map[string]any{"enabled": false, "interface": "eth0", "server": "192.0.2.53", "zone": "example.com"})
+	path := "dns-update=home/record"
 	for what, body := range map[string][]map[string]any{
 		"duplicate":      {{"id": 1, "name": "home", "type": "A"}, {"id": 2, "name": "home", "type": "a"}},
 		"cname conflict": {{"id": 1, "name": "www", "type": "CNAME", "value": "home"}, {"id": 2, "name": "www", "type": "TXT"}},
@@ -192,11 +192,11 @@ func TestDynDNSRecordsReplace(t *testing.T) {
 		}
 	}
 	env.put(path, []map[string]any{{"id": 1, "name": "@", "type": "a", "ttl": 60}, {"id": 2, "name": "www", "type": "CNAME", "value": "@"}})
-	if rs := env.node("instance=main/dns-update=home").Lists["record"]; len(rs) != 2 || rs[0].Leaf("type") != "A" || rs[1].Leaf("type") != "CNAME" {
+	if rs := env.node("dns-update=home").Lists["record"]; len(rs) != 2 || rs[0].Leaf("type") != "A" || rs[1].Leaf("type") != "CNAME" {
 		t.Fatalf("replace: %v", rs)
 	}
 	env.put(path, []map[string]any{})
-	if rs := env.node("instance=main/dns-update=home").Lists["record"]; len(rs) != 0 {
+	if rs := env.node("dns-update=home").Lists["record"]; len(rs) != 0 {
 		t.Fatalf("clear: %v", rs)
 	}
 }

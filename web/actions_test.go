@@ -59,12 +59,12 @@ func TestActionInput(t *testing.T) {
 		{"domains": []string{"a.example.com"}, "bogus": true},
 		{"domains": []string{"a.example.com"}, "common-name": strings.Repeat("x", 65)},
 	} {
-		if rec := env.do("POST", "/api/config/candidate/instance=main/certificates/certificate=c1?action=generate", body); rec.Code != http.StatusBadRequest {
+		if rec := env.do("POST", "/api/config/candidate/certificates/certificate=c1?action=generate", body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%v: %d %s", body, rec.Code, rec.Body)
 		}
 	}
 	// The defaults fill in what is left out (key type, days).
-	if rec := env.do("POST", "/api/config/candidate/instance=main/certificates/certificate=c1?action=generate", map[string]any{"domains": []string{"a.example.com"}}); rec.Code != http.StatusOK {
+	if rec := env.do("POST", "/api/config/candidate/certificates/certificate=c1?action=generate", map[string]any{"domains": []string{"a.example.com"}}); rec.Code != http.StatusOK {
 		t.Fatalf("generate: %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("POST", "/api/config/candidate/objects/ip-list=nope?action=schedule", map[string]any{}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "mandatory") {
@@ -98,17 +98,17 @@ tools `+wg+` next
 		t.Error("rekey made no key")
 	}
 
-	cliScript(t, cenv, "configure\ntools instance "+host+" certificate c2 generate domains [ c2.example.com ] days 30 key-type ec384\n")
+	cliScript(t, cenv, "configure\ntools certificates certificate c2 generate domains [ c2.example.com ] days 30 key-type ec384\n")
 	cand, _ = cenv.Store.Candidate(ctx)
 	if c := instNode(cand, host).EntryAt("certificates/certificate", []string{"c2"}); c == nil || c.Leaves["source"] != fwconfig.CertSourceImport {
 		t.Errorf("generate made %v", c)
 	}
 
 	for script, want := range map[string]string{
-		"tools " + wg + " rekey\n":                                                "configure first",
-		"configure\ntools " + wg + " bogus\n":                                     "no action",
-		"configure\ntools instance " + host + " certificate c3 generate days 0\n": "days",
-		"configure\ntools " + ifc + " move-to\n":                                  "mandatory",
+		"tools " + wg + " rekey\n":                                       "configure first",
+		"configure\ntools " + wg + " bogus\n":                            "no action",
+		"configure\ntools certificates certificate c3 generate days 0\n": "days",
+		"configure\ntools " + ifc + " move-to\n":                         "mandatory",
 	} {
 		var b bytes.Buffer
 		if err := cli.RunScript(ctx, cenv, strings.NewReader(script), &b); err == nil || !strings.Contains(err.Error()+b.String(), want) {

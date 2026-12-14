@@ -782,15 +782,6 @@ func portalHAToCluster(obj map[string]json.RawMessage) (bool, error) {
 	return true, nil
 }
 
-// renamedValue is v of the leaf name in this release: a value of before
-// 1.1.0 given under the leaf's old name, until 1.2.0.
-func renamedValue(name, v string) string {
-	if name == "cluster-role" && v == "ha_link" {
-		return "cluster_link"
-	}
-	return v
-}
-
 // MoveIDPaths moves the kept ids' paths (XPath, Path.String) of a tree
 // moveObject moved: an entry px:moved-from put below containers is at its
 // new path. It reports whether it moved any; paths of this release's shape

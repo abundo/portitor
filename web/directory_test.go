@@ -158,7 +158,7 @@ func TestDirectoryLogin(t *testing.T) {
 
 	// OpenVPN: the role's group goes to the agent with the directory.
 	env.host("main")
-	env.mustCfg("POST", "instance=main/certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
+	env.mustCfg("POST", "certificates/certificate=vpn?action=generate", map[string]any{"domains": []string{"vpn.example.com"}, "key-type": "ec256", "days": 30})
 	env.mustIfaceVPN("main", "ovpn0", map[string]any{"type": "openvpn", "enabled": true, "addresses": []string{"10.8.0.1/24"}},
 		map[string]any{"tcp-addresses": []string{"10.9.0.1/24"}, "certificate": "vpn", "role": "vpn"})
 	_ = role

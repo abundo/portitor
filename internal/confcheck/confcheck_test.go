@@ -24,9 +24,9 @@ func tree(t *testing.T, js string) *datastore.Tree {
 
 const base = `{"portitor:instance": [
 	{"name": "host", "is-default": true, "firewall": "fw",
-	 "interface": [{"name": "wan0", "kind": "physical", "addresses": ["192.0.2.1/24"]},
-	               {"name": "lan0", "kind": "physical", "addresses": ["10.0.0.1/24"]}]},
-	{"name": "lab", "firewall": "fw", "interface": [{"name": "eth1", "kind": "physical"}]}
+	 "interface": [{"name": "wan0", "type": "physical", "addresses": ["192.0.2.1/24"]},
+	               {"name": "lan0", "type": "physical", "addresses": ["10.0.0.1/24"]}]},
+	{"name": "lab", "firewall": "fw", "interface": [{"name": "eth1", "type": "physical"}]}
 ]}`
 
 // edit applies fn to a copy of before, normalizes what changed and checks
@@ -78,9 +78,9 @@ func TestHooks(t *testing.T) {
 		"unknown service":        {`{"id": 6, "chain": "input", "services": ["nosuch"]}`, "firewall/rules/rule", "no service"},
 		"unknown interface":      {`{"id": 7, "chain": "input", "in-interfaces": ["eth9"]}`, "firewall/rules/rule", "not an interface"},
 		"unknown IP list":        {`{"id": 8, "chain": "input", "src-addrs": ["@bad"]}`, "firewall/rules/rule", "no IP list"},
-		"HA role in a VF":        {`{"name": "eth2", "kind": "physical", "cluster-role": "cluster_link"}`, "virtual-firewall=lab/interface", "not of a virtual firewall"},
-		"HA role on the host":    {`{"name": "eth2", "kind": "physical", "cluster-role": "cluster_link"}`, "interface", ""},
-		"address twice":          {`{"name": "lan1", "kind": "physical", "addresses": ["10.0.0.1/24"]}`, "interface", "already on lan0"},
+		"HA role in a VF":        {`{"name": "eth2", "type": "physical", "cluster-role": "cluster_link"}`, "virtual-firewall=lab/interface", "not of a virtual firewall"},
+		"HA role on the host":    {`{"name": "eth2", "type": "physical", "cluster-role": "cluster_link"}`, "interface", ""},
+		"address twice":          {`{"name": "lan1", "type": "physical", "addresses": ["10.0.0.1/24"]}`, "interface", "already on lan0"},
 		"reservation, no name":   {`{"address": "10.0.0.9", "mac": "02:00:00:00:00:09"}`, "ipam/address", "needs a DNS name"},
 		"DHCP range outside":     {`{"prefix": "10.0.0.0/24", "dhcp-enabled": true, "dhcp-range-start": "10.0.1.1", "dhcp-range-end": "10.0.1.9"}`, "ipam/prefix", "not inside"},
 		"link in one VF":         {`{"name": "l1", "instance-a": "lab", "interface-a": "x0", "instance-b": "lab", "interface-b": "x1"}`, "link", "two different"},
@@ -205,9 +205,9 @@ func TestRoutingHooks(t *testing.T) {
 func TestServiceHooks(t *testing.T) {
 	tr := tree(t, `{"portitor:instance": [
 		{"name": "host", "is-default": true, "firewall": "fw",
-		 "interface": [{"name": "wan0", "kind": "physical"}],
+		 "interface": [{"name": "wan0", "type": "physical"}],
 		 "dns-soa-template": [{"name": "std", "mname": "ns1.example.com", "rname": "hostmaster.example.com"}]},
-		{"name": "lab", "firewall": "fw", "interface": [{"name": "eth1", "kind": "physical"}],
+		{"name": "lab", "firewall": "fw", "interface": [{"name": "eth1", "type": "physical"}],
 		 "dns-zone": [{"name": "lab.example", "dns-template": "fw-t"}]}],
 		"portitor:dns-soa-template": [{"name": "fw-std", "mname": "ns1.example.com", "rname": "hostmaster.example.com"}],
 		"portitor:dns-template": [{"name": "fw-t", "soa-template": "fw-std", "nameserver": [{"name": "ns1.example.com", "address": ""}]}]}`)

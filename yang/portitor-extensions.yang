@@ -79,16 +79,15 @@ module portitor-extensions {
   extension was {
     argument name;
     description
-      "The node's name before 1.1.0: paths with it are taken, with a warning,
-       until 1.2.0; datastore.Migrate renames it in a stored tree.";
+      "The node's name before 1.1.0: datastore.Migrate renames it in a stored
+       tree.";
   }
   extension moved-from {
     argument name;
     description
       "The node's name before 1.1.0 as a child of the list entry (or the
        top level) it is now below in containers: datastore.Migrate moves it
-       in a stored tree, the CLI takes the old name, with a warning, until
-       1.2.0.";
+       in a stored tree.";
   }
 
   extension fixed {

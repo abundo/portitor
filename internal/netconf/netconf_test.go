@@ -275,22 +275,3 @@ func TestGetState(t *testing.T) {
 		t.Errorf("state in get-config: %s", r)
 	}
 }
-
-// Until 1.2.0 an edit may name the host as the instance it was in 1.0.0
-// (its hostname): it edits the top level.
-func TestEditTheHostAsAnInstance(t *testing.T) {
-	env, _ := newEnv()
-	c := dial(t, env, true)
-	c.ok(edit(`<hostname ` + cfg + `>main</hostname>`))
-	c.ok(edit(`<virtual-firewall ` + cfg + `><name>main</name>
-		<interface><name>wan0</name><type>physical</type></interface>
-		</virtual-firewall>`))
-	r := c.rpc(`<get-config><source><candidate/></source><filter type="subtree"><interface ` + cfg + `/></filter></get-config>`)
-	if !strings.Contains(r, "<name>wan0</name>") {
-		t.Errorf("the host's interfaces:\n%s", r)
-	}
-	r = c.rpc(`<get-config><source><candidate/></source><filter type="subtree"><virtual-firewall ` + cfg + `/></filter></get-config>`)
-	if strings.Contains(r, "<name>main</name>") {
-		t.Errorf("the host became a virtual firewall:\n%s", r)
-	}
-}

@@ -39,8 +39,7 @@ What gets installed:
                   of the firewalls in its configuration, portitor-manager
                   list-firewalls, and their cluster peers).
   --manager [HOST]  portitor-manager on HOST (default this host), over SSH
-                  like --agent (plus the firewalls, as above); --web is the
-                  same, until 1.2.0
+                  like --agent (plus the firewalls, as above)
   --agent [HOST]  portitor-agent and portitor-config on HOST (default this
                   host), over SSH as
                   --ssh-user (default portitor, which needs passwordless
@@ -111,8 +110,7 @@ ARCHIVE_OS = "linux"
 
 BIN_DIR = "/usr/bin"
 # The one binary: portitor-manager, and portitor-config by that name (a
-# symlink). portitor-web, its name before 1.1.0, stays a symlink to it until
-# 1.2.0.
+# symlink). portitor-web, its name before 1.1.0, is removed by the update.
 WEB_BIN = f"{BIN_DIR}/portitor-manager"
 OLD_WEB_BIN = f"{BIN_DIR}/portitor-web"
 AGENT_BIN = f"{BIN_DIR}/portitor-agent"
@@ -163,7 +161,7 @@ AGENT_UNITS = (
     "portitor-snmpd@.service",
     "portitor-conntrackd@.service",
     "portitor-openvpn@.service",
-    # Before several OpenVPN servers per virtual firewall (until 1.2.0).
+    # Before several OpenVPN servers per virtual firewall, 1.1.0 (until 1.3.0).
     "portitor-openvpn-udp@.service",
     "portitor-openvpn-tcp@.service",
     "portitor-suricata@.service",
@@ -839,7 +837,7 @@ def integrity_update(host: Host, step: str) -> None:
     """Tell the host's agent an update begins or ended (step update-begin or
     update-end): its integrity checks wait meanwhile and take what the update
     changed as their new baseline. An agent that doesn't answer or doesn't
-    know it (stopped, before 1.2.0) is no error: the changes are reported."""
+    know it (stopped, or before integrity checks) is no error: the changes are reported."""
     cli = shlex.quote(CLI_LINK)
     host.run(f"[ ! -x {cli} ] || {cli} request integrity {step} >/dev/null 2>&1 || true",
              desc=f"portitor request integrity {step}", check=False)
@@ -1176,10 +1174,10 @@ def update_setup(host: Host, deploy: Path) -> None:
 
 
 def install_binary(host: Host, binary: Path) -> None:
-    """The binary as portitor-manager, with portitor-web (its name before
-    1.1.0) a symlink to it until 1.2.0."""
+    """The binary as portitor-manager; portitor-web, its name before 1.1.0,
+    removed."""
     host.put(binary, WEB_BIN, "0755")
-    host.run(f"ln -sfn portitor-manager {shlex.quote(OLD_WEB_BIN)}", desc=f"ln -s portitor-manager {OLD_WEB_BIN}")
+    host.run(f"rm -f {shlex.quote(OLD_WEB_BIN)}", desc=f"rm -f {OLD_WEB_BIN}")
 
 
 def migrate_manager(host: Host) -> tuple[bool, bool]:
@@ -2386,12 +2384,12 @@ Examples:
   ./install.py                          pick a release (TUI), update what is installed
   ./install.py --list                   show releases; exit 2 if one is newer
   ./install.py --install latest --yes   unattended update
-  ./install.py --install v1.2.0 --web --agent fw.example.net
+  ./install.py --install v1.2.0 --manager --agent fw.example.net
   ./install.py --source --dry-run       from this tree, show what would change
   ./install.py --source --agent 192.168.1.1   this tree's agent onto the firewall only
-  ./install.py --source --web gui.example.net --agent fw.example.net   this tree onto both
+  ./install.py --source --manager gui.example.net --agent fw.example.net   this tree onto both
   ./install.py --install latest --agent fw1,fw2   both firewalls of a cluster, secondary first
-  ./install.py --local portitor_1.2.0_linux_amd64.tar.gz --web --agent
+  ./install.py --local portitor_1.2.0_linux_amd64.tar.gz --manager --agent
 
 Environment:
   GITHUB_TOKEN / GH_TOKEN   token for a private repo (else `gh auth token`)
@@ -2399,8 +2397,8 @@ Environment:
 """,
     )
     what = p.add_argument_group("what to install (default: what is installed on this host)")
-    what.add_argument("--manager", "--web", dest="web", nargs="?", const="localhost", metavar="HOST",
-                      help="portitor-manager on HOST (default this host); --web until 1.2.0")
+    what.add_argument("--manager", dest="web", nargs="?", const="localhost", metavar="HOST",
+                      help="portitor-manager on HOST (default this host)")
     what.add_argument("--agent", nargs="?", const="localhost", action="append", metavar="HOST[,HOST...]",
                       help="portitor-agent on HOST (default this host); repeat it, or separate hosts "
                            "by commas, for several (one at a time, HA secondaries first)")

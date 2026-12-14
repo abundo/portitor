@@ -284,7 +284,7 @@ func TestIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := tree.EditJSON(datastore.Path{{Name: "interface"}}, datastore.EditCreate,
-		[]byte(`{"name": "dmz0", "kind": "physical"}`)); err != nil {
+		[]byte(`{"name": "dmz0", "type": "physical"}`)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := assign(t, db, tree); err != nil {
@@ -305,7 +305,7 @@ func TestIDs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := tree.EditJSON(datastore.Path{{Name: "interface"}}, datastore.EditCreate,
-		[]byte(`{"name": "dmz0", "kind": "physical"}`)); err != nil {
+		[]byte(`{"name": "dmz0", "type": "physical"}`)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := assign(t, db, tree); err != nil {

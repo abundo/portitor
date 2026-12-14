@@ -48,7 +48,7 @@ func TestRoles(t *testing.T) {
 	if rec := env.do("DELETE", fmt.Sprintf("/api/roles/%d", r.ID), nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete instance role: %d", rec.Code)
 	}
-	env.mustCfg("POST", "instance=lab?action=rename", map[string]any{"keys": []string{"lab2"}})
+	env.mustCfg("POST", "virtual-firewall=lab?action=rename", map[string]any{"keys": []string{"lab2"}})
 	r = env.roles()["vf-lab2"]
 	if r.ID == 0 || len(r.Members) != 1 || r.Members[0].Level != "admin" {
 		t.Fatalf("renamed instance role: %+v", env.roles())
@@ -82,7 +82,7 @@ func TestRoles(t *testing.T) {
 	if n := len(env.roles()["ops"].Members); n != 0 {
 		t.Errorf("ops members after user delete: %d", n)
 	}
-	env.mustCfg("DELETE", "instance=lab2", nil)
+	env.mustCfg("DELETE", "virtual-firewall=lab2", nil)
 	if _, ok := env.roles()["vf-lab2"]; !ok {
 		t.Error("instance role gone before the commit")
 	}

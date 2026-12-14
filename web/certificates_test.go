@@ -28,9 +28,9 @@ import (
 func TestCertificates(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=wan", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("interface=wan", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 	env.vf("lab")
-	env.put("instance=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
+	env.put("virtual-firewall=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
 
 	cert := map[string]any{"enabled": true, "interface": "wan",
 		"domains": []string{"WWW.Example.com.", " example.com"}, "email": "admin@example.com"}
@@ -44,15 +44,15 @@ func TestCertificates(t *testing.T) {
 	} {
 		c := maps.Clone(cert)
 		c[field] = v
-		if rec := env.cfg("PUT", "instance=main/certificates/certificate=www", c); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "certificates/certificate=www", c); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad %s accepted: %d %s", field, rec.Code, rec.Body)
 		}
 	}
-	if rec := env.cfg("PUT", "instance=main/certificates/certificate=web%2Fserver", cert); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PUT", "certificates/certificate=web%2Fserver", cert); rec.Code != http.StatusBadRequest {
 		t.Errorf("bad name accepted: %d %s", rec.Code, rec.Body)
 	}
-	env.put("instance=main/certificates/certificate=www", cert)
-	if c := env.node("instance=main/certificates/certificate=www"); !slices.Equal(c.LeafLists["domains"], []string{"www.example.com", "example.com"}) ||
+	env.put("certificates/certificate=www", cert)
+	if c := env.node("certificates/certificate=www"); !slices.Equal(c.LeafLists["domains"], []string{"www.example.com", "example.com"}) ||
 		c.Leaf("ca") != "letsencrypt" || c.Leaf("key-type") != "ec256" || c.Leaf("challenge") != "http-01" {
 		t.Errorf("not normalised: %+v %v", c.Leaves, c.LeafLists)
 	}
@@ -72,11 +72,11 @@ func TestCertificates(t *testing.T) {
 	if !found {
 		t.Errorf("no HTTP-01 auto rule: %+v", render.AutoInputRules(main))
 	}
-	if rec := env.cfg("DELETE", "instance=main/interface=wan", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "interface=wan", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete used interface: %d %s", rec.Code, rec.Body)
 	}
-	env.mustCfg("DELETE", "instance=main/certificates/certificate=www", nil)
-	env.mustCfg("DELETE", "instance=main/interface=wan", nil)
+	env.mustCfg("DELETE", "certificates/certificate=www", nil)
+	env.mustCfg("DELETE", "interface=wan", nil)
 }
 
 // testPair returns a self-signed PEM certificate for names and its key.
@@ -99,7 +99,7 @@ func TestCertificateImport(t *testing.T) {
 	env.host("main")
 	chain, key := testPair(t, "www.example.com", "example.com")
 	_, otherKey := testPair(t, "other.example.com")
-	www := "instance=main/certificates/certificate=www"
+	www := "certificates/certificate=www"
 
 	if rec := env.cfg("PUT", www, map[string]any{"enabled": true, "source": "import", "full-chain": chain, "priv-key": otherKey}); rec.Code != http.StatusBadRequest {
 		t.Errorf("mismatched key accepted: %d %s", rec.Code, rec.Body)
@@ -143,7 +143,7 @@ func TestCertificateImport(t *testing.T) {
 func TestCertificateSelfSigned(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	fw := "instance=main/certificates/certificate=fw"
+	fw := "certificates/certificate=fw"
 	for _, g := range []map[string]any{
 		{"domains": []string{}, "days": 365},
 		{"domains": []string{"bad name"}, "days": 365},
@@ -176,7 +176,7 @@ func TestCertificateSelfSigned(t *testing.T) {
 func TestCertificateAuthority(t *testing.T) {
 	env, _, branch := twoFirewalls(t)
 	gen := func(inst, name string, g map[string]any) *httptest.ResponseRecorder {
-		return env.cfg("POST", "instance="+inst+"/certificates/certificate="+name+"?action=generate", g)
+		return env.cfg("POST", env.in(inst, "certificates/certificate="+name+"?action=generate"), g)
 	}
 	host := "main"
 
@@ -207,7 +207,7 @@ func TestCertificateAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, inst := range []string{"guest", host} {
-		if rec := env.cfg("PUT", "instance="+inst+"/certificates/certificate=ca2", map[string]any{"enabled": true, "source": "import", "full-chain": caChain, "priv-key": caKey}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "certificates authority") {
+		if rec := env.cfg("PUT", env.in(inst, "certificates/certificate=ca2"), map[string]any{"enabled": true, "source": "import", "full-chain": caChain, "priv-key": caKey}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "certificates authority") {
 			t.Errorf("CA imported as a certificate of %s: %d %s", inst, rec.Code, rec.Body)
 		}
 	}
@@ -231,7 +231,7 @@ func TestCertificateAuthority(t *testing.T) {
 	if rec := gen("guest", "www", map[string]any{"domains": []string{"www.example.com"}, "days": 36500, "signed-by": "ca"}); rec.Code != http.StatusOK {
 		t.Fatalf("signed: %d %s", rec.Code, rec.Body)
 	}
-	www := env.node("instance=guest/certificates/certificate=www")
+	www := env.node("virtual-firewall=guest/certificates/certificate=www")
 	wleaf, caLeaf := fwconfig.ChainLeaf(www.Leaf("full-chain")), fwconfig.ChainLeaf(ca.Leaf("full-chain"))
 	if wleaf.IsCA || wleaf.Issuer.CommonName != "Example CA" || !wleaf.NotAfter.Equal(caLeaf.NotAfter) {
 		t.Errorf("signed: %+v", wleaf.Issuer)
@@ -239,7 +239,7 @@ func TestCertificateAuthority(t *testing.T) {
 	if rec := gen("shop", "fw", map[string]any{"domains": []string{"fw.example.com"}, "days": 30, "signed-by": "ca2"}); rec.Code != http.StatusOK {
 		t.Errorf("signed on the other firewall: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("PATCH", "instance=guest/certificates/certificate=www", map[string]any{"full-chain": ca.Leaf("full-chain")}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("PATCH", "virtual-firewall=guest/certificates/certificate=www", map[string]any{"full-chain": ca.Leaf("full-chain")}); rec.Code != http.StatusBadRequest {
 		t.Errorf("server certificate turned into a CA: %d %s", rec.Code, rec.Body)
 	}
 
@@ -300,22 +300,22 @@ func TestCertificateAuthority(t *testing.T) {
 func TestCertificateDNS01(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=wan", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
-	env.put("instance=main/dns-update=acme", map[string]any{"enabled": false, "interface": "wan", "server": "192.0.2.53", "zone": "acme.example.net", "tsig-name": "acme-key", "tsig-algorithm": "hmac-sha256", "tsig-secret": "c2VjcmV0"})
+	env.put("interface=wan", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("dns-update=acme", map[string]any{"enabled": false, "interface": "wan", "server": "192.0.2.53", "zone": "acme.example.net", "tsig-name": "acme-key", "tsig-algorithm": "hmac-sha256", "tsig-secret": "c2VjcmV0"})
 	env.vf("lab")
-	env.put("instance=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
-	env.put("instance=lab/dns-update=lab", map[string]any{"enabled": false, "interface": "eth9", "server": "192.0.2.53", "zone": "example.org"})
+	env.put("virtual-firewall=lab/interface=eth9", map[string]any{"type": "physical", "enabled": true})
+	env.put("virtual-firewall=lab/dns-update=lab", map[string]any{"enabled": false, "interface": "eth9", "server": "192.0.2.53", "zone": "example.org"})
 
 	cert := map[string]any{"enabled": true, "challenge": "dns-01", "dns-update": "acme", "interface": "wan", "domains": []string{"*.example.com", "example.com"}}
 	for field, v := range map[string]any{"dns-update": "lab", "challenge": "tls-alpn-01"} {
 		c := maps.Clone(cert)
 		c[field] = v
-		if rec := env.cfg("PUT", "instance=main/certificates/certificate=wild", c); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "certificates/certificate=wild", c); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad %s accepted: %d %s", field, rec.Code, rec.Body)
 		}
 	}
-	env.put("instance=main/certificates/certificate=wild", cert)
-	if c := env.node("instance=main/certificates/certificate=wild"); c.Leaf("interface") != "" || c.Leaf("dns-update") != "acme" {
+	env.put("certificates/certificate=wild", cert)
+	if c := env.node("certificates/certificate=wild"); c.Leaf("interface") != "" || c.Leaf("dns-update") != "acme" {
 		t.Errorf("stored: %+v", c.Leaves)
 	}
 
@@ -340,7 +340,7 @@ func TestCertificateDNS01(t *testing.T) {
 	if r := red.Instance("main").Certificates[0].DNS01; r.TSIG.Secret != "<redacted>" || c.DNS01.TSIG.Secret != "c2VjcmV0" {
 		t.Errorf("redacted: %+v, original %+v", r.TSIG, c.DNS01.TSIG)
 	}
-	if rec := env.cfg("DELETE", "instance=main/dns-update=acme", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "dns-update=acme", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete of a client in use: %d %s", rec.Code, rec.Body)
 	}
 }

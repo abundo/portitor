@@ -498,68 +498,24 @@ func lexOrDie(t *testing.T, line string) []token {
 	return toks
 }
 
-// Paths of 1.0.0 are taken until 1.2.0, with a warning: instance is
-// virtual-firewall, and what is grouped by function now is found by its
-// old name (rule is firewall rules rule, ntp-enabled ntp enabled).
-func TestOldPaths(t *testing.T) {
-	s, out, m := newTest(t)
-	run(t, s,
-		"configure",
-		"hostname host",
+// Paths of 1.0.0 are refused since 1.2.0: instance, the names grouped by
+// function now, and the routing paths of every VRF's.
+func TestOldPathsRefused(t *testing.T) {
+	s, _, _ := newTest(t)
+	run(t, s, "configure", "hostname host", "routing vrf red route-table 10")
+	for _, line := range []string{
 		"instance blue rule 7 chain input",
+		"rule 7 chain input",
 		"ntp-enabled true",
 		"/ user admin role admin",
-		"commit now",
-	)
-	for _, want := range []string{
-		"warning: instance is virtual-firewall since 1.1.0",
-		"warning: rule is firewall rules rule since 1.1.0",
-		"warning: ntp-enabled is ntp enabled since 1.1.0",
-		"warning: user is aaa user since 1.1.0",
-	} {
-		if !strings.Contains(out.String(), want) {
-			t.Errorf("output lacks %q:\n%s", want, out)
-		}
-	}
-	r := m.running.Root
-	if b := r.Entry("virtual-firewall", []string{"blue"}); b == nil || b.EntryAt("firewall/rules/rule", []string{"7"}) == nil {
-		t.Errorf("blue: %v", r.Lists)
-	}
-	if r.LeafAt("ntp/enabled") != "true" || r.EntryAt("aaa/user", []string{"admin"}) == nil {
-		t.Errorf("top level: %v", r.Containers)
-	}
-}
-
-// The routing of 1.0.0's CLI paths: bgp <vrf>, bgp-neighbor <vrf> <address>,
-// ospf <version> <vrf>, with a warning; a route by id is refused.
-func TestOldRoutingPaths(t *testing.T) {
-	s, out, m := newTest(t)
-	run(t, s,
-		"configure",
-		"hostname host",
-		"vrf red route-table 10",
 		"bgp main autonomous-system 65000",
 		"bgp red autonomous-system 65001",
-		"bgp-neighbor red 10.0.0.2 peer-as 65010",
 		"ospf 3 main enabled true",
-		"vrf red ipam-prefix 10.1.0.0/16 description red",
-		"commit now",
-	)
-	if !strings.Contains(out.String(), "warning: bgp red is routing bgp vrf red since 1.1.0") {
-		t.Errorf("no warning:\n%s", out)
-	}
-	r := m.running.Root
-	if r.LeafAt("routing/bgp/autonomous-system") != "65000" || r.LeafAt("routing/ospf3/enabled") != "true" {
-		t.Errorf("routing: %v", r.NodeAt("routing"))
-	}
-	if v := r.EntryAt("routing/bgp/vrf", []string{"red"}); v == nil || v.Leaf("autonomous-system") != "65001" || v.Entry("neighbor", []string{"10.0.0.2"}) == nil {
-		t.Errorf("bgp vrf red: %v", v)
-	}
-	if p := r.EntryAt("ipam/vrf", []string{"red"}); p == nil || p.Entry("prefix", []string{"10.1.0.0/16"}) == nil {
-		t.Errorf("ipam vrf red: %v", p)
-	}
-	if err := s.Exec(context.Background(), "route 7 metric 5"); err == nil || !strings.Contains(err.Error(), "keyed by their destination") {
-		t.Errorf("a route by id: %v", err)
+		"route 7 metric 5",
+	} {
+		if err := s.Exec(context.Background(), line); err == nil {
+			t.Errorf("%q taken", line)
+		}
 	}
 }
 

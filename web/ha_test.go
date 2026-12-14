@@ -67,7 +67,7 @@ func TestAgentURL(t *testing.T) {
 func haPairConfigured(t *testing.T) (*testEnv, map[uint]*fleetAgent, uint) {
 	t.Helper()
 	env, agents, pair := haPair(t)
-	env.put("instance=main/interface=lan", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
+	env.put("interface=lan", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24"}})
 	if rec := env.do("POST", "/api/deploy/apply", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("commit: %d %s", rec.Code, rec.Body)
 	}
@@ -80,7 +80,7 @@ func TestPromote(t *testing.T) {
 	if !env.srv.isReplica() {
 		t.Fatal("the secondary's portitor-config is not a replica")
 	}
-	if rec := env.cfg("POST", "instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rec.Code != http.StatusConflict && rec.Code != http.StatusForbidden {
+	if rec := env.cfg("POST", "firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rec.Code != http.StatusConflict && rec.Code != http.StatusForbidden {
 		t.Fatalf("a write on the replica: %d %s", rec.Code, rec.Body)
 	}
 	if rec := env.do("GET", "/api/me", nil); !strings.Contains(rec.Body.String(), `"replica":true`) {
@@ -90,7 +90,7 @@ func TestPromote(t *testing.T) {
 
 	// The primary lost: promoted, the secondary commits as the primary.
 	agents[1].down = true
-	rec := env.do("POST", "/api/ha/promote", map[string]any{})
+	rec := env.do("POST", "/api/cluster/promote", map[string]any{})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("promote: %d %s", rec.Code, rec.Body)
 	}
@@ -142,7 +142,7 @@ func TestPromote(t *testing.T) {
 		t.Errorf("old primary's management: %v", a)
 	}
 	// Writes are the new primary's.
-	if rec := env.cfg("POST", "instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rec.Code != http.StatusCreated {
+	if rec := env.cfg("POST", "firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rec.Code != http.StatusCreated {
 		t.Errorf("a write after the promotion: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -151,15 +151,15 @@ func TestPromoteRefused(t *testing.T) {
 	env, _, pair := haPairConfigured(t)
 	// Not a replica: nothing to promote.
 	asHost(t, env, 1, agentapi.HAPeerConfig{Node: fwconfig.HAPrimary, PeerAlive: true})
-	if rec := env.do("POST", "/api/ha/promote", map[string]any{}); rec.Code != http.StatusConflict {
+	if rec := env.do("POST", "/api/cluster/promote", map[string]any{}); rec.Code != http.StatusConflict {
 		t.Errorf("promote the primary: %d %s", rec.Code, rec.Body)
 	}
 	// The primary heard: only with force.
 	asHost(t, env, pair, agentapi.HAPeerConfig{Node: fwconfig.HASecondary, PeerAlive: true})
-	if rec := env.do("POST", "/api/ha/promote", map[string]any{}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "hears the primary") {
+	if rec := env.do("POST", "/api/cluster/promote", map[string]any{}); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "hears the primary") {
 		t.Errorf("promote with the primary alive: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.do("POST", "/api/ha/promote", map[string]any{"force": true}); rec.Code != http.StatusOK {
+	if rec := env.do("POST", "/api/cluster/promote", map[string]any{"force": true}); rec.Code != http.StatusOK {
 		t.Errorf("promote by force: %d %s", rec.Code, rec.Body)
 	}
 }
@@ -205,14 +205,14 @@ func TestReplicaCopy(t *testing.T) {
 		t.Error("no ETag kept")
 	}
 	// Its tree: the candidate the copy's, running the primary's live commit.
-	if rep.node("instance=main/interface=lan") == nil {
+	if rep.node("interface=lan") == nil {
 		t.Error("the replica's candidate lacks the primary's lan")
 	}
 	run, err := treeBackend{rep.srv}.Running(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
-	lanPath, _ := parseConfigPath("instance=main/interface=lan")
+	lanPath, _ := parseConfigPath("interface=lan")
 	if n, _, _ := run.Find(lanPath); n == nil {
 		t.Error("the replica's running lacks the primary's live commit")
 	}
@@ -394,7 +394,7 @@ func TestPromotedRestart(t *testing.T) {
 	env, agents, pair := haPairConfigured(t)
 	asHost(t, env, pair, agentapi.HAPeerConfig{Node: fwconfig.HASecondary})
 	agents[1].down, agents[pair].fail = true, true
-	if rec := env.do("POST", "/api/ha/promote", map[string]any{}); rec.Code == http.StatusOK {
+	if rec := env.do("POST", "/api/cluster/promote", map[string]any{}); rec.Code == http.StatusOK {
 		t.Fatalf("promote with the apply failing: %d %s", rec.Code, rec.Body)
 	}
 	// A new process: no memory of the promotion.
@@ -488,12 +488,12 @@ func TestPortalKeepsEscapedPath(t *testing.T) {
 	}
 	portal := httptest.NewServer(p.Handler())
 	defer portal.Close()
-	res, err := portalClient(t, p, portal.URL).Get(portal.URL + "/fw/fw1/api/config/candidate/instance=main/ipam/prefix=192.168.1.0%2F24")
+	res, err := portalClient(t, p, portal.URL).Get(portal.URL + "/fw/fw1/api/config/candidate/ipam/prefix=192.168.1.0%2F24")
 	if err != nil {
 		t.Fatal(err)
 	}
 	res.Body.Close()
-	if want := "/api/config/candidate/instance=main/ipam/prefix=192.168.1.0%2F24"; got != want {
+	if want := "/api/config/candidate/ipam/prefix=192.168.1.0%2F24"; got != want {
 		t.Errorf("path at the firewall: %s, want %s", got, want)
 	}
 }
@@ -519,7 +519,7 @@ func TestHAPreempt(t *testing.T) {
 	// A promotion takes it to the new primary.
 	asHost(t, env, pair, agentapi.HAPeerConfig{Node: fwconfig.HASecondary})
 	agents[1].down = true
-	if rec := env.do("POST", "/api/ha/promote", map[string]any{}); rec.Code != http.StatusOK {
+	if rec := env.do("POST", "/api/cluster/promote", map[string]any{}); rec.Code != http.StatusOK {
 		t.Fatalf("promote: %d %s", rec.Code, rec.Body)
 	}
 	if env.firewall(pair).HAPreempt || agents[pair].last().HA.Preempt {

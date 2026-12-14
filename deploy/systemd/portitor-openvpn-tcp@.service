@@ -7,7 +7,7 @@
 # management socket. Started and restarted by portitor-agent; do not enable
 # by hand. portitor-openvpn-udp@ and portitor-openvpn-tcp@ are the same file.
 # Before several servers per virtual firewall; replaced by portitor-openvpn@
-# (kept until 1.2.0, so the agent can stop the units of before).
+# (kept until 1.3.0, so the agent can stop the units of 1.1.0).
 [Unit]
 Description=OpenVPN (%j) for Portitor instance %i
 After=portitor-agent.service

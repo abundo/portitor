@@ -20,10 +20,6 @@ import (
 // DefaultConfigFile is portitor-manager's (PortalConfig).
 const DefaultConfigFile = "/etc/portitor/manager.yaml"
 
-// OldConfigFile is portitor-manager's before 1.1.0, read when DefaultConfigFile
-// is missing, until 1.2.0.
-const OldConfigFile = "/etc/portitor/web.yaml"
-
 // DefaultLocalConfigFile is portitor-config's (Config).
 const DefaultLocalConfigFile = "/etc/portitor/config.yaml"
 

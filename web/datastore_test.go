@@ -38,8 +38,8 @@ func TestCLICommit(t *testing.T) {
 	}
 	host := env.instanceRow("")
 	out := cliScript(t, cenv, `configure
-instance `+host.Name+` interface lo1 kind loopback
-instance `+host.Name+` interface lo1 addresses [ 10.99.0.1/32 ]
+interface lo1 type loopback
+interface lo1 addresses [ 10.99.0.1/32 ]
 commit now comment "lo1 for the lab" reference INC-42
 `)
 	if !strings.Contains(out, "Commit 1: applied.") {
@@ -58,8 +58,8 @@ commit now comment "lo1 for the lab" reference INC-42
 	}
 
 	// An edit in the CLI, then one in the GUI: the commit has both.
-	cliScript(t, cenv, "configure\ninstance "+host.Name+" interface lo1 description cli\n")
-	env.put("instance="+host.Name+"/interface=lo2", map[string]any{"type": "loopback", "enabled": true, "ipv4-mode": "static"})
+	cliScript(t, cenv, "configure\ninterface lo1 description cli\n")
+	env.put(env.in(host.Name, "interface=lo2"), map[string]any{"type": "loopback", "enabled": true, "ipv4-mode": "static"})
 	out = cliScript(t, cenv, "configure\ndiff flat\ncommit stay\n")
 	if strings.Contains(out, "pending") {
 		cliScript(t, cenv, "confirm\n")
@@ -79,7 +79,7 @@ commit now comment "lo1 for the lab" reference INC-42
 	// A commit that fails leaves running as it was, and the candidate.
 	before, _ := cenv.Store.Running(ctx)
 	var bad bytes.Buffer
-	err = cli.RunScript(ctx, cenv, strings.NewReader("configure\ninstance "+host.Name+" interface vl9 kind vlan\ncommit stay\n"), &bad)
+	err = cli.RunScript(ctx, cenv, strings.NewReader("configure\ninterface vl9 type vlan\ncommit stay\n"), &bad)
 	if err == nil {
 		t.Fatalf("a VLAN without a parent committed: %s", bad.String())
 	}
@@ -227,12 +227,11 @@ func TestCLIState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	host := env.instanceRow("")
-	cliScript(t, cenv, "configure\ninstance "+host.Name+" interface lo1 kind loopback\ninstance "+host.Name+" rule 77 chain input\n"+
-		"instance "+host.Name+" ntp-enabled true\ninstance "+host.Name+" ntp-server pool.ntp.org pool true\n"+
-		"instance "+host.Name+" interface br0 kind bridge\ninstance "+host.Name+" interface br0 addresses [ 10.99.0.1/24 ]\n"+
-		"instance "+host.Name+" vrrp-router br0 7 ipv4 [ 10.99.0.9 ]\ncommit now\n")
-	out := cliScript(t, cenv, "info from state / system\ninfo from state / instance "+host.Name+" state\n")
+	cliScript(t, cenv, "configure\ninterface lo1 type loopback\nfirewall rules rule 77 chain input\n"+
+		"ntp enabled true\nntp server pool.ntp.org pool true\n"+
+		"interface br0 type bridge\ninterface br0 addresses [ 10.99.0.1/24 ]\n"+
+		"routing vrrp router br0 7 ipv4 [ 10.99.0.9 ]\ncommit now\n")
+	out := cliScript(t, cenv, "info from state / system\ninfo from state / state\n")
 	t.Log(out)
 	for _, want := range []string{"dry-run true", "generation 1", "ntp {", "vrrp {", `rate-limits "dns server" {`} {
 		if !strings.Contains(out, want) {
@@ -289,7 +288,7 @@ func TestCLICommitDeletingAnInstanceDropsItsRole(t *testing.T) {
 		t.Fatal("no role for the new virtual firewall")
 	}
 	cliScript(t, cenv, "configure\ncommit now\n")
-	out := cliScript(t, cenv, "configure\ndelete instance lab\ncommit now\n")
+	out := cliScript(t, cenv, "configure\ndelete virtual-firewall lab\ncommit now\n")
 	if strings.Contains(out, "pending") {
 		out += cliScript(t, cenv, "confirm\n")
 	}

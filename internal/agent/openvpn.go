@@ -526,7 +526,7 @@ func (a *Agent) applyOpenVPN(ctx context.Context, in *fwconfig.Instance, files r
 	for _, ifc := range devices {
 		want[a.cfg.Units.OpenVPN(in, ifc.Name)] = true
 	}
-	// One per protocol, before several servers (until 1.2.0).
+	// One per protocol, before several servers (1.1.0; until 1.3.0).
 	for i, u := range a.cfg.Units.OpenVPNLegacy(in) {
 		a.disableService(ctx, in, u, files.OpenVPNLegacy[i])
 		if c, err := os.ReadFile(files.OpenVPNLegacy[i]); err == nil && render.Generated(c) && !a.cfg.DryRun {

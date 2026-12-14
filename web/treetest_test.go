@@ -315,6 +315,22 @@ func (env *testEnv) setFirewall(name string, leaves map[string]any) {
 	}
 }
 
+// vfPath is the path of the virtual firewall inst, or "" for the host.
+func (env *testEnv) vfPath(inst string) string {
+	if inst == env.node("").Leaf("hostname") {
+		return ""
+	}
+	return "virtual-firewall=" + inst
+}
+
+// in is the path p in the virtual firewall inst (or the host's).
+func (env *testEnv) in(inst, p string) string {
+	if v := env.vfPath(inst); v != "" {
+		return v + "/" + p
+	}
+	return p
+}
+
 // ifaceVPN changes an interface and its VPN settings (vpn wireguard or
 // openvpn, by its type) in one edit: a PATCH of the virtual firewall inst.
 func (env *testEnv) ifaceVPN(inst, name string, iface, vpn map[string]any) *httptest.ResponseRecorder {
@@ -329,11 +345,11 @@ func (env *testEnv) ifaceVPN(inst, name string, iface, vpn map[string]any) *http
 	}
 	kind, _ := iface["type"].(string)
 	if kind == "" {
-		if n := env.node("instance=" + inst + "/interface=" + name); n != nil {
+		if n := env.node(env.in(inst, "interface="+name)); n != nil {
 			kind = n.Leaf("type")
 		}
 	}
-	return env.cfg("PATCH", "instance="+inst, map[string]any{"interface": []any{i}, "vpn": map[string]any{kind: []any{e}}})
+	return env.cfg("PATCH", env.vfPath(inst), map[string]any{"interface": []any{i}, "vpn": map[string]any{kind: []any{e}}})
 }
 
 // mustIfaceVPN is ifaceVPN that fails the test unless the change is made.

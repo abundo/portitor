@@ -44,82 +44,6 @@ type Tree struct {
 	// Migrated: UnmarshalJSON read it in an earlier release's shape
 	// (Migrate), so what keeps it should write it again.
 	Migrated bool
-	// Deprecated are the warnings of paths of an earlier release that an
-	// edit or a find took (HostPath), for the frontends to pass on.
-	Deprecated []string
-}
-
-// HostPath is p in this release's shape: until 1.2.0 a path may name the
-// host as the instance it was in 1.0.0 (instance <hostname> ...), which
-// is the top level now; such a path is taken, with a warning in
-// t.Deprecated.
-func (t *Tree) HostPath(p Path) Path {
-	p, renamed := t.renamedPath(p)
-	for _, r := range renamed {
-		if !slices.Contains(t.Deprecated, r) {
-			t.Deprecated = append(t.Deprecated, r)
-		}
-	}
-	q, ok := t.hostPath(p)
-	if ok {
-		host := t.Root.Leaf("hostname")
-		msg := fmt.Sprintf("instance %s: the host's configuration is at the top level since 1.1.0; leave out \"instance %s\" (accepted until 1.2.0)", host, host)
-		if !slices.Contains(t.Deprecated, msg) {
-			t.Deprecated = append(t.Deprecated, msg)
-		}
-	}
-	return q
-}
-
-// ResolveHost is HostPath without the warning: for reading a tree others
-// may read too.
-func (t *Tree) ResolveHost(p Path) Path {
-	p, _ = t.renamedPath(p)
-	q, _ := t.hostPath(p)
-	return q
-}
-
-// renamedPath is p with the names nodes had before 1.1.0 (px:was) given
-// their new ones, until 1.2.0, and the warnings for those it renamed.
-func (t *Tree) renamedPath(p Path) (Path, []string) {
-	return RenamedPath(t.Root.S, p)
-}
-
-// RenamedPath is p, from root, with the names nodes had before 1.1.0
-// (px:was) given their new ones, and the warnings for those it renamed.
-func RenamedPath(root *schema.Node, p Path) (Path, []string) {
-	var warn []string
-	at := root
-	for i, e := range p {
-		if at == nil {
-			break
-		}
-		c := at.Child(e.Name)
-		if c == nil {
-			if c = at.Renamed(e.Name); c != nil {
-				if warn == nil {
-					p = slices.Clone(p)
-				}
-				p[i].Name = c.Name
-				warn = append(warn, fmt.Sprintf("%s is %s since 1.1.0 (the old name is accepted until 1.2.0)", e.Name, c.Name))
-			}
-		}
-		at = c
-	}
-	return p, warn
-}
-
-// hostPath is HostPath without the warning (a find, which changes
-// nothing, on a tree others may read), and whether it took the host's.
-func (t *Tree) hostPath(p Path) (Path, bool) {
-	if len(p) == 0 || p[0].Name != VFList || len(p[0].Keys) != 1 || t.Root.S.Ext["table"] == "" {
-		return p, false
-	}
-	host := t.Root.Leaf("hostname")
-	if host == "" || p[0].Keys[0] != host || t.Root.Entry(VFList, p[0].Keys) != nil {
-		return p, false
-	}
-	return slices.Clone(p[1:]), true
 }
 
 // Renamed is an entry renamed: its path before, and its new keys.
@@ -399,7 +323,6 @@ func writable(ss []*schema.Node) error {
 // schema, for a leaf or leaf-list), or nil when an entry or container is
 // missing.
 func (t *Tree) Find(p Path) (node *Node, leaf *schema.Node, err error) {
-	p = t.ResolveHost(p)
 	ss, err := Resolve(t.Root.S, p)
 	if err != nil {
 		return nil, nil, err
@@ -427,7 +350,6 @@ func (t *Tree) Find(p Path) (node *Node, leaf *schema.Node, err error) {
 // Ensure returns the node at p (a container or entry), creating what is
 // missing along it. New entries' keys are checked against their types.
 func (t *Tree) Ensure(p Path) (*Node, error) {
-	p = t.HostPath(p)
 	ss, err := Resolve(t.Root.S, p)
 	if err != nil {
 		return nil, err
@@ -572,12 +494,10 @@ func (t *Tree) splitLeaf(p Path, kinds ...schema.Kind) (Path, *schema.Node, erro
 
 // Set sets a leaf. A key can't be set: Rename changes it.
 func (t *Tree) Set(p Path, value string) error {
-	p = t.HostPath(p)
 	np, leaf, err := t.splitLeaf(p, schema.Leaf)
 	if err != nil {
 		return err
 	}
-	value = renamedValue(leaf.Name, value) // a value of before 1.1.0, until 1.2.0
 	if leaf.IsKey() {
 		return errAt(t, p, "%s is a key; rename the entry to change it", leaf.Name)
 	}
@@ -595,7 +515,6 @@ func (t *Tree) Set(p Path, value string) error {
 
 // SetList replaces a leaf-list's values (none removes it).
 func (t *Tree) SetList(p Path, values []string) error {
-	p = t.HostPath(p)
 	np, leaf, err := t.splitLeaf(p, schema.LeafList)
 	if err != nil {
 		return err
@@ -624,7 +543,6 @@ func (t *Tree) SetList(p Path, values []string) error {
 
 // Add adds a value to a leaf-list, at its end, if it isn't there.
 func (t *Tree) Add(p Path, value string) error {
-	p = t.HostPath(p)
 	np, leaf, err := t.splitLeaf(p, schema.LeafList)
 	if err != nil {
 		return err
@@ -647,10 +565,6 @@ func (t *Tree) Add(p Path, value string) error {
 // a container or a list entry. With value, only that value of a
 // leaf-list. Deleting what isn't there is an error.
 func (t *Tree) Delete(p Path, value ...string) error {
-	if q, _ := t.hostPath(p); len(p) > 0 && len(q) == 0 {
-		return errAt(t, p, "the host can't be deleted")
-	}
-	p = t.HostPath(p)
 	if len(p) == 0 {
 		t.Root = newNode(t.Root.S, nil)
 		return nil
@@ -734,7 +648,6 @@ func (t *Tree) prune(n *Node) {
 // Move moves an entry of an ordered-by user list: where is first, last,
 // before or after (the entry with keys ref).
 func (t *Tree) Move(p Path, where string, ref []string) error {
-	p = t.HostPath(p)
 	n, _, err := t.Find(p)
 	if err != nil {
 		return err
@@ -772,7 +685,6 @@ func (t *Tree) Move(p Path, where string, ref []string) error {
 // Rename gives an entry new keys and rewrites the leafrefs that name it, as
 // a rename in the GUI rewrites references.
 func (t *Tree) Rename(p Path, keys []string) error {
-	p = t.HostPath(p)
 	n, _, err := t.Find(p)
 	if err != nil {
 		return err

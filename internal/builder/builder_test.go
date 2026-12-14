@@ -428,7 +428,7 @@ func TestBuildDelegatedDHCP(t *testing.T) {
 	lan := models.Interface{InstanceID: main.ID, Name: "eth1", Kind: "physical", Enabled: true, Ipv4Mode: "static", DnsListen: true,
 		Addresses: models.StringList{"<eth0>:1::1/64"}, DelegatedDhcp: true, DelegatedRangeStart: "::1000", DelegatedRangeEnd: "::1fff"}
 	mustCreate(t, db, &lan)
-	if err := testTrees[db].tree.Set(datastore.Path{{Name: "instance", Keys: []string{"main"}}, {Name: "interface", Keys: []string{"eth1"}}, {Name: "delegated-slaac"}}, "false"); err != nil {
+	if err := testTrees[db].tree.Set(datastore.Path{{Name: "interface", Keys: []string{"eth1"}}, {Name: "delegated-slaac"}}, "false"); err != nil {
 		t.Fatal(err)
 	}
 

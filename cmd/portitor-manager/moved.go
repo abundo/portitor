@@ -40,13 +40,13 @@ func markMoved(root *cobra.Command) {
 	}
 }
 
-// warnMoved tells a person at a terminal who ran a moved command as
-// portitor-config its new name; scripts and portitor-manager's SSH calls,
-// with no terminal, go on without a word. Until 1.2.0.
-func warnMoved(cmd *cobra.Command) {
+// refuseMoved refuses a moved command a person at a terminal ran as
+// portitor-config, naming the portitor command to use; scripts and
+// portitor-manager's SSH calls, with no terminal, still run them.
+func refuseMoved(cmd *cobra.Command) error {
 	to := cmd.Annotations["moved"]
 	if to == "" || os.Getenv(viaEnv) != "" || os.Getenv(droppedEnv) != "" || !term.IsTerminal(int(os.Stderr.Fd())) {
-		return
+		return nil
 	}
-	fmt.Fprintf(os.Stderr, "portitor-config %s is now %q (sudo %s); portitor-config is for the services and the installer\n", cmd.Name(), to, to)
+	return fmt.Errorf("portitor-config %s is %q since 1.1.0 (sudo %s); portitor-config is for the services and the installer", cmd.Name(), to, to)
 }

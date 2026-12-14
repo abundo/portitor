@@ -47,7 +47,7 @@ func TestBackupRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	env.post("objects/host", map[string]any{"name": "nas", "addresses": []string{"192.168.1.10"}})
-	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
+	env.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
 	env.do("PUT", "/api/settings", map[string]any{"wg_endpoint_host": "old.example.com"})
 	env.do("PUT", "/api/firewalls/1", map[string]any{"name": "firewall", "agent_url": "https://10.0.0.1:8443"})
 	// Role memberships come back; one of a user deleted since the backup
@@ -76,7 +76,7 @@ func TestBackupRestore(t *testing.T) {
 	// Change things after the backup.
 	env.post("objects/host", map[string]any{"name": "printer", "addresses": []string{"192.168.1.20"}})
 	printerID := env.rowID("address_objects", "printer")
-	ruleAfter := env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
+	ruleAfter := env.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "enabled": true})
 	env.do("PUT", "/api/settings", map[string]any{"wg_endpoint_host": "new.example.com"})
 	env.do("PUT", "/api/firewalls/1", map[string]any{"name": "firewall", "agent_url": "https://10.0.0.2:8443", "agent_token": "new-token"})
 	_ = env.srv.rec.SetLastCommit(7)
@@ -141,7 +141,7 @@ func TestBackupRestore(t *testing.T) {
 		t.Errorf("id %d reused (sequence was %d)", next, printerID)
 	}
 	// Nor a rule (its id is its connections' mark) one made since.
-	if rule := env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rule <= ruleAfter || len(rule) < len(ruleAfter) {
+	if rule := env.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "drop", "enabled": true}); rule <= ruleAfter || len(rule) < len(ruleAfter) {
 		t.Errorf("rule id %s after the restore, %s was given before it", rule, ruleAfter)
 	}
 

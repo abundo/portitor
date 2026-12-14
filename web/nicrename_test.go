@@ -100,9 +100,9 @@ func nicRenameEnv(t *testing.T) (*testEnv, *nicHostAgent, string) {
 		agentapi.NICStatus{Name: "ens19", MAC: lanMAC, PermMAC: lanMAC, Up: true, Addresses: []string{}})
 	host.fleetAgent = agents[1]
 	env.srv.newAgent = func(f *models.Firewall) (agentAPI, error) { return host, nil }
-	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "ens18", "enabled": true})
-	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "ens19", "enabled": true})
-	env.post("instance=main/firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "in-interfaces": []string{"ens18"}})
+	env.post("interface", map[string]any{"type": "physical", "name": "ens18", "enabled": true})
+	env.post("interface", map[string]any{"type": "physical", "name": "ens19", "enabled": true})
+	env.post("firewall/rules/rule", map[string]any{"chain": "input", "action": "accept", "in-interfaces": []string{"ens18"}})
 	env.commit()
 	return env, host, env.firstFirewall().Name
 }
@@ -128,12 +128,12 @@ func TestNICRename(t *testing.T) {
 		}
 	}
 	// A zone of the name: refused before any host is told.
-	env.post("instance=main/interface-zone", map[string]any{"name": "wan"})
+	env.post("interface-zone", map[string]any{"name": "wan"})
 	env.commit()
 	if rec := env.nicAction(fw, map[string]any{"interface": "ens18", "name": "wan"}); rec.Code != http.StatusBadRequest || len(host.allowed) != 0 {
 		t.Fatalf("a zone's name: %d %s, told %v", rec.Code, rec.Body, host.allowed)
 	}
-	env.mustCfg("DELETE", "instance=main/interface-zone=wan", nil)
+	env.mustCfg("DELETE", "interface-zone=wan", nil)
 	env.commit()
 	// An agent that refuses: the configuration is left alone.
 	host.fail = true
@@ -156,11 +156,11 @@ func TestNICRename(t *testing.T) {
 		t.Fatal("not renamed in the candidate")
 	}
 	var rules []map[string]any
-	env.read("candidate", "instance=main/firewall/rules/rule", &rules)
+	env.read("candidate", "firewall/rules/rule", &rules)
 	if !slices.ContainsFunc(rules, func(r map[string]any) bool { return slices.Contains(toStrings(r["in-interfaces"]), "wan") }) {
 		t.Errorf("the rule: %v", rules)
 	}
-	env.put("instance=main/interface=ens19/description", "lan side")
+	env.put("interface=ens19/description", "lan side")
 	env.commit()
 	if host.nicName(wanMAC) != "wan" {
 		t.Errorf("the commit didn't rename the NIC: %s", host.nicName(wanMAC))
@@ -196,7 +196,7 @@ func TestNICRenameCluster(t *testing.T) {
 		}
 		return prim, nil
 	}
-	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "ens18", "enabled": true})
+	env.post("interface", map[string]any{"type": "physical", "name": "ens18", "enabled": true})
 	env.commit()
 	fw := env.firewall(1).Name
 
@@ -223,15 +223,15 @@ func TestNICRenameCluster(t *testing.T) {
 // name no host has.
 func TestNICRenameByEdit(t *testing.T) {
 	env, _, _ := nicRenameEnv(t)
-	env.post("instance=main/interface", map[string]any{"type": "physical", "name": "ens99", "enabled": true})
+	env.post("interface", map[string]any{"type": "physical", "name": "ens99", "enabled": true})
 	if err := env.srv.rec.RememberNICs(env.firstFirewall().ID, []string{"ens18", "ens19", "ens20"}); err != nil {
 		t.Fatal(err)
 	}
-	rec := env.cfg("POST", "instance=main/interface=ens18?action=rename", map[string]any{"keys": []string{"wan"}})
+	rec := env.cfg("POST", "interface=ens18?action=rename", map[string]any{"keys": []string{"wan"}})
 	if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "rename-nic") {
 		t.Fatalf("a known NIC: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("POST", "instance=main/interface=ens99?action=rename", map[string]any{"keys": []string{"ens20"}}); rec.Code != http.StatusOK {
+	if rec := env.cfg("POST", "interface=ens99?action=rename", map[string]any{"keys": []string{"ens20"}}); rec.Code != http.StatusOK {
 		t.Fatalf("a port no host has: %d %s", rec.Code, rec.Body)
 	}
 }

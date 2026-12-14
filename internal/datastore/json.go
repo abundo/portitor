@@ -222,7 +222,6 @@ func (t *Tree) UnmarshalJSON(data []byte) error {
 
 // ReadJSON reads JSON into the node at p: an object of its members.
 func (t *Tree) ReadJSON(p Path, data []byte) error {
-	p = t.HostPath(p)
 	n, err := t.Ensure(p)
 	if err != nil {
 		return err

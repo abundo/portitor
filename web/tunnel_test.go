@@ -17,11 +17,11 @@ import (
 func TestTunnel6in4(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
+	env.put("interface=eth0", map[string]any{"type": "physical", "ipv4-mode": "dhcp", "enabled": true})
 
 	const key = "UpD4teKey"
 	tunnel := map[string]any{
-		"kind": "6in4", "enabled": true, "ipv4-mode": "none",
+		"type": "6in4", "enabled": true, "ipv4-mode": "none",
 		"addresses": []string{"2001:470:1f0a:12::2/64"}, "tunnel-remote": "216.66.80.90",
 		"tunnel-default-route": true, "he-tunnel-id": "123456", "he-username": "alice", "he-update-key": key,
 	}
@@ -37,13 +37,13 @@ func TestTunnel6in4(t *testing.T) {
 			c[k] = x
 		}
 		c[field] = v
-		if rec := env.cfg("PUT", "instance=main/interface=he0", c); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("PUT", "interface=he0", c); rec.Code != http.StatusBadRequest {
 			t.Errorf("bad %s accepted: %d %s", field, rec.Code, rec.Body)
 		}
 	}
 
-	env.put("instance=main/interface=he0", tunnel)
-	if rec := env.do("GET", "/api/config/candidate/instance=main/interface", nil); strings.Contains(rec.Body.String(), key) {
+	env.put("interface=he0", tunnel)
+	if rec := env.do("GET", "/api/config/candidate/interface", nil); strings.Contains(rec.Body.String(), key) {
 		t.Errorf("update key leaked: %s", rec.Body)
 	}
 	// A replace without the key keeps it.
@@ -53,8 +53,8 @@ func TestTunnel6in4(t *testing.T) {
 			c[k] = x
 		}
 	}
-	env.put("instance=main/interface=he0", c)
-	if he := env.node("instance=main/interface=he0"); he.Leaf("he-update-key") != key || he.Leaf("description") != "HE" {
+	env.put("interface=he0", c)
+	if he := env.node("interface=he0"); he.Leaf("he-update-key") != key || he.Leaf("description") != "HE" {
 		t.Errorf("stored %+v", he.Leaves)
 	}
 
@@ -83,8 +83,8 @@ func TestTunnel6in4(t *testing.T) {
 	}
 
 	// Without a tunnel id there is no account.
-	env.patch("instance=main/interface=he0", map[string]any{"he-tunnel-id": nil})
-	if he := env.node("instance=main/interface=he0"); he.Leaf("he-update-key") != "" || he.Leaf("he-username") != "" {
+	env.patch("interface=he0", map[string]any{"he-tunnel-id": nil})
+	if he := env.node("interface=he0"); he.Leaf("he-update-key") != "" || he.Leaf("he-username") != "" {
 		t.Errorf("account kept: %+v", he.Leaves)
 	}
 }

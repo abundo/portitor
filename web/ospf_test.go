@@ -14,9 +14,9 @@ import (
 func TestOSPF(t *testing.T) {
 	env := newEnv(t)
 	env.host("main")
-	env.put("instance=main/interface=eth1", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24", "fd00::1/64"}})
-	env.post("instance=main/routing/route-map", map[string]any{"name": "out"})
-	v2, v3 := "instance=main/routing/ospf", "instance=main/routing/ospf3"
+	env.put("interface=eth1", map[string]any{"type": "bridge", "enabled": true, "ipv4-mode": "static", "addresses": []string{"10.0.0.1/24", "fd00::1/64"}})
+	env.post("routing/route-map", map[string]any{"name": "out"})
+	v2, v3 := "routing/ospf", "routing/ospf3"
 
 	// Areas as numbers are stored dotted, prefixes masked.
 	env.put(v2, map[string]any{"enabled": true, "router-id": "10.0.0.1", "area": []map[string]any{{"id": "1", "type": "stub", "no-summary": true}}, "range": []map[string]any{{"area": "1", "prefix": "10.1.0.1/16"}}, "redistribute": []map[string]any{{"source": "connected", "route-map": "out"}, {"source": "bgp"}}})
@@ -48,27 +48,27 @@ func TestOSPF(t *testing.T) {
 		"dead below hello":  {"ospf", map[string]any{"name": "eth1", "area": "0", "hello-interval": 10, "dead-interval": 5}},
 		"long key":          {"ospf", map[string]any{"name": "eth1", "area": "0", "auth-key": strings.Repeat("k", 17)}},
 	} {
-		if rec := env.cfg("POST", "instance=main/routing/"+c.proto+"/interface", c.body); rec.Code != http.StatusBadRequest {
+		if rec := env.cfg("POST", "routing/"+c.proto+"/interface", c.body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s accepted: %d %s", what, rec.Code, rec.Body)
 		}
 	}
-	env.post("instance=main/routing/ospf/interface", map[string]any{"name": "eth1", "area": "0", "priority": 0, "auth-key": key})
-	if i := env.node("instance=main/routing/ospf/interface=eth1"); i.Leaf("area") != "0.0.0.0" || i.Leaf("auth-key-id") != "1" || i.Leaf("priority") != "0" {
+	env.post("routing/ospf/interface", map[string]any{"name": "eth1", "area": "0", "priority": 0, "auth-key": key})
+	if i := env.node("routing/ospf/interface=eth1"); i.Leaf("area") != "0.0.0.0" || i.Leaf("auth-key-id") != "1" || i.Leaf("priority") != "0" {
 		t.Errorf("%+v", i.Leaves)
 	}
-	if rec := env.cfg("POST", "instance=main/routing/ospf/interface", map[string]any{"name": "eth1", "area": "0"}); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("POST", "routing/ospf/interface", map[string]any{"name": "eth1", "area": "0"}); rec.Code != http.StatusBadRequest {
 		t.Errorf("interface twice: %d %s", rec.Code, rec.Body)
 	}
 	// An OSPFv3 interface gets no key.
-	env.post("instance=main/routing/ospf3/interface", map[string]any{"name": "eth1", "area": "0.0.0.0", "auth-key": key})
-	if i := env.node("instance=main/routing/ospf3/interface=eth1"); i.Leaf("auth-key") != "" {
+	env.post("routing/ospf3/interface", map[string]any{"name": "eth1", "area": "0.0.0.0", "auth-key": key})
+	if i := env.node("routing/ospf3/interface=eth1"); i.Leaf("auth-key") != "" {
 		t.Errorf("v3 key kept")
 	}
-	env.patch("instance=main/routing/ospf/interface=eth1", map[string]any{"cost": 5})
-	if i := env.node("instance=main/routing/ospf/interface=eth1"); i.Leaf("auth-key") != key || i.Leaf("cost") != "5" {
+	env.patch("routing/ospf/interface=eth1", map[string]any{"cost": 5})
+	if i := env.node("routing/ospf/interface=eth1"); i.Leaf("auth-key") != key || i.Leaf("cost") != "5" {
 		t.Errorf("stored %+v", i.Leaves)
 	}
-	if rec := env.do("GET", "/api/config/candidate/instance=main/routing/ospf", nil); strings.Contains(rec.Body.String(), key) {
+	if rec := env.do("GET", "/api/config/candidate/routing/ospf", nil); strings.Contains(rec.Body.String(), key) {
 		t.Errorf("key leaked: %s", rec.Body)
 	}
 
@@ -79,21 +79,21 @@ func TestOSPF(t *testing.T) {
 
 	// Renaming the interface and the route map rewrites them; deleting
 	// either is refused while OSPF uses it.
-	env.mustCfg("POST", "instance=main/interface=eth1?action=rename", map[string]any{"keys": []string{"lan"}})
-	env.mustCfg("POST", "instance=main/routing/route-map=out?action=rename", map[string]any{"keys": []string{"export"}})
-	if env.node("instance=main/routing/ospf/interface=lan") == nil || env.node("instance=main/routing/ospf3/interface=lan") == nil ||
+	env.mustCfg("POST", "interface=eth1?action=rename", map[string]any{"keys": []string{"lan"}})
+	env.mustCfg("POST", "routing/route-map=out?action=rename", map[string]any{"keys": []string{"export"}})
+	if env.node("routing/ospf/interface=lan") == nil || env.node("routing/ospf3/interface=lan") == nil ||
 		env.node(v2+"/redistribute=connected").Leaf("route-map") != "export" {
 		t.Error("not rewritten")
 	}
-	if rec := env.cfg("DELETE", "instance=main/interface=lan", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "interface=lan", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete interface: %d %s", rec.Code, rec.Body)
 	}
-	if rec := env.cfg("DELETE", "instance=main/routing/route-map=export", nil); rec.Code != http.StatusBadRequest {
+	if rec := env.cfg("DELETE", "routing/route-map=export", nil); rec.Code != http.StatusBadRequest {
 		t.Errorf("delete route map: %d %s", rec.Code, rec.Body)
 	}
 
 	// BGP redistributes OSPF.
-	env.put("instance=main/routing/bgp", map[string]any{"enabled": true, "autonomous-system": 65000, "redist-ospf-v4": true, "redist-ospf-v4-map": "export", "redist-ospf-v6": true})
+	env.put("routing/bgp", map[string]any{"enabled": true, "autonomous-system": 65000, "redist-ospf-v4": true, "redist-ospf-v4-map": "export", "redist-ospf-v6": true})
 
 	doc, err := builder.Build(env.input(), 1)
 	if err != nil {
@@ -107,7 +107,7 @@ func TestOSPF(t *testing.T) {
 
 	// With BGP off, OSPF keeps the routing policy in the document; with
 	// both off, neither is there.
-	env.patch("instance=main/routing/bgp", map[string]any{"enabled": false})
+	env.patch("routing/bgp", map[string]any{"enabled": false})
 	doc, _ = builder.Build(env.input(), 2)
 	if in := doc.Instance("main"); in.BGP != nil || in.OSPF == nil || in.RoutingPolicy.Empty() {
 		t.Errorf("OSPF only: %+v", in)

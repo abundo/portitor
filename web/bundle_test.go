@@ -25,7 +25,7 @@ func richInstance(t *testing.T, env *testEnv, name string) uint {
 		t.Fatal(err)
 	}
 	env.vf(name)
-	in := "instance=" + name
+	in := "virtual-firewall=" + name
 	env.patch(in, map[string]any{"dns-server": map[string]any{"upstream": "root"}, "dhcp-server": map[string]any{"enabled": true, "domain-name": "shop.example"}})
 	env.put(in+"/routing/vrf=blue", map[string]any{"route-table": 10})
 	env.put(in+"/interface=eth1", map[string]any{"type": "physical", "addresses": []string{"192.168.5.1/24"}, "enabled": true, "dns-listen": true})
@@ -74,7 +74,7 @@ func docOf(t *testing.T, env *testEnv, name string) string {
 func TestBundleRoundTrip(t *testing.T) {
 	src := newEnv(t)
 	richInstance(t, src, "shop")
-	rec := src.do("GET", "/api/config/candidate/instance=shop?action=bundle", nil)
+	rec := src.do("GET", "/api/config/candidate/virtual-firewall=shop?action=bundle", nil)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("export: %d %s", rec.Code, rec.Body)
 	}
@@ -111,7 +111,7 @@ func TestBundleRoundTrip(t *testing.T) {
 		t.Errorf("import beside the source: %d %s", rec.Code, rec.Body)
 	}
 	// In its place: the shared objects are reused.
-	src.mustCfg("DELETE", "instance=shop", nil)
+	src.mustCfg("DELETE", "virtual-firewall=shop", nil)
 	if rec := src.do("POST", "/api/instances/import", map[string]any{"name": "shop3", "bundle": b}); rec.Code != http.StatusCreated {
 		t.Fatalf("import beside the source: %d %s", rec.Code, rec.Body)
 	}
@@ -174,7 +174,7 @@ func TestBundleLinks(t *testing.T) {
 
 func bundleOf(t *testing.T, env *testEnv, name string) Bundle {
 	t.Helper()
-	rec := env.do("GET", "/api/config/candidate/instance="+name+"?action=bundle", nil)
+	rec := env.do("GET", "/api/config/candidate/virtual-firewall="+name+"?action=bundle", nil)
 	var b Bundle
 	if err := json.Unmarshal(rec.Body.Bytes(), &b); err != nil {
 		t.Fatal(err)
@@ -231,7 +231,7 @@ func TestBundleOfTheHost(t *testing.T) {
 	if rec := vf.do("POST", "/api/instances/import", map[string]any{"name": "copy", "bundle": b}); rec.Code != http.StatusCreated {
 		t.Fatalf("import as a virtual firewall: %d %s", rec.Code, rec.Body)
 	}
-	if vf.node("instance=copy/interface=eth4") == nil {
+	if vf.node("virtual-firewall=copy/interface=eth4") == nil {
 		t.Error("the virtual firewall lacks the host's interface")
 	}
 }

@@ -28,7 +28,7 @@ func portalCommand() *cobra.Command {
 		Version:          buildinfo.Version,
 		PersistentPreRun: setLogging(&debug),
 	}
-	root.PersistentFlags().StringVarP(&configFile, "config", "f", web.DefaultConfigFile, "config file (before 1.1.0 "+web.OldConfigFile+", still read when it is missing)")
+	root.PersistentFlags().StringVarP(&configFile, "config", "f", web.DefaultConfigFile, "config file")
 	root.PersistentFlags().BoolVarP(&debug, "debug", "d", false, "debug logging")
 
 	load := func() (*web.PortalConfig, error) {
