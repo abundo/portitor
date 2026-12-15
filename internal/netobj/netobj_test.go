@@ -4,6 +4,7 @@
 package netobj
 
 import (
+	"net/netip"
 	"strings"
 	"testing"
 
@@ -84,5 +85,25 @@ func TestLists(t *testing.T) {
 	}
 	if _, err := s.Hosts([]string{"servers"}); err == nil {
 		t.Error("a list with a prefix is not hosts")
+	}
+}
+
+func TestRangePrefixes(t *testing.T) {
+	for _, c := range []struct{ start, end, want string }{
+		{"192.168.1.2", "192.168.1.19", "192.168.1.2/31 192.168.1.4/30 192.168.1.8/29 192.168.1.16/30"},
+		{"192.168.1.20", "192.168.1.39", "192.168.1.20/30 192.168.1.24/29 192.168.1.32/29"},
+		{"10.0.0.0", "10.0.0.255", "10.0.0.0/24"},
+		{"10.0.0.7", "10.0.0.7", "10.0.0.7/32"},
+		{"0.0.0.0", "255.255.255.255", "0.0.0.0/0"},
+		{"2001:db8::10", "2001:db8::1f", "2001:db8::10/124"},
+		{"10.0.0.9", "10.0.0.8", ""},
+	} {
+		var got []string
+		for _, p := range RangePrefixes(netip.MustParseAddr(c.start), netip.MustParseAddr(c.end)) {
+			got = append(got, p.String())
+		}
+		if s := strings.Join(got, " "); s != c.want {
+			t.Errorf("%s-%s: %s, want %s", c.start, c.end, s, c.want)
+		}
 	}
 }

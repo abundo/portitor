@@ -700,6 +700,7 @@ defineExpose({ reload: load, openEdit, openView, openCreate })
                 v-model="form[f.key]"
                 :multiple="f.type === 'addrs'"
                 :lists="!!f.lists"
+                :extra="f.extra?.() ?? []"
                 :placeholder="f.placeholder"
                 :disabled="f.disabled?.(form)"
               />

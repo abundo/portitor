@@ -5,6 +5,7 @@ package fwconfig
 
 import (
 	"fmt"
+	"net/netip"
 	"strings"
 	"testing"
 )
@@ -232,6 +233,17 @@ func TestValidateCatchesProblems(t *testing.T) {
 		{"dhcp dns family", func(d *Document) { d.Instances[0].DHCP.Subnets[2].DNSServers = []string{"192.168.1.1"} }, "IP version"},
 		{"route gateway family", func(d *Document) { d.Instances[0].Routes[0].Gateway = "fd00:1::fe" }, "differ in family"},
 		{"dhcp range outside", func(d *Document) { d.Instances[0].DHCP.Subnets[0].RangeEnd = "10.0.0.1" }, "not inside the prefix"},
+		{"dhcp pool outside", func(d *Document) {
+			d.Instances[0].DHCP.Subnets[0].Pools = []DHCPPool{{Start: "10.0.0.1", End: "10.0.0.9"}}
+		}, "is not inside the prefix"},
+		{"dhcp pools overlap", func(d *Document) {
+			s := &d.Instances[0].DHCP.Subnets[0]
+			s.RangeStart, s.RangeEnd = "", ""
+			p, _ := netip.ParsePrefix(s.Prefix)
+			a := p.Masked().Addr().Next()
+			b := a.Next().Next()
+			s.Pools = []DHCPPool{{Start: a.String(), End: b.String()}, {Start: b.String(), End: b.Next().String()}}
+		}, "overlaps"},
 		{"bad wg key", func(d *Document) { d.Instances[0].Interfaces[3].WireGuard.PrivateKey = "nope" }, "invalid private key"},
 		{"bad wg network", func(d *Document) { d.Instances[0].Interfaces[3].WireGuard.Peers[1].Networks = []string{"192.168.50.1"} }, `invalid network "192.168.50.1"`},
 		{"wg network default", func(d *Document) { d.Instances[0].Interfaces[3].WireGuard.Peers[1].Networks = []string{"0.0.0.0/0"} }, "a default route through a peer"},

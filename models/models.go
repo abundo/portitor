@@ -1054,6 +1054,22 @@ type IpamAddress struct {
 	Description string `json:"description"`
 }
 
+// IpamRange is a named range of addresses, Start to End, inside one of its
+// IPAM's prefixes; an IPAM's ranges don't overlap. With DhcpEnabled the
+// DHCP server gives out its addresses with the prefix's options. A filter
+// rule of the instance may name it; the builder expands it into prefixes.
+type IpamRange struct {
+	Base
+	InstanceID uint `json:"instance_id"`
+	// VrfID is the VRF the range is in; nil is main.
+	VrfID       *uint  `json:"vrf_id"`
+	Name        string `json:"name"`
+	Start       string `json:"start"`
+	End         string `json:"end"`
+	Description string `json:"description"`
+	DhcpEnabled bool   `json:"dhcp_enabled"`
+}
+
 type DnsZone struct {
 	Base
 	InstanceID uint   `json:"instance_id"`

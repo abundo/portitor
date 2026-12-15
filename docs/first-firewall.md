@@ -89,6 +89,11 @@ More: [Writing firewall rules](rules.md).
 - *Services → DNS*, the *DNS server* tab: the firewall answers DNS on the interfaces
   you choose. Upstream it asks your provider's DNS servers, servers you list, or the
   root servers. *DNS zones* holds names you serve yourself, such as `nas.home.arpa`.
+- More ranges in the same prefix: in *Network → Hosts & prefixes*, right-click the
+  prefix and add a range, such as `iot`, 192.168.1.20 to 192.168.1.39. Turn on DHCP
+  for it, and the DHCP server also hands out the range's addresses, with the
+  prefix's gateway and DNS servers. A range without DHCP just documents the
+  addresses, such as the static ones of your devices.
 - A fixed address for a device: add an A record with the device's MAC address in a
   zone. The DHCP server then always hands that device that address.
 

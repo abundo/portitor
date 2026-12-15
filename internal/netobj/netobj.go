@@ -112,6 +112,58 @@ func New(objs []models.AddressObject, lists ...models.AddressList) Set {
 	return s
 }
 
+// With is s with more named entries, each name's prefixes (an IPAM
+// range's, RangePrefixes), as hosts are; s is left as it is.
+func (s Set) With(extra map[string][]netip.Prefix) Set {
+	out := Set{entries: make(map[string][]netip.Prefix, len(s.entries)+len(extra)), lists: s.lists, bad: s.bad}
+	for k, v := range s.entries {
+		out.entries[k] = v
+	}
+	for k, v := range extra {
+		out.entries[k] = v
+	}
+	return out
+}
+
+// RangePrefixes are the fewest prefixes that hold exactly the addresses
+// start to end (both included, of one IP version), in order; none when
+// start is after end.
+func RangePrefixes(start, end netip.Addr) []netip.Prefix {
+	var out []netip.Prefix
+	if start.Is4() != end.Is4() {
+		return nil
+	}
+	for start.Compare(end) <= 0 {
+		bits := start.BitLen()
+		// The largest prefix that starts at start and ends at or before end.
+		for bits > 0 {
+			p := netip.PrefixFrom(start, bits-1)
+			if p.Masked().Addr() != start || lastAddr(p).Compare(end) > 0 {
+				break
+			}
+			bits--
+		}
+		p := netip.PrefixFrom(start, bits)
+		out = append(out, p)
+		last := lastAddr(p)
+		if last == end {
+			break
+		}
+		start = last.Next()
+	}
+	return out
+}
+
+// lastAddr is the last address of p.
+func lastAddr(p netip.Prefix) netip.Addr {
+	b := p.Masked().Addr().AsSlice()
+	for i := p.Bits(); i < len(b)*8; i++ {
+		b[i/8] |= 0x80 >> (i % 8)
+	}
+	a, _ := netip.AddrFromSlice(b)
+	return a
+}
+
 // IsList reports whether name is an address list.
 func (s Set) IsList(name string) bool {
 	return s.lists[name]

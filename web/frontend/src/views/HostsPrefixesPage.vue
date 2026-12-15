@@ -28,6 +28,7 @@ import {
   hosts as addressObjects,
   ipamAddressesIn,
   ipamPrefixesIn,
+  ipamRangesIn,
   ipLists,
   objectFolders,
   path,
@@ -230,6 +231,7 @@ const shownTree = computed(() => {
 function nodeText(n) {
   return valuesText(
     n.cidr,
+    n.name,
     n.description,
     n.dns_name,
     n.interface ? ifaceText(n.interface) : '',
@@ -302,6 +304,7 @@ function hideForms() {
   for (const f of [hostForm, addrListForm, listForm, folderForm]) f.value?.hide()
   prefixOpen.value = false
   addrOpen.value = false
+  rangeOpen.value = false
   leasesIface.value = null
 }
 // A row from a DHCP lease shows the DHCP client leases of its interface
@@ -330,6 +333,7 @@ const anyFormOpen = computed(
   () =>
     prefixOpen.value ||
     addrOpen.value ||
+    rangeOpen.value ||
     leasesIface.value !== null ||
     [hostForm, addrListForm, listForm, folderForm].some((f) => f.value?.open),
 )
@@ -448,7 +452,7 @@ const badge = (label, color = 'neutral', title = '') =>
 const muted = (text, cls = '') => `<span class="text-muted ${cls}">${esc(text)}</span>`
 
 const columns = [
-  { id: '*', title: 'Name', width: '320px', minWidth: '160px' },
+  { id: '*', title: 'Object', width: '320px', minWidth: '160px' },
   { id: 'description', title: 'Description', width: '*', minWidth: '120px' },
   { id: 'details', title: 'Addresses / source', width: '320px', minWidth: '100px' },
   { id: 'status', title: 'Status', width: '260px', minWidth: '100px' },
@@ -575,6 +579,7 @@ function ipamBadges(n) {
 }
 
 function ipamNode(n) {
+  if (n.kind === 'range') return rangeNode(n)
   const key = `${n.vrf ?? ''}/${n.kind}:${n.cidr}`
   let description = esc(n.description)
   if (n.dns_name) description += ` ${muted(n.dns_name, 'font-mono text-xs')}`
@@ -597,6 +602,23 @@ function ipamNode(n) {
         n.kind === 'prefix'
           ? `<span class="inline-flex items-center gap-2"><span class="inline-block h-1.5 w-16 overflow-hidden rounded-full bg-accented"><span class="block h-full bg-primary" style="width:${pct}%"></span></span>${muted(`${pct}%`, 'text-xs tabular-nums')}</span>`
           : '',
+    },
+    item: { type: 'ipam', obj: n },
+  }
+}
+
+// A named range of addresses inside a prefix: its addresses as the title,
+// its name (which rules use) as a badge.
+function rangeNode(n) {
+  return {
+    key: `${n.vrf ?? ''}/range:${n.name}`,
+    title: `${n.start}-${n.end}`,
+    icon: icon('arrow-left-right', 'text-primary'),
+    children: [],
+    cells: {
+      description: esc(n.description),
+      details: badge(n.name, 'outline', "The range's name, used in firewall rules") + ipamBadges(n),
+      status: '',
     },
     item: { type: 'ipam', obj: n },
   }
@@ -807,6 +829,59 @@ async function saveIn(apiIn, was, vrf, id, body) {
   await apiIn(was).remove(id)
 }
 
+// ----- range form -----
+const rangeOpen = ref(false)
+const range = reactive({})
+const rangeGuard = useFormGuard(range, rangeOpen)
+// The VRF and name of the range edited, as stored; null for a new one.
+const rangeWas = ref(null)
+// The prefix (of an interface address alone) to store before a new range
+// in it: a range is inside a stored prefix.
+let rangePrefix = null
+function editRange(src, prefixFirst = null) {
+  rangePrefix = prefixFirst
+  Object.keys(range).forEach((k) => delete range[k])
+  Object.assign(range, {
+    vrf: '',
+    name: '',
+    start: '',
+    end: '',
+    description: '',
+    dhcp_enabled: false,
+    ...src,
+  })
+  rangeWas.value = src.id ? { vrf: range.vrf, name: range.name } : null
+  rangeOpen.value = true
+}
+async function saveRange() {
+  try {
+    const { vrf, ...body } = range
+    // A changed name renames the range (update): the rules naming it follow.
+    const was = rangeWas.value
+    if (!was && rangePrefix) {
+      await ipamPrefixesIn(vrf).create({ prefix: rangePrefix, description: '' })
+      rangePrefix = null
+    }
+    await saveIn(ipamRangesIn, was ? was.vrf : null, vrf, was ? was.name : null, body)
+    rangeOpen.value = false
+    reloadTree()
+  } catch (err) {
+    toast.add({ title: errMsg(err), color: 'error' })
+  }
+}
+async function removeRange() {
+  const was = rangeWas.value
+  const where = was.vrf ? ` in VRF ${was.vrf}` : ''
+  if (!(await confirmDelete(`range ${was.name} (${range.start} – ${range.end})${where}`))) return
+  try {
+    await ipamRangesIn(was.vrf).remove(was.name)
+    rangeOpen.value = false
+    reloadTree()
+  } catch (err) {
+    toast.add({ title: errMsg(err), color: 'error' })
+  }
+}
+
 // ----- address modal -----
 const addrOpen = ref(false)
 const addr = reactive({})
@@ -935,6 +1010,11 @@ function addMenu(vrf) {
         icon: 'i-lucide-plus',
         onSelect: () => show(() => editAddress({ vrf: vrf })),
       },
+      {
+        label: 'Add range',
+        icon: 'i-lucide-arrow-left-right',
+        onSelect: () => show(() => editRange({ vrf: vrf })),
+      },
     ],
   ]
 }
@@ -952,6 +1032,12 @@ function nodeMenu(node) {
         icon: 'i-lucide-git-branch-plus',
         onSelect: () => show(() => onAddPrefix(node)),
       },
+      {
+        label: 'Add range',
+        icon: 'i-lucide-arrow-left-right',
+        onSelect: () =>
+          show(() => editRange({ vrf: node.vrf ?? '' }, node.auto ? node.cidr : null)),
+      },
     ],
   ]
 }
@@ -964,6 +1050,10 @@ function onEdit(node) {
   if (node.dhcp_lease) show(() => (leasesIface.value = node.interface))
   else if (node.auto && node.zone && !node.interface)
     router.push(`/dns/zones/${encodeURIComponent(node.zone)}`)
+  else if (node.kind === 'range')
+    show(async () =>
+      editRange({ ...(await ipamRangesIn(node.vrf).get(node.name)), vrf: node.vrf ?? '' }),
+    )
   else if (node.kind === 'prefix')
     show(async () =>
       editPrefix(
@@ -1055,6 +1145,11 @@ async function removeAddress() {
                     <b>Prefixes & IP addresses</b>: nested by containment, per VRF. Interface
                     addresses are listed automatically. An address with a DNS name gets an A/AAAA
                     record; with a MAC also a fixed DHCP lease.
+                  </p>
+                  <p>
+                    <b>Ranges</b>: named address ranges inside a prefix, which don't overlap. With
+                    DHCP on, the DHCP server gives out the range's addresses, with the prefix's
+                    gateway and DNS servers. A firewall rule can match a range by its name.
                   </p>
                 </div>
               </template>
@@ -1165,6 +1260,57 @@ async function removeAddress() {
                   DHCP and router advertisements are set per interface under
                   <RouterLink to="/dhcp?tab=server" class="text-primary">DHCP</RouterLink>.
                 </p>
+              </fieldset>
+            </form>
+          </FormPane>
+          <FormPane
+            v-if="rangeOpen"
+            :title="!auth.canEdit ? 'Range' : rangeWas ? 'Edit range' : 'New range'"
+          >
+            <template #actions>
+              <UButton
+                v-if="rangeWas && auth.canEdit"
+                color="error"
+                variant="ghost"
+                icon="i-lucide-trash"
+                label="Delete"
+                @click="removeRange"
+              />
+              <UButton v-if="auth.canEdit" color="neutral" variant="ghost" @click="rangeGuard.close"
+                >Cancel</UButton
+              >
+              <UButton v-if="auth.canEdit" type="submit" form="range-form">Save</UButton>
+            </template>
+            <form id="range-form" @submit.prevent="saveRange">
+              <fieldset :disabled="!auth.canEdit" class="space-y-3">
+                <UFormField :ui="inlineField" label="VRF" help="— is outside the VRFs."
+                  ><NameSelect v-model="range.vrf" :items="vrfItems"
+                /></UFormField>
+                <UFormField
+                  :ui="inlineField"
+                  label="Name"
+                  required
+                  help="Firewall rules match the range by this name."
+                  ><UInput v-model="range.name" class="w-full" placeholder="iot"
+                /></UFormField>
+                <UFormField :ui="inlineField" label="First address" required
+                  ><UInput
+                    v-model="range.start"
+                    class="w-full font-mono"
+                    placeholder="192.168.1.20"
+                /></UFormField>
+                <UFormField :ui="inlineField" label="Last address" required
+                  ><UInput v-model="range.end" class="w-full font-mono" placeholder="192.168.1.39"
+                /></UFormField>
+                <UFormField :ui="inlineField" label="Description"
+                  ><UInput v-model="range.description" class="w-full"
+                /></UFormField>
+                <UFormField
+                  :ui="inlineField"
+                  label="DHCP"
+                  help="Give out these addresses by DHCP, with the prefix's gateway and DNS servers."
+                  ><USwitch v-model="range.dhcp_enabled"
+                /></UFormField>
               </fieldset>
             </form>
           </FormPane>

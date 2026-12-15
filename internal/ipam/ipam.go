@@ -24,7 +24,10 @@ import (
 // Interface is the interface an address is configured on, or a prefix of
 // one of its addresses (the first such interface), by name.
 type Node struct {
-	Kind        string  `json:"kind"`          // prefix | address | vrf (an empty VRF)
+	Kind        string  `json:"kind"`           // prefix | address | range | vrf (an empty VRF)
+	Name        string  `json:"name,omitempty"` // a range's
+	Start       string  `json:"start,omitempty"`
+	End         string  `json:"end,omitempty"`
 	Vrf         string  `json:"vrf,omitempty"` // a root's VRF, "" main
 	Auto        bool    `json:"auto,omitempty"`
 	CIDR        string  `json:"cidr"` // prefix, or address without length
@@ -55,9 +58,10 @@ type RecordAddress struct {
 
 // Tree nests an instance's prefixes and addresses, with its interfaces'
 // addresses and their prefixes, and the addresses of its A/AAAA records
-// that fall in a prefix. Other addresses that fall in no prefix are
-// returned at the top level.
-func Tree(prefixes []models.IpamPrefix, addrs []models.IpamAddress, ifaces []models.Interface, records []RecordAddress) []*Node {
+// that fall in a prefix, and its ranges, each under the deepest prefix
+// that holds it (CIDR "start-end"; one with DHCP counts as used). Other
+// addresses that fall in no prefix are returned at the top level.
+func Tree(prefixes []models.IpamPrefix, addrs []models.IpamAddress, ifaces []models.Interface, records []RecordAddress, ranges ...models.IpamRange) []*Node {
 	var nodes []*Node
 	stored := map[netip.Prefix]*Node{}
 	for _, p := range prefixes {
@@ -169,6 +173,28 @@ func Tree(prefixes []models.IpamPrefix, addrs []models.IpamAddress, ifaces []mod
 			n.Description = r.Description
 		}
 	}
+	for _, r := range ranges {
+		start, err1 := netip.ParseAddr(r.Start)
+		end, err2 := netip.ParseAddr(r.End)
+		if err1 != nil || err2 != nil {
+			continue
+		}
+		n := &Node{Kind: "range", Name: r.Name, CIDR: start.String() + "-" + end.String(), Start: start.String(), End: end.String(),
+			Description: r.Description, DhcpEnabled: r.DhcpEnabled, Children: []*Node{}, pfx: netip.PrefixFrom(start, start.BitLen())}
+		if r.DhcpEnabled {
+			n.DhcpRange = start.String() + " - " + end.String()
+			n.poolSize = rangeSize(r.Start, r.End)
+		}
+		parent := deepest(roots, start)
+		if parent != nil && !parent.pfx.Contains(end) {
+			parent = nil // across prefixes: shown at the top
+		}
+		if parent != nil {
+			parent.Children = append(parent.Children, n)
+		} else {
+			roots = append(roots, n)
+		}
+	}
 	for _, r := range roots {
 		finish(r)
 	}
@@ -203,6 +229,10 @@ func finish(n *Node) {
 	used := n.poolSize
 	for _, c := range n.Children {
 		finish(c)
+		if c.Kind == "range" {
+			used += c.poolSize // a static range is no more used than its addresses
+			continue
+		}
 		used += math.Pow(2, float64(c.pfx.Addr().BitLen()-c.pfx.Bits()))
 	}
 	n.UsedFrac = math.Min(1, used/size)
@@ -272,8 +302,9 @@ func Used(addrs []models.IpamAddress, ifaces []models.Interface) []models.IpamAd
 // address, a child prefix, or the DHCP range. For IPv4, network and
 // broadcast addresses are skipped (except /31, /32); for IPv6 the
 // subnet-router anycast address (except /127, /128).
-func NextFree(prefix models.IpamPrefix, prefixes []models.IpamPrefix, addrs []models.IpamAddress) (netip.Addr, error) {
-	ips, err := NextFreeCommon([]models.IpamPrefix{prefix}, prefixes, addrs)
+// The ranges with DHCP are skipped too.
+func NextFree(prefix models.IpamPrefix, prefixes []models.IpamPrefix, addrs []models.IpamAddress, ranges ...models.IpamRange) (netip.Addr, error) {
+	ips, err := nextFree([]models.IpamPrefix{prefix}, prefixes, addrs, ranges)
 	if err != nil {
 		return netip.Addr{}, err
 	}
@@ -284,6 +315,19 @@ func NextFree(prefix models.IpamPrefix, prefixes []models.IpamPrefix, addrs []mo
 // lowest host number that is free in every one of them, so a dual-stack
 // peer gets e.g. 10.99.0.2 and fd99::2. It returns one address per prefix.
 func NextFreeCommon(targets []models.IpamPrefix, prefixes []models.IpamPrefix, addrs []models.IpamAddress) ([]netip.Addr, error) {
+	return nextFree(targets, prefixes, addrs, nil)
+}
+
+func nextFree(targets []models.IpamPrefix, prefixes []models.IpamPrefix, addrs []models.IpamAddress, ranges []models.IpamRange) ([]netip.Addr, error) {
+	type pool struct{ start, end netip.Addr }
+	var pools []pool
+	for _, r := range ranges {
+		a, err1 := netip.ParseAddr(r.Start)
+		b, err2 := netip.ParseAddr(r.End)
+		if r.DhcpEnabled && err1 == nil && err2 == nil {
+			pools = append(pools, pool{a, b})
+		}
+	}
 	used := map[netip.Addr]bool{}
 	for _, a := range addrs {
 		if ip, err := netip.ParseAddr(a.Address); err == nil {
@@ -334,6 +378,11 @@ func NextFreeCommon(targets []models.IpamPrefix, prefixes []models.IpamPrefix, a
 		}
 		for _, c := range t.children {
 			if c.Contains(ip) {
+				return ip, false, true
+			}
+		}
+		for _, p := range pools {
+			if ip.Compare(p.start) >= 0 && ip.Compare(p.end) <= 0 {
 				return ip, false, true
 			}
 		}

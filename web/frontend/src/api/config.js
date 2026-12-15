@@ -399,6 +399,11 @@ export const ipamPrefixesIn = (vrf) =>
   vrf ? vfApi(path('ipam', ['vrf', vrf], 'prefix'), ['prefix'], { merge: true }) : ipamPrefixes
 export const ipamAddressesIn = (vrf) =>
   vrf ? vfApi(path('ipam', ['vrf', vrf], 'address'), ['address'], { merge: true }) : ipamAddresses
+// The named address ranges inside the prefixes, of the VRF vrf ('' outside
+// the VRFs).
+export const ipamRanges = vfApi('ipam/range', ['name'], { merge: true })
+export const ipamRangesIn = (vrf) =>
+  vrf ? vfApi(path('ipam', ['vrf', vrf], 'range'), ['name'], { merge: true }) : ipamRanges
 
 // DNS update clients of the selected virtual firewall (DNS updates):
 // a page's provider_settings ({ key: value }) are the provider-setting

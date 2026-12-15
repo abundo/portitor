@@ -63,7 +63,7 @@ dropped. Then each chain runs in this order:
 | Outgoing interfaces | Where the packet leaves (not in input). Empty matches any. |
 | IP version | any, IPv4 or IPv6. Addresses already decide it; set it only when the addresses are *any* or IP lists. |
 | Services | What the traffic must match: `ssh`, `https`, `ping`, your own from the *Services* page. One of them must match; empty matches any protocol. |
-| Source addresses | Addresses, CIDRs, names of hosts and address lists from *Hosts & prefixes*, or IP lists as `@name`. Empty matches any. |
+| Source addresses | Addresses, CIDRs, names of hosts and address lists from *Hosts & prefixes*, names of the virtual firewall's IPAM ranges, or IP lists as `@name`. Empty matches any. |
 | Destination addresses | The same, for the destination. |
 | Applications | Input and forward accept rules: the application protocol (TLS, SSH, DNS, ...) whatever the port, identified from the traffic. See [Matching by application](#matching-by-application). |
 | If not identified | With applications: what a connection gets whose application could not be identified, drop (the default) or accept. |
@@ -100,6 +100,9 @@ A host in *Hosts & prefixes* with both an IPv4 and an IPv6 address covers both.
 - **Address lists** (*Hosts & prefixes*) name a group of addresses, prefixes, hosts
   and other lists, IPv4 and IPv6 together. In a rule, a long list is still one fast
   lookup. Elsewhere (NAT, routes, DNS) it stands for its addresses.
+- **Ranges** (*Hosts & prefixes*, inside a prefix of the virtual firewall) name a
+  span of addresses, such as `iot`, 192.168.1.20 to 192.168.1.39. A rule of the same
+  virtual firewall can match it by name, and it follows when the range changes.
 - **Services** (*Firewall → Services*) name protocols and ports. Predefined ones cover
   the common cases (`ssh`, `dns`, `https`, `ping`, `gre`); add your own for an
   application's ports. You can create one from the Service column's search too.

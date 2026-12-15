@@ -46,6 +46,22 @@ async function loadLimits() {
   limits.value = await rateLimits.list().catch(() => [])
 }
 watch(() => store.currentName, loadLimits, { immediate: true })
+// The names of the virtual firewall's IPAM ranges (its VRFs' too), which
+// its rules may match by name.
+const rangeNames = ref([])
+async function loadRanges() {
+  if (!store.currentName) return
+  const names = []
+  const walk = (nodes) => {
+    for (const n of nodes ?? []) {
+      if (n.kind === 'range') names.push(n.name)
+      walk(n.children)
+    }
+  }
+  walk(await backend.ipamTree(store.currentName).catch(() => []))
+  rangeNames.value = names.sort()
+}
+watch(() => store.currentName, loadRanges, { immediate: true })
 // lockedRow shows a locked row of a chain's table in the rule form
 // (read-only): an auto rule, or { builtin } for the reverse path check, IP options, the invalid packets, the port
 // forwards' accept or the policy. What it matches takes the Services field's
@@ -287,6 +303,7 @@ const fields = [
     label: 'Source addresses',
     type: 'addrs',
     lists: true,
+    extra: () => rangeNames.value,
     placeholder: '192.168.1.0/24, a name or @list',
   },
   {
@@ -294,8 +311,9 @@ const fields = [
     label: 'Destination addresses',
     type: 'addrs',
     lists: true,
+    extra: () => rangeNames.value,
     placeholder: '192.168.1.10, a name or @list',
-    hint: 'Addresses, CIDRs, hosts/prefixes or IP lists (@name). With IPv4 and IPv6 entries, or an IP list, the rule applies to both.',
+    hint: 'Addresses, CIDRs, hosts/prefixes, IPAM ranges or IP lists (@name). With IPv4 and IPv6 entries, or an IP list, the rule applies to both.',
   },
   { key: 'action', label: 'Action', type: 'select', items: opt(['accept', 'drop', 'reject']) },
   {

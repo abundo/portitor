@@ -169,3 +169,25 @@ func TestTreeRecordAddresses(t *testing.T) {
 		t.Errorf("records for one address: %+v", p)
 	}
 }
+
+func TestTreeRanges(t *testing.T) {
+	prefixes := []models.IpamPrefix{{Prefix: "192.168.1.0/24"}}
+	ranges := []models.IpamRange{
+		{Name: "static", Start: "192.168.1.2", End: "192.168.1.19"},
+		{Name: "iot", Start: "192.168.1.20", End: "192.168.1.83", DhcpEnabled: true},
+	}
+	roots := Tree(prefixes, nil, nil, nil, ranges...)
+	if len(roots) != 1 || len(roots[0].Children) != 2 {
+		t.Fatalf("tree: %+v", roots)
+	}
+	if c := roots[0].Children[0]; c.Kind != "range" || c.Name != "static" || c.CIDR != "192.168.1.2-192.168.1.19" {
+		t.Errorf("first child %+v", c)
+	}
+	if got := roots[0].UsedFrac; got != 64.0/256 {
+		t.Errorf("used %v, want the DHCP range alone", got)
+	}
+	ip, err := NextFree(models.IpamPrefix{Prefix: "192.168.1.0/24"}, nil, []models.IpamAddress{{Address: "192.168.1.1"}}, models.IpamRange{Start: "192.168.1.2", End: "192.168.1.9", DhcpEnabled: true})
+	if err != nil || ip.String() != "192.168.1.10" {
+		t.Errorf("next free %v %v", ip, err)
+	}
+}

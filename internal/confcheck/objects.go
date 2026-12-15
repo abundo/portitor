@@ -43,6 +43,9 @@ func checkHost(c *Ctx, o *datastore.Node) []error {
 	if c.T.Root.EntryAt("objects/address-list", []string{name}) != nil {
 		errs = append(errs, fail("name: an address list is named %s", name))
 	}
+	if in := rangeNameUsed(c, name); in != "" {
+		errs = append(errs, fail("name: an IPAM range of %s is named %s", in, name))
+	}
 	if len(o.LeafLists["addresses"]) == 0 {
 		errs = append(errs, fail("addresses: at least one address or prefix"))
 	}
@@ -70,6 +73,9 @@ func checkAddressList(c *Ctx, l *datastore.Node) []error {
 	}
 	if c.T.Root.EntryAt("objects/host", []string{name}) != nil {
 		errs = append(errs, fail("name: a host is named %s", name))
+	}
+	if in := rangeNameUsed(c, name); in != "" {
+		errs = append(errs, fail("name: an IPAM range of %s is named %s", in, name))
 	}
 	entries := l.LeafLists["entries"]
 	if len(entries) == 0 {

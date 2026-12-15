@@ -29,7 +29,7 @@ func TestLoad(t *testing.T) {
 		t.Fatalf("rule: %+v", rule)
 	}
 	src := rule.Child("src-addrs")
-	if src.Kind != LeafList || src.Type.Kind != "union" || len(src.Type.Leafrefs()) != 2 {
+	if src.Kind != LeafList || src.Type.Kind != "union" || len(src.Type.Leafrefs()) != 4 {
 		t.Errorf("src-addrs: %+v", src.Type)
 	}
 	if !in.Find("vpn/wireguard/private-key").Secret() {

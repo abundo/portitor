@@ -3,7 +3,8 @@
 
 <script setup>
 // AddrInput: addresses/CIDRs, with the names of hosts/prefixes and address
-// lists suggested, and with `lists` IP lists ("@name") too. With `multiple`
+// lists suggested, and with `lists` IP lists ("@name") too, and the names
+// in `extra` (a rule's virtual firewall's IPAM ranges). With `multiple`
 // the model is an array of entries, otherwise a string.
 import { computed, onMounted } from 'vue'
 import { useObjectStore } from '@/stores/objects'
@@ -13,6 +14,7 @@ const props = defineProps({
   placeholder: { type: String, default: '' },
   disabled: { type: Boolean, default: false },
   lists: { type: Boolean, default: false },
+  extra: { type: Array, default: () => [] },
 })
 const model = defineModel({ type: [Array, String], default: undefined })
 const objects = useObjectStore()
@@ -21,7 +23,14 @@ onMounted(() => objects.load().catch(() => {}))
 // Items must include the current entries, or they would not render as tags.
 const items = computed(() => {
   const current = props.multiple ? (model.value ?? []) : []
-  return [...new Set([...objects.names, ...(props.lists ? objects.listRefs : []), ...current])]
+  return [
+    ...new Set([
+      ...objects.names,
+      ...props.extra,
+      ...(props.lists ? objects.listRefs : []),
+      ...current,
+    ]),
+  ]
 })
 
 function onCreate(item) {

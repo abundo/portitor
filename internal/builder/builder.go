@@ -302,6 +302,22 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 				addrs = append(addrs, a)
 			}
 		}
+		// The IPAM ranges: a filter rule may name one (ruleObjs), and
+		// those with DHCP are pools of the prefix they are in.
+		var ranges []models.IpamRange
+		rangeNets := map[string][]netip.Prefix{}
+		for _, r := range d.IpamRanges {
+			if !mine(r.InstanceID, r.VrfID) {
+				continue
+			}
+			ranges = append(ranges, r)
+			if a, err1 := netip.ParseAddr(r.Start); err1 == nil {
+				if b, err2 := netip.ParseAddr(r.End); err2 == nil {
+					rangeNets[r.Name] = netobj.RangePrefixes(a, b)
+				}
+			}
+		}
+		ruleObjs := objs.With(rangeNets)
 
 		in.InterfaceZones = []fwconfig.InterfaceZone{}
 		for _, z := range d.InterfaceZones {
@@ -395,7 +411,7 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 			var out []string
 			for _, e := range list {
 				if !objs.IsList(e) {
-					x, err := objs.Expand([]string{e})
+					x, err := ruleObjs.Expand([]string{e})
 					if err != nil {
 						return nil, err
 					}
@@ -778,35 +794,71 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 		// are served together (render.DHCPDConfig).
 		in.DHCP = fwconfig.DHCPServer{Enabled: mi.DhcpEnabled, DomainName: mi.DhcpDomainName, LeaseTime: mi.DhcpLeaseTime, RateLimit: serviceLimit["dhcp"], Subnets: []fwconfig.DHCPSubnet{}}
 		raIndex := map[string]int{}
-		for _, p := range prefixes {
-			dhcp := p.DhcpEnabled && mi.DhcpEnabled
-			if !dhcp && !p.RaEnabled {
-				continue
-			}
-			pfx, err := netip.ParsePrefix(p.Prefix)
-			if err != nil {
-				continue
-			}
-			pfx = pfx.Masked()
-			vrf := ""
-			if p.VrfID != nil {
-				vrf = ipamVRF[*p.VrfID]
-			}
-			var serveOn, gw string
+		// servedOn is the interface (and its address) a prefix of the VRF
+		// is served on: the one with an address in it of its length.
+		servedOn := func(pfx netip.Prefix, vrf string) (serveOn, gw string) {
 			for _, ifc := range in.Interfaces {
 				if ifc.VRF != vrf {
 					continue // a prefix is served in its VRF
 				}
 				for _, a := range ifc.Addresses {
 					if ap, err := netip.ParsePrefix(a); err == nil && pfx.Contains(ap.Addr()) && ap.Bits() == pfx.Bits() {
-						serveOn, gw = ifc.Name, ap.Addr().String()
-						break
+						return ifc.Name, ap.Addr().String()
 					}
 				}
-				if serveOn != "" {
-					break
+			}
+			return "", ""
+		}
+		vrfOf := func(id *uint) string {
+			if id == nil {
+				return ""
+			}
+			return ipamVRF[*id]
+		}
+		// A range with DHCP is a pool of the most specific prefix of its
+		// IPAM that holds it and is served on an interface.
+		rangePools := map[string][]fwconfig.DHCPPool{}
+		for _, r := range ranges {
+			if !r.DhcpEnabled || !mi.DhcpEnabled {
+				continue
+			}
+			a, err1 := netip.ParseAddr(r.Start)
+			b, err2 := netip.ParseAddr(r.End)
+			if err1 != nil || err2 != nil {
+				continue
+			}
+			vrf := vrfOf(r.VrfID)
+			var home netip.Prefix
+			for _, p := range prefixes {
+				pfx, err := netip.ParsePrefix(p.Prefix)
+				if err != nil || vrfOf(p.VrfID) != vrf || !pfx.Contains(a) || !pfx.Contains(b) || (home.IsValid() && pfx.Bits() <= home.Bits()) {
+					continue
+				}
+				if on, _ := servedOn(pfx.Masked(), vrf); on != "" {
+					home = pfx.Masked()
 				}
 			}
+			if !home.IsValid() {
+				addf("instance %s: DHCP for range %s: no interface has an address in a prefix holding it", mi.Name, r.Name)
+				continue
+			}
+			key := vrf + " " + home.String()
+			rangePools[key] = append(rangePools[key], fwconfig.DHCPPool{Start: a.String(), End: b.String()})
+		}
+		for _, p := range prefixes {
+			pfx, err := netip.ParsePrefix(p.Prefix)
+			if err != nil {
+				continue
+			}
+			pfx = pfx.Masked()
+			vrf := vrfOf(p.VrfID)
+			pools := rangePools[vrf+" "+pfx.String()]
+			delete(rangePools, vrf+" "+pfx.String()) // a prefix listed twice gets them once
+			dhcp := (p.DhcpEnabled || len(pools) > 0) && mi.DhcpEnabled
+			if !dhcp && !p.RaEnabled {
+				continue
+			}
+			serveOn, gw := servedOn(pfx, vrf)
 			if serveOn == "" {
 				what := "DHCP"
 				if !dhcp {
@@ -830,9 +882,11 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 				sub := fwconfig.DHCPSubnet{
 					Prefix:     pfx.String(),
 					Interface:  serveOn,
-					RangeStart: p.DhcpRangeStart,
-					RangeEnd:   p.DhcpRangeEnd,
+					Pools:      pools,
 					DNSServers: dns,
+				}
+				if p.DhcpEnabled {
+					sub.RangeStart, sub.RangeEnd = p.DhcpRangeStart, p.DhcpRangeEnd
 				}
 				if pfx.Addr().Is4() {
 					if mif, ok := ifaceByName(d.Interfaces, mi.ID, serveOn); ok && mif.Xlat464 {

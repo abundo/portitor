@@ -54,7 +54,7 @@ func (s *Server) handleIpamTree(c *echo.Context) error {
 			records = zoneAddresses(v, id) // DNS answers from the main table
 		}
 		set := ipamIn(v, id, vrf)
-		roots := ipam.Tree(set.prefixes, set.addrs, set.ifaces, records)
+		roots := ipam.Tree(set.prefixes, set.addrs, set.ifaces, records, set.ranges...)
 		if len(roots) == 0 && vrf != "" {
 			roots = []*ipam.Node{{Kind: "vrf", CIDR: vrf, Children: []*ipam.Node{}}}
 		}
@@ -81,6 +81,7 @@ type ipamSet struct {
 	prefixes []models.IpamPrefix
 	addrs    []models.IpamAddress
 	ifaces   []models.Interface
+	ranges   []models.IpamRange
 }
 
 // ipamIn is the IPAM of the VRF vrf of an instance ("" outside the VRFs):
@@ -89,7 +90,7 @@ type ipamSet struct {
 func ipamIn(v *confview.View, instanceID uint, vrf string) ipamSet {
 	ifaces := confview.Where(confview.Of(v.Interfaces, instanceID), func(i *models.Interface) bool { return i.Vrf == vrf })
 	if vrf == "" {
-		return ipamSet{confview.Of(v.IpamPrefixes, instanceID), confview.Of(v.IpamAddresses, instanceID), ifaces}
+		return ipamSet{confview.Of(v.IpamPrefixes, instanceID), confview.Of(v.IpamAddresses, instanceID), ifaces, confview.Of(v.IpamRanges, instanceID)}
 	}
 	var id uint
 	for _, r := range confview.Of(v.Vrfs, instanceID) {
@@ -102,6 +103,7 @@ func ipamIn(v *confview.View, instanceID uint, vrf string) ipamSet {
 		prefixes: confview.Where(v.IpamPrefixes, func(p *models.IpamPrefix) bool { return in(p.VrfID) }),
 		addrs:    confview.Where(v.IpamAddresses, func(a *models.IpamAddress) bool { return in(a.VrfID) }),
 		ifaces:   ifaces,
+		ranges:   confview.Where(v.IpamRanges, func(r *models.IpamRange) bool { return in(r.VrfID) }),
 	}
 }
 
@@ -213,7 +215,7 @@ func (s *Server) handleNextFree(c *echo.Context) error {
 		return err
 	}
 	set := ipamIn(v, in, vrf)
-	ip, err := ipam.NextFree(*p, set.prefixes, ipam.Used(set.addrs, set.ifaces))
+	ip, err := ipam.NextFree(*p, set.prefixes, ipam.Used(set.addrs, set.ifaces), set.ranges...)
 	if err != nil {
 		return errJSON(c, http.StatusConflict, err.Error())
 	}

@@ -29,6 +29,13 @@ submodule portitor-services {
         description "IpamAddress is a single address outside the VRFs (a VRF's are its own, ipam vrf <name>). With DnsName it gets an A/AAAA record; with Mac also a DHCP reservation. The firewall's own addresses are configured on the interface (Interface.Addresses).";
         uses ipam-address-fields;
       }
+      list range {
+        key "name";
+        px:table "ipam_ranges";
+        px:parent-column "instance_id";
+        description "IpamRange is a named range of addresses inside one of the IPAM's prefixes (outside the VRFs; a VRF's are its own, ipam vrf <name>). Ranges of an IPAM don't overlap. With DhcpEnabled the DHCP server gives out its addresses, with the prefix's options; a filter rule of the virtual firewall may match it by name.";
+        uses ipam-range-fields;
+      }
       list vrf {
         key "name";
         px:parent-via "name";
@@ -51,6 +58,14 @@ submodule portitor-services {
           px:parent-table "vrfs";
           description "The VRF's addresses.";
           uses ipam-address-fields;
+        }
+        list range {
+          key "name";
+          px:table "ipam_ranges";
+          px:parent-column "vrf_id";
+          px:parent-table "vrfs";
+          description "The VRF's ranges.";
+          uses ipam-range-fields;
         }
       }
     }
@@ -498,6 +513,27 @@ submodule portitor-services {
     }
     leaf ra-slaac {
       type boolean;
+    }
+  }
+
+  grouping ipam-range-fields {
+    leaf name {
+      type name;
+    }
+    leaf start {
+      type ip-address;
+      mandatory true;
+    }
+    leaf end {
+      type ip-address;
+      mandatory true;
+    }
+    leaf description {
+      type text;
+    }
+    leaf dhcp-enabled {
+      type boolean;
+      description "DhcpEnabled gives out the range's addresses by DHCP, in the subnet of the prefix it is in, with that prefix's gateway and DNS servers.";
     }
   }
 

@@ -36,6 +36,7 @@ type View struct {
 	NatRules            []models.NatRule
 	IpamPrefixes        []models.IpamPrefix
 	IpamAddresses       []models.IpamAddress
+	IpamRanges          []models.IpamRange
 	DnsZones            []models.DnsZone
 	DnsBlocklists       []models.DnsBlocklist
 	DnsRecords          []models.DnsRecord
@@ -117,6 +118,7 @@ var viewTables = []struct{ field, table string }{
 	{"NatRules", "nat_rules"},
 	{"IpamPrefixes", "ipam_prefixes"},
 	{"IpamAddresses", "ipam_addresses"},
+	{"IpamRanges", "ipam_ranges"},
 	{"DnsZones", "dns_zones"},
 	{"DnsBlocklists", "dns_blocklists"},
 	{"DnsRecords", "dns_records"},

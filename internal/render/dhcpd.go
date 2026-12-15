@@ -135,13 +135,22 @@ func parseAddrs(list []string) []netip.Addr {
 	return out
 }
 
+// pools are the subnet's range and its further pools, sorted by start.
 func pools(s fwconfig.DHCPSubnet) []dhcpd.Range {
-	start, err1 := netip.ParseAddr(s.RangeStart)
-	end, err2 := netip.ParseAddr(s.RangeEnd)
-	if err1 != nil || err2 != nil {
-		return nil
+	var out []dhcpd.Range
+	add := func(a, b string) {
+		start, err1 := netip.ParseAddr(a)
+		end, err2 := netip.ParseAddr(b)
+		if err1 == nil && err2 == nil {
+			out = append(out, dhcpd.Range{Start: start, End: end})
+		}
 	}
-	return []dhcpd.Range{{Start: start, End: end}}
+	add(s.RangeStart, s.RangeEnd)
+	for _, p := range s.Pools {
+		add(p.Start, p.End)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Less(out[j].Start) })
+	return out
 }
 
 // DHCPDConfig is the DHCP server's config for the instance.

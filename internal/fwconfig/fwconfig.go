@@ -644,16 +644,27 @@ type DHCPServer struct {
 // A/AAAA records that carry a MAC (dnsmgr2 convention). IPv6 subnets have
 // no Gateway; clients learn the router from router advertisements.
 type DHCPSubnet struct {
-	Prefix     string   `json:"prefix"`
-	Interface  string   `json:"interface"`
-	RangeStart string   `json:"range_start,omitempty"`
-	RangeEnd   string   `json:"range_end,omitempty"`
-	Gateway    string   `json:"gateway,omitempty"`
-	DNSServers []string `json:"dns_servers,omitempty"`
+	Prefix     string `json:"prefix"`
+	Interface  string `json:"interface"`
+	RangeStart string `json:"range_start,omitempty"`
+	RangeEnd   string `json:"range_end,omitempty"`
+	// Pools are further address ranges given out in the subnet (the
+	// IPAM ranges with DHCP), besides RangeStart-RangeEnd; none of them
+	// overlap.
+	Pools      []DHCPPool `json:"pools,omitempty"`
+	Gateway    string     `json:"gateway,omitempty"`
+	DNSServers []string   `json:"dns_servers,omitempty"`
 	// IPv6OnlyPreferred, in seconds, tells IPv4 clients that can do
 	// without IPv4 (a 464XLAT CLAT) to stop asking for that long (DHCPv4
 	// option 108, RFC 8925); 0 leaves it out.
 	IPv6OnlyPreferred int `json:"ipv6_only_preferred,omitempty"`
+}
+
+// DHCPPool is an address range a DHCP subnet gives out: Start to End,
+// both included.
+type DHCPPool struct {
+	Start string `json:"start"`
+	End   string `json:"end"`
 }
 
 // IPv6OnlyWait is the IPv6OnlyPreferred the builder sets: RFC 8925's

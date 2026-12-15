@@ -652,6 +652,7 @@ func (v *validator) instance(in *Instance, ifaceOwner map[string]string) {
 		if (s.RangeStart == "") != (s.RangeEnd == "") {
 			v.addf("%s: range needs both start and end", sp)
 		}
+		v.dhcpPools(sp, pfx, s)
 		for _, a := range s.DNSServers {
 			if addr, err := ParseAddr(a); err != nil {
 				v.addf("%s: invalid dns server %q", sp, a)
@@ -1336,5 +1337,35 @@ func (v *validator) synProxy(rp string, r Rule, connLimits map[string]bool) {
 	}
 	if w := r.SynProxy.WScale; w < 0 || w > MaxSynProxyWScale {
 		v.addf("%s: SYN proxy window scale %d is not between 0 and %d", rp, w, MaxSynProxyWScale)
+	}
+}
+
+// dhcpPools checks a subnet's pools: inside the prefix, start not after
+// end, and none overlapping another or the subnet's own range.
+func (v *validator) dhcpPools(sp string, pfx netip.Prefix, s DHCPSubnet) {
+	type span struct{ start, end netip.Addr }
+	var spans []span
+	if a, err1 := ParseAddr(s.RangeStart); err1 == nil {
+		if b, err2 := ParseAddr(s.RangeEnd); err2 == nil {
+			spans = append(spans, span{a, b})
+		}
+	}
+	for _, pl := range s.Pools {
+		a, err1 := ParseAddr(pl.Start)
+		b, err2 := ParseAddr(pl.End)
+		if err1 != nil || err2 != nil || !pfx.Contains(a) || !pfx.Contains(b) {
+			v.addf("%s: pool %s-%s is not inside the prefix", sp, pl.Start, pl.End)
+			continue
+		}
+		if a.Compare(b) > 0 {
+			v.addf("%s: pool %s-%s starts after its end", sp, pl.Start, pl.End)
+			continue
+		}
+		for _, o := range spans {
+			if a.Compare(o.end) <= 0 && o.start.Compare(b) <= 0 {
+				v.addf("%s: pool %s-%s overlaps %s-%s", sp, pl.Start, pl.End, o.start, o.end)
+			}
+		}
+		spans = append(spans, span{a, b})
 	}
 }

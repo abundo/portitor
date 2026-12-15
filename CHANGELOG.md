@@ -6,6 +6,15 @@
 The major changes in each release. A release's notes on GitHub are its section
 here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
 
+## Unreleased
+
+### New
+
+- **Address ranges** (Network → Hosts & prefixes): named ranges inside a prefix,
+  such as `iot`, 192.168.1.20 to 192.168.1.39, which don't overlap. With DHCP on, the
+  DHCP server also gives out a range's addresses, with the prefix's gateway and DNS
+  servers. A firewall rule can match a range by its name.
+
 ## v1.2.0
 
 ### New

@@ -608,3 +608,41 @@ func TestBuildIntegrity(t *testing.T) {
 		t.Errorf("off: %+v %v", doc.Integrity, err)
 	}
 }
+
+// An IPAM range is matched by name in a filter rule (as its prefixes) and,
+// with DHCP, is a pool of the prefix it is in, beside the prefix's own
+// range or without one.
+func TestBuildIpamRanges(t *testing.T) {
+	db := testDB(t)
+	main := models.Instance{Name: "main", IsDefault: true, FirewallID: 1, DhcpEnabled: true}
+	mustCreate(t, db, &main)
+	mustCreate(t, db, &models.Interface{InstanceID: main.ID, Name: "ens18", Kind: "physical", Enabled: true, Ipv4Mode: "static", Addresses: models.StringList{"192.168.1.1/24", "10.1.0.1/24"}})
+	mustCreate(t, db, &models.IpamPrefix{InstanceID: main.ID, Prefix: "192.168.1.0/24"})
+	mustCreate(t, db, &models.IpamPrefix{InstanceID: main.ID, Prefix: "10.1.0.0/24", DhcpEnabled: true, DhcpRangeStart: "10.1.0.100", DhcpRangeEnd: "10.1.0.199"})
+	mustCreate(t, db, &models.IpamRange{InstanceID: main.ID, Name: "static", Start: "192.168.1.2", End: "192.168.1.19"})
+	mustCreate(t, db, &models.IpamRange{InstanceID: main.ID, Name: "iot", Start: "192.168.1.20", End: "192.168.1.39", DhcpEnabled: true, Description: "IOT stuff"})
+	mustCreate(t, db, &models.IpamRange{InstanceID: main.ID, Name: "lab", Start: "10.1.0.20", End: "10.1.0.29", DhcpEnabled: true})
+	mustCreate(t, db, &models.Rule{InstanceID: main.ID, Chain: "forward", SrcAddrs: models.StringList{"iot"}, Action: "drop", Enabled: true})
+
+	doc, err := Build(input(t, db), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := doc.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	in := doc.Instance("main")
+	if got := strings.Join(in.Rules[0].SrcAddrs, " "); got != "192.168.1.20/30 192.168.1.24/29 192.168.1.32/29" {
+		t.Errorf("rule source %q", got)
+	}
+	subs := map[string]fwconfig.DHCPSubnet{}
+	for _, s := range in.DHCP.Subnets {
+		subs[s.Prefix] = s
+	}
+	if s := subs["192.168.1.0/24"]; s.RangeStart != "" || len(s.Pools) != 1 || s.Pools[0] != (fwconfig.DHCPPool{Start: "192.168.1.20", End: "192.168.1.39"}) || s.Gateway != "192.168.1.1" {
+		t.Errorf("192.168.1.0/24: %+v", s)
+	}
+	if s := subs["10.1.0.0/24"]; s.RangeStart != "10.1.0.100" || len(s.Pools) != 1 || s.Pools[0].Start != "10.1.0.20" {
+		t.Errorf("10.1.0.0/24: %+v", s)
+	}
+}
