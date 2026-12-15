@@ -204,7 +204,7 @@ func (s *Server) Echo() *echo.Echo {
 	api := e.Group("/api", requireJSON, noStore, s.refuseOnReplica)
 	api.POST("/login", s.handleLogin)
 	api.POST("/logout", s.handleLogout)
-	api.GET("/version", func(c *echo.Context) error { return c.JSON(http.StatusOK, buildinfo.Get()) })
+	api.GET("/version", s.handleVersion)
 	api.GET("/pair", s.handlePairRole)
 
 	g := api.Group("", s.requireAuth, s.requireRole)
@@ -503,4 +503,15 @@ func requestID() string {
 	var b [8]byte
 	_, _ = rand.Read(b[:])
 	return hex.EncodeToString(b[:])
+}
+
+// versionInfo is /api/version's answer: the build, and whether this host is
+// portitor-manager's too (the GUI then names it the manager).
+type versionInfo struct {
+	buildinfo.Info
+	ManagerHost bool `json:"manager_host,omitempty"`
+}
+
+func (s *Server) handleVersion(c *echo.Context) error {
+	return c.JSON(http.StatusOK, versionInfo{Info: buildinfo.Get(), ManagerHost: s.cfg.ManagerHost})
 }

@@ -125,7 +125,12 @@ async function remove() {
           <SshFields v-model="ssh" :host-key="hostKey" what="The firewall" />
         </template>
         <template v-else>
-          <UFormField :ui="inlineField" label="Name" required help="Its tab and path: /fw/<name>/.">
+          <UFormField
+            :ui="inlineField"
+            label="Name"
+            required
+            help="Its menu entry and path: /fw/<name>/."
+          >
             <UInput v-model="form.name" class="w-full" :disabled="!isNew" autocomplete="off" />
           </UFormField>
           <UFormField :ui="inlineField" label="Description">

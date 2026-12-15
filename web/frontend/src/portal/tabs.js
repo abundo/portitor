@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Portitor contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-// The portal's tabs: its own pages first ('' here), then each firewall opened,
+// The firewalls opened, at the top of the portal's menu ('' its own pages),
 // its GUI (/fw/<name>/) in an iframe that stays loaded while another tab
 // shows. Kept for the browser tab's session, so a reload opens them again.
 import { reactive, watch } from 'vue'

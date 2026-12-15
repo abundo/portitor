@@ -76,6 +76,9 @@ func configCommand() *cobra.Command {
 			return nil, nil, err
 		}
 		cfg.Local = true
+		if _, err := os.Stat(filepath.Join(filepath.Dir(configFile), filepath.Base(web.DefaultConfigFile))); err == nil {
+			cfg.ManagerHost = true
+		}
 		if bind != "" {
 			cfg.Bind = bind
 		}

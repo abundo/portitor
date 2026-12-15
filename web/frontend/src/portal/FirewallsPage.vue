@@ -4,7 +4,7 @@
 <script setup>
 // Admin → Firewalls: the portal's firewalls and HA firewalls, added, changed
 // and deleted here (the first page shows them as cards). Open shows a
-// firewall's own GUI in a tab of the portal (/fw/<name>/; an HA firewall's from the host that is
+// firewall's own GUI in the portal's menu (/fw/<name>/; an HA firewall's from the host that is
 // primary now); Edit its form, with Delete.
 import { computed, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'

@@ -29,7 +29,11 @@ const ifaces = computed(() =>
     a.name.localeCompare(b.name, undefined, { numeric: true }),
   ),
 )
-const missing = computed(() => (st.value?.programs ?? []).filter((p) => !p.path))
+// On portitor-manager's host (no DNS, DHCP or routing) only the programs its
+// configuration needs: the rest are left out there on purpose.
+const missing = computed(() =>
+  (st.value?.programs ?? []).filter((p) => !p.path && (p.needed || !web.value?.manager_host)),
+)
 const missingNeeded = computed(() => missing.value.some((p) => p.needed))
 
 // The firewall the selected virtual firewall is on. Its host's memory and
@@ -77,6 +81,8 @@ onMounted(async () => {
   }
 })
 onUnmounted(() => clearTimeout(sysTimer))
+// The host as the messages name it: portitor-manager's host is the manager.
+const hostNoun = computed(() => (web.value?.manager_host ? 'the manager' : 'the firewall'))
 watch(firewallId, () => {
   sys.value = null
   loadSystem()
@@ -230,7 +236,7 @@ const memPath = computed(() => usagePath('mem'))
       color="warning"
       variant="subtle"
       icon="i-lucide-cable"
-      title="Interfaces not found on the firewall"
+      :title="`Interfaces not found on ${hostNoun}`"
       :actions="[{ label: 'Interfaces', to: '/interfaces' }]"
     >
       <template #description>
@@ -240,7 +246,7 @@ const memPath = computed(() => usagePath('mem'))
           </li>
         </ul>
         <div class="mt-1 text-xs">
-          Deploying a configuration with a physical interface the firewall does not have fails.
+          Deploying a configuration with a physical interface {{ hostNoun }} does not have fails.
         </div>
       </template>
     </UAlert>
@@ -251,8 +257,8 @@ const memPath = computed(() => usagePath('mem'))
       icon="i-lucide-package-x"
       :title="
         missingNeeded
-          ? 'Programs the configuration needs are not installed on the firewall'
-          : 'Some programs are not installed on the firewall'
+          ? `Programs the configuration needs are not installed on ${hostNoun}`
+          : `Some programs are not installed on ${hostNoun}`
       "
     >
       <template #description>

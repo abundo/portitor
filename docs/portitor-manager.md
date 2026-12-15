@@ -10,7 +10,7 @@ configuration and its own GUI, and works the same without it.
 What it does today:
 
 - **One place for the GUIs.** It lists your firewalls and clusters, shows whether
-  each one answers, and opens each one's GUI in a tab. A cluster is listed once, and
+  each one answers, and opens each one's GUI in its window. A cluster is listed once, and
   is opened on whichever firewall is the primary now.
 - **The witness of firewall clusters.** It is the third vote that lets a cluster fail
   over by itself. See [Firewall clusters](cluster.md#the-witness).
@@ -79,7 +79,9 @@ gateway:
 ## The first page
 
 The first page shows a card for each firewall and firewall cluster, with its state.
-Click a card to open that firewall's GUI in a tab. Firewalls and clusters are added,
+Click a card to open that firewall's GUI. Each firewall opened is listed at the top
+of the left menu, under *Firewalls*: click it to show its GUI again, or its X to close
+it; *Firewalls* itself shows the cards again. Firewalls and clusters are added,
 changed and deleted under *Admin → Firewalls*.
 
 ## Adding a firewall

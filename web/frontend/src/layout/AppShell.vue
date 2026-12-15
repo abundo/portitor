@@ -16,8 +16,10 @@ const props = defineProps({
   build: { type: Object, default: null },
   home: { type: String, default: '/' },
   title: { type: String, default: 'Portitor' },
-  // fill: the height of its parent, not the screen's (the portal's tabs above it).
+  // fill: the height of its parent, not the screen's.
   fill: { type: Boolean, default: false },
+  // flush: the page without padding (the portal's firewall GUIs fill it).
+  flush: { type: Boolean, default: false },
 })
 
 // goreleaser stamps the tag without its v (1.2.3), the Makefile `git describe`.
@@ -51,6 +53,58 @@ function toggleMenu() {
   } catch {
     // Not remembered; the toggle works without it.
   }
+}
+
+// The sidebar's width, dragged by its right edge (a double-click resets it),
+// remembered by the browser. Pointer capture keeps the drag over an iframe.
+const WIDTH_KEY = 'menu.width'
+const MIN_WIDTH = 160
+const MAX_WIDTH = 480
+const DEFAULT_WIDTH = 240
+const clampWidth = (w) => Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(w)))
+const width = ref(readWidth())
+const dragging = ref(false)
+
+function readWidth() {
+  try {
+    const w = Number(localStorage.getItem(WIDTH_KEY))
+    return w ? clampWidth(w) : DEFAULT_WIDTH
+  } catch {
+    return DEFAULT_WIDTH
+  }
+}
+
+function saveWidth() {
+  try {
+    localStorage.setItem(WIDTH_KEY, String(width.value))
+  } catch {
+    // Not remembered; the width holds until a reload.
+  }
+}
+
+function startResize(e) {
+  e.preventDefault()
+  const startX = e.clientX
+  const startW = width.value
+  const el = e.currentTarget
+  el.setPointerCapture(e.pointerId)
+  dragging.value = true
+  const move = (ev) => (width.value = clampWidth(startW + ev.clientX - startX))
+  const up = () => {
+    el.removeEventListener('pointermove', move)
+    el.removeEventListener('pointerup', up)
+    el.removeEventListener('pointercancel', up)
+    dragging.value = false
+    saveWidth()
+  }
+  el.addEventListener('pointermove', move)
+  el.addEventListener('pointerup', up)
+  el.addEventListener('pointercancel', up)
+}
+
+function resetWidth() {
+  width.value = DEFAULT_WIDTH
+  saveWidth()
 }
 
 const route = useRoute()
@@ -87,11 +141,27 @@ watch(
     <div class="flex min-h-0 flex-1">
       <aside
         v-if="sidebar"
-        class="hidden w-60 shrink-0 overflow-y-auto border-r border-default p-3 lg:block"
+        class="relative hidden shrink-0 border-r border-default lg:block"
+        :style="{ width: `${width}px` }"
       >
-        <slot name="menu" />
+        <div class="h-full overflow-y-auto p-3">
+          <slot name="menu" />
+        </div>
+        <div
+          class="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-primary/30"
+          :class="{ 'bg-primary/30': dragging }"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize the menu"
+          title="Drag to resize the menu; double-click to reset"
+          @pointerdown="startResize"
+          @dblclick="resetWidth"
+        />
       </aside>
-      <main class="min-w-0 flex-1 overflow-auto p-4 md:p-6">
+      <main
+        class="relative min-w-0 flex-1"
+        :class="flush ? 'overflow-hidden' : 'overflow-auto p-4 md:p-6'"
+      >
         <slot />
       </main>
     </div>

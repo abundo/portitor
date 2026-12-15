@@ -55,6 +55,10 @@ type Config struct {
 	// firewall (and HA secondary) alone. Not in the file; tests run
 	// without it.
 	Local bool `yaml:"-"`
+	// ManagerHost: portitor-manager runs on this host too (its manager.yaml
+	// beside config.yaml), so the GUI names it the manager, not a firewall.
+	// Not in the file.
+	ManagerHost bool `yaml:"-"`
 }
 
 // Dir is the directory portitor-config keeps its files in (the candidate, what

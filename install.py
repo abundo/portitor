@@ -98,7 +98,7 @@ from typing import Sequence
 
 # Bump when the installer itself changes, so a release's copy can tell
 # whether it is newer than the one running.
-INSTALLER_VERSION = 16
+INSTALLER_VERSION = 17
 INSTALLER_FILENAME = "install.py"
 # Where the agent host keeps a copy, for updates from the GUI.
 INSTALLER_DEST = "/usr/lib/portitor/install.py"
@@ -1541,8 +1541,11 @@ def make_plan(args: argparse.Namespace) -> Plan:
             log(f"==> No firewalls in {manager_paths(web)[1]}; not updating a firewall")
     if args.no_agent:
         agent_hosts = []
-    elif web and not agent_hosts and agent_enabled(web):
-        agent_hosts = [web.name]
+    elif web and agent_enabled(web):
+        # The manager's host is a firewall too (dev/design-manager-host.md):
+        # portitor-config there is a link to portitor-manager's binary, so it
+        # is updated with it, first, though other agents are named.
+        agent_hosts = [web.name, *agent_hosts]
     if not web and not agent_hosts:
         raise InstallError("nothing to install")
     agents: list[Host] = []
