@@ -44,6 +44,7 @@ func cliCommand() *cobra.Command {
 		&cobra.Group{ID: "config", Title: "Configuration, users and cluster:"})
 	addConfigCommands(root)
 	addSetupCommand(root)
+	addInstallCommand(root)
 
 	client := func() *agentclient.Client {
 		runDir := render.DefaultPaths().RunDir

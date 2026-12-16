@@ -38,6 +38,12 @@ scheduled run, each firewall's step and the log of the last run.
 A run doesn't start while a commit waits for confirmation. It stops at the first
 step that fails, and the log says why; the firewall keeps running what it had.
 
+## From the console
+
+`sudo portitor install` runs Portitor's installer with its own options, for example
+`sudo portitor install --install v1.2.0 --this-host` to update this host alone, or
+`sudo portitor install --help` for the rest.
+
 ## Before you update
 
 - Make a [backup](backup.md).

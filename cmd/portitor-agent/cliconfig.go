@@ -12,6 +12,8 @@ import (
 	"syscall"
 
 	"github.com/spf13/cobra"
+
+	"github.com/abundo/portitor/internal/agent"
 )
 
 // configCommands are portitor's commands that portitor-config runs: the
@@ -68,6 +70,29 @@ func addSetupCommand(root *cobra.Command) {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			err := syscall.Exec(path, append([]string{"portitor-setup"}, args...), os.Environ())
 			return fmt.Errorf("run %s: %w", path, err)
+		},
+	})
+}
+
+// addInstallCommand adds "install", which runs the installer's copy that
+// install.py keeps on the host (agent.InstallerPath), with its own options:
+// "portitor install --install v1.2.0 --manager". Only where that copy is.
+func addInstallCommand(root *cobra.Command) {
+	if !fileExists(agent.InstallerPath) {
+		return
+	}
+	root.AddCommand(&cobra.Command{
+		Use:                "install [install.py options]",
+		Short:              "Update or install Portitor with install.py (--help for its options)",
+		GroupID:            "config",
+		DisableFlagParsing: true,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			py, err := exec.LookPath("python3")
+			if err != nil {
+				return errors.New("python3 is not installed")
+			}
+			err = syscall.Exec(py, append([]string{"python3", agent.InstallerPath}, args...), os.Environ())
+			return fmt.Errorf("run %s: %w", agent.InstallerPath, err)
 		},
 	})
 }
