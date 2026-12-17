@@ -45,6 +45,11 @@ to the next and previous step, F10 to the last step, where it applies. A step
 shows done (a check) once its answers are taken, locked until it is reached.
 Run again, every step is open at once.
 
+At first boot tty1 runs it in a graphical kiosk where the machine has a
+graphics device (portitor-setup-kiosk.sh: foot under cage): true colour, a
+real font, and the mouse (a click picks a step, a list entry or a button).
+Without one, unattended, or over a serial console, it is the text console.
+
 Split setups: the setup first asks what the machine runs. A firewall always
 keeps its configuration itself (portitor-config); portitor-manager on another
 host is a portal to the GUIs of its firewalls, with users and a configuration
@@ -65,7 +70,7 @@ of its own (no database).
          network; the portal LAN reaches portitor-manager alone), nothing
          forwarded, no DNS or DHCP server. A portal-only host installed before
          keeps its ifupdown network when run again. The portal string of a firewall is pasted (now, or later over SSH
-         with `sudo portitor setup --join`): that adds the firewall to
+         with `portitor setup --join`): that adds the firewall to
          the portal's configuration. Log in to the portal as the GUI user, and
          then to each firewall there with its own users.
 
@@ -85,7 +90,7 @@ Firewall clusters (docs/cluster.md):
              own. It ends by showing the secondary string (again: `sudo
              portitor setup --show-join`), which holds the agent's token.
 
-Run again (`sudo portitor setup`) after it has finished, it changes the
+Run again (`portitor setup`) after it has finished, it changes the
 network: the LAN and WAN interfaces (swapped, too) and addresses, the
 LAN's DHCP server (turned on or its range changed; off leaves it as it is),
 the default gateway, the DNS servers, the time zone and the keyboard layout, with the last answers
@@ -258,7 +263,7 @@ AGENT_PORT = 8443
 # pair's first commit gives the agent the link.
 HA_LINK_SECONDARY = "fe80::2/64"
 # A secondary string: what the primary needs to add this host as its HA
-# secondary (sudo portitor setup --join on the primary). It holds the
+# secondary (portitor setup --join on the primary). It holds the
 # agent's token.
 SECONDARY_PREFIX = "portitor-secondary:"
 # The secondary's management address and HA link until the pair's first
@@ -942,7 +947,7 @@ def step_portal_config(a: dict) -> None:
     # What it needs to start; the firewalls, witness strings and users are
     # its configuration (data_dir, changed by portitor-manager's commands).
     write(WEB_YAML, f"""# /etc/portitor/manager.yaml - written by the first-boot setup.
-# portitor-manager: the portal to the firewalls' GUIs (sudo portitor setup --join
+# portitor-manager: the portal to the firewalls' GUIs (portitor setup --join
 # adds one). Its configuration is in {WEB_DATA}.
 bind: ":{GUI_PORT}"
 tls_cert: {WEB_CERT}
@@ -1404,7 +1409,7 @@ handed over while it runs.""")
     a["password"] = pw
     for title, fn in CONVERT_STEPS:
         if not run_step(a, title, fn):
-            say("Fix it and run sudo portitor setup --convert-manager again.")
+            say("Fix it and run portitor setup --convert-manager again.")
             return 1
     say(f"Done. portitor-manager: {a['url']}  This host's GUI: port {MANAGER_CONFIG_PORT}, or from portitor-manager.")
     return 0
@@ -1706,7 +1711,7 @@ def join_text(a: dict) -> str:
     d = decode_portal(portal_string(a))
     ip = gui_ip(a)
     return f"""This firewall's GUI: https://{ip}/ (user {GUI_USER}). To serve it from
-portitor-manager on another host too, run sudo portitor setup --join there (installed
+portitor-manager on another host too, run portitor setup --join there (installed
 from the ISO as "web") and paste this portal string:
 
 {portal_string(a)}
@@ -1736,7 +1741,7 @@ def secondary_text(a: dict) -> str:
     """Secondary role: the string for the primary, and how to use it."""
     return f"""This host is ready to be the HA secondary. In the portal, an HA firewall
 (Add HA firewall, then its two hosts) does the rest without this string. Or, on the primary, run
-sudo portitor setup --join and paste this secondary string (it holds this host's
+portitor setup --join and paste this secondary string (it holds this host's
 agent token: keep it to yourself):
 
 {secondary_string(a)}
@@ -1752,7 +1757,7 @@ from then on this host's portitor-config is a read-only copy of the primary's
 def primary_text(a: dict) -> str:
     return f"""This host is the primary of an HA pair. Install the secondary from the ISO
 ("secondary"). Then add both in the portal (Add HA firewall: nothing to copy), or
-paste the string its setup shows into sudo portitor setup --join here. For a
+paste the string its setup shows into portitor setup --join here. For a
 failover by itself, give the pair an external witness (the portal's HA
 firewall does): see High availability in the GUI's Help.
 
@@ -1776,7 +1781,7 @@ def intro(role: str) -> str:
                 "portitor setup --show-join).")
     return ("The first setup has run already. This changes this host's interface and address, "
             "the DNS servers, the time zone, the keyboard layout and the password. A session "
-            "over the old address drops. sudo portitor setup --join serves another firewall.")
+            "over the old address drops. portitor setup --join serves another firewall.")
 
 
 # ---------------------------------------------------------------------------
@@ -1785,10 +1790,50 @@ def intro(role: str) -> str:
 
 
 HELP_FORM = "Tab: next field · F8: next step · Esc: step list"
-# The step list's marks; the Linux console's font has no ✓.
+# In the first-boot kiosk (portitor-setup-kiosk: foot under cage), whose
+# keyboard layout is fixed when it starts: a new layout exits with RELAUNCH,
+# and the kiosk starts again with it, the setup then past its keyboard step
+# (KEYBOARD_SET).
+KIOSK = os.environ.get("PORTITOR_KIOSK") == "1"
+KEYBOARD_SET = KIOSK and os.environ.get("PORTITOR_KEYBOARD_SET") == "1"
+RELAUNCH = 75
+# The step list's marks; the Linux console's font has no ✓, the kiosk's
+# (DejaVu Sans Mono) no emoji.
 LINUX_CONSOLE = os.environ.get("TERM") == "linux"
 MARK_DONE = "+" if LINUX_CONSOLE else "✓"
-MARK_LOCKED = "x" if LINUX_CONSOLE else "\U0001f512"
+MARK_LOCKED = "x" if LINUX_CONSOLE else "·" if KIOSK else "\U0001f512"
+KIOSK_LAUNCHER = "/usr/lib/portitor/setup-kiosk"
+
+
+def to_kiosk() -> None:
+    """On a local text console (tty1-tty63), runs again in the kiosk instead;
+    over SSH or a serial line the terminal already has colours and the mouse."""
+    if KIOSK or os.environ.get("PORTITOR_TEXT") or os.environ.get("TERM") != "linux":
+        return
+    if local_console() and os.access(KIOSK_LAUNCHER, os.X_OK):
+        os.execv(KIOSK_LAUNCHER, [KIOSK_LAUNCHER, *sys.argv[1:]])
+
+
+def local_console() -> bool:
+    """Whether this runs on a virtual console: sudo gives its command a
+    pseudo-terminal of its own (use_pty), so the first terminal of this
+    process or a parent that is no pseudo-terminal decides."""
+    pid = os.getpid()
+    for _ in range(16):
+        try:
+            tty = os.readlink(f"/proc/{pid}/fd/0")
+        except OSError:
+            return False
+        if not tty.startswith("/dev/pts/"):
+            return re.fullmatch(r"/dev/tty[1-9][0-9]?", tty) is not None
+        try:
+            stat = Path(f"/proc/{pid}/stat").read_text()
+            pid = int(stat.rpartition(")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            return False
+        if pid <= 1:
+            return False
+    return False
 
 # The interfaces each machine type needs, in the order of the roles' numbers.
 NIC_ROLES = {
@@ -1973,6 +2018,10 @@ class KeyboardPage(Page):
         if code != self.a.get("keyboard"):
             set_keyboard(code)
             self.app.refresh(repaint=True)
+        if KIOSK and code != os.environ.get("XKB_DEFAULT_LAYOUT"):
+            self.app.exit(return_code=RELAUNCH)
+            # Stops the step here (the error line says why) while the app exits.
+            raise ValueError("Starting the console again with this layout...")
         self.a["keyboard"] = code
 
 
@@ -2018,7 +2067,8 @@ class NicPage(Page):
     title = "Interfaces"
     heading = "Assign the interfaces"
     primary = "#nics, #next"
-    help = "↑↓: pick interface · 1-9: its role · Del: clear · F8: next step"
+    help = ("Click an interface, then its role · Del: clear · F8: next step" if KIOSK else
+            "↑↓: pick interface · 1-9: its role · Del: clear · F8: next step")
 
     def body(self) -> ComposeResult:
         self.roles = nic_roles(self.a, self.app.reconfigure)
@@ -2565,6 +2615,14 @@ class Wizard(Screen):
         # Run again, the forms are all there at once, so Apply takes them all.
         for i in range(len(self.kinds) - 1 if self.reconfigure else 0):
             await self.ensure(i)
+        if KEYBOARD_SET and not self.reconfigure:
+            # The kiosk started again with the layout chosen: on from there.
+            await self.ensure(0)
+            self.app.a["keyboard"] = current_layout()
+            self.done.add(0)
+            self.reached = 1
+            await self.show(1, focus=True)
+            return
         await self.show(0, focus=not self.reconfigure)
         if self.reconfigure:
             self.action_steps()
@@ -2736,8 +2794,8 @@ class ProgressPage(LogPage):
 
     @on(Button.Pressed, "#giveup")
     def give_up(self) -> None:
-        self.app.exit(return_code=1, message="Nothing more was changed. Run sudo portitor setup again to retry."
-                      if self.app.reconfigure else "The setup runs again at the next boot, or: sudo portitor setup")
+        self.app.exit(return_code=1, message="Nothing more was changed. Run portitor setup again to retry."
+                      if self.app.reconfigure else "The setup runs again at the next boot, or: portitor setup")
 
 
 class JoinPage(LogPage):
@@ -2756,15 +2814,15 @@ class JoinPage(LogPage):
         yield Header(icon=" ")
         if self.secondary:
             yield Static("Add the cluster secondary", classes="heading")
-            yield Static("Paste the secondary string that the secondary's setup showed (sudo portitor setup "
+            yield Static("Paste the secondary string that the secondary's setup showed (portitor setup "
                          "--show-join on it shows it again). This adds it and commits the cluster."
-                         + (" Later is fine too: sudo portitor setup --join." if self.optional else ""), classes="text")
+                         + (" Later is fine too: portitor setup --join." if self.optional else ""), classes="text")
             yield Input(placeholder=SECONDARY_PREFIX + "...", id="join", password=True)
         else:
             yield Static("Serve a firewall's GUI", classes="heading")
-            yield Static("Paste the manager string that the firewall's setup showed (sudo portitor setup "
+            yield Static("Paste the manager string that the firewall's setup showed (portitor setup "
                          "--show-join on the firewall shows it again)."
-                         + (" Later is fine too: sudo portitor setup --join." if self.optional else ""), classes="text")
+                         + (" Later is fine too: portitor setup --join." if self.optional else ""), classes="text")
             yield Input(placeholder=PORTAL_PREFIX + "...", id="join")
         yield Label("", id="error")
         yield RichLog(wrap=True, id="log")
@@ -2897,7 +2955,9 @@ class SetupApp(App):
     StatusBar Footer { dock: none; width: 1fr; }
     StatusBar #version { width: auto; padding: 0 1; color: $text-muted; background: $panel; }
     #wizard { height: 1fr; }
-    #steps { width: 24; height: 100%; margin: 1 0 0 1; }
+    Header { background: $primary; color: $text; text-style: bold; }
+    #steps { width: 28; height: 100%; margin: 1 0 0 1; padding: 0 1; }
+    #steps > .option-list--option { padding: 0 1; }
     #steps, Page { border: round $panel-lighten-2; border-title-color: $text-muted; }
     #steps:focus, Page:focus-within { border: round $accent; border-title-color: $accent; border-title-style: bold; }
     .section, .subhead { text-style: bold; color: $accent; padding: 1 0 0 0; }
@@ -2907,7 +2967,7 @@ class SetupApp(App):
     #nic_right { width: 18; height: auto; margin-left: 1; }
     #nics, #roles { height: auto; max-height: 14; }
     #pages { width: 1fr; height: 100%; }
-    Page { height: 100%; padding: 0 1; }
+    Page { height: 100%; padding: 0 2; margin: 1 1 0 1; }
     Page > .heading { padding: 1 0; }
     .heading { text-style: bold; padding: 1 2; }
     #body > .heading { padding: 1 0; }
@@ -2959,6 +3019,7 @@ class SetupApp(App):
 
 def run_tui(mode: str, state: dict) -> int:
     global output
+    to_kiosk()
     # Until a page shows the output; the commands log theirs anyway.
     output = logfile
     app = SetupApp(mode, state)
@@ -2971,7 +3032,7 @@ def unattended() -> int:
     a = read_answers()
     steps = FIRST_STEPS[a["role"]]
     if not all(run_step(a, *s) for s in steps):
-        say("The setup runs again at the next boot, or: sudo portitor setup")
+        say("The setup runs again at the next boot, or: portitor setup")
         return 1
     finish(a)
     if a["role"] == "agent":

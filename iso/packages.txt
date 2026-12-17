@@ -28,6 +28,12 @@ frr
 frr-pythontools
 python3
 python3-textual
+# The first-boot setup's kiosk on tty1 (portitor-setup-kiosk.sh): a
+# compositor, a terminal and a font. The ISO's alone, not AGENT_PACKAGES.
+cage
+foot
+seatd
+fonts-dejavu-core
 openssl
 sudo
 console-setup

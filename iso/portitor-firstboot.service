@@ -3,16 +3,17 @@
 
 # First-boot setup of a firewall installed from the Portitor ISO: asks for
 # the LAN interface and address on tty1, before the login prompt, until it
-# has finished once. After that, `sudo portitor-setup` changes the network.
+# has finished once. After that, `portitor setup` changes the network.
 [Unit]
 Description=Portitor first-boot setup
 ConditionPathExists=!/var/lib/portitor/firstboot.done
-After=systemd-user-sessions.service
+After=systemd-user-sessions.service seatd.service
 Before=getty@tty1.service
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/portitor-setup
+# portitor-setup in a graphical kiosk where it can, else on the text console.
+ExecStart=/usr/lib/portitor/setup-kiosk
 StandardInput=tty
 StandardOutput=tty
 StandardError=tty

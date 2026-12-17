@@ -1329,7 +1329,7 @@ def refresh_idle_agent(host: Host, binary: Path, deploy: Path, assume_yes: bool)
     if host.exists(f"{BIN_DIR}/portitor-setup"):
         log(f"==> {host} runs portitor-manager alone. To make it a firewall too (its own ruleset,")
         log("    SNMP, certificates, updates from the GUI), run from its console:")
-        log("      sudo portitor setup --convert-manager")
+        log("      portitor setup --convert-manager")
 
 
 def same_host(a: Host, b: Host) -> bool:

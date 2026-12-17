@@ -57,6 +57,8 @@ fi
 install -D -m 0755 "$d/portitor-setup.py" /usr/bin/portitor-setup
 install -D -m 0644 "$d/portitor-setup.bash" /usr/share/bash-completion/completions/portitor-setup
 install -D -m 0644 "$d/portitor-firstboot.service" /etc/systemd/system/portitor-firstboot.service
+install -D -m 0755 "$d/portitor-setup-kiosk.sh" /usr/lib/portitor/setup-kiosk
+install -D -m 0644 "$d/portitor-setup-foot.ini" /usr/share/portitor/foot.ini
 systemctl enable portitor-firstboot.service
 # Password recovery: a GRUB entry that boots into portitor-recover (no root
 # login exists). The unit is not enabled; the entry starts it.

@@ -48,7 +48,9 @@ You can add a portitor-manager later without reinstalling the firewall.
 
 The setup is a text screen with its steps listed on the left. *Back* and *Next* (or
 F7 and F8) move between steps, Tab moves between fields, and F10 jumps to the last
-step, where the setup applies your answers.
+step, where the setup applies your answers. On a machine with a graphics card (a
+virtual machine's included) the mouse works too: click a step, an entry or a button.
+After you pick a keyboard layout the screen starts again with it, at the next step.
 
 1. **Keyboard layout.** Type to search, for example `se`.
 2. **Machine type.** See [What to install](#what-to-install).
@@ -76,7 +78,7 @@ you picked the interfaces the wrong way round.
 
 If a step fails, the setup shows the error with *Retry* and *Give up*. If you give
 up, the setup runs again at the next boot. You can also log in on the console as
-`portitor` and run `sudo portitor setup`.
+`portitor` and run `portitor setup`.
 
 ## What you get
 
@@ -97,7 +99,7 @@ Next: [A basic LAN/WAN firewall](first-firewall.md).
 
 ## Changing the network later
 
-Run `sudo portitor setup` again to change:
+Run `portitor setup` again to change (it asks for your password, as sudo does):
 
 - LAN and WAN interfaces and addresses, LAN DHCP server
 - gateway, DNS servers

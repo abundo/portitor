@@ -43,7 +43,7 @@ portitor-manager alone.
 
 A manager installed from the ISO before this release runs portitor-manager alone.
 After updating it, make it a firewall too from its console with
-`sudo portitor setup --convert-manager`. It keeps its addresses and certificate,
+`portitor setup --convert-manager`. It keeps its addresses and certificate,
 and asks for a password for its own GUI's user `portitor`. Run it from the console,
 not over SSH: the network is handed over while it runs.
 
@@ -97,8 +97,8 @@ changed and deleted under *Admin → Firewalls*.
 4. Give the firewall a name, and add it.
 
 **From the firewall's setup:** a firewall installed as *managed* shows a **manager
-string** at the end of its setup (`sudo portitor setup --show-join` shows it again).
-On the manager's machine, run `sudo portitor setup --join` and paste it.
+string** at the end of its setup (`portitor setup --show-join` shows it again).
+On the manager's machine, run `portitor setup --join` and paste it.
 
 ## Adding a firewall cluster
 

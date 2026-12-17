@@ -89,7 +89,7 @@ standby and back, and reports how long each move took.
 2. Copy the **secondary string** that the secondary shows at the end (`sudo
    portitor setup --show-join` shows it again). It holds a secret: keep it to
    yourself.
-3. Paste it into the primary's setup, or run `sudo portitor setup --join` on the
+3. Paste it into the primary's setup, or run `portitor setup --join` on the
    primary and paste it there. This adds the secondary and commits the cluster.
 4. The witness is then the primary itself. For automatic failover, set up an
    external witness later (see [The witness](#the-witness)).
