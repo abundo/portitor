@@ -185,6 +185,10 @@ const layoutVersion = 3
 // layoutOldest is the oldest layout this release reads.
 const layoutOldest = 2
 
+// DataLayout is the data directory's layout this release writes, and the
+// oldest it reads (portitor-manager upgrade-info, for install.py).
+func DataLayout() (current, oldest int) { return layoutVersion, layoutOldest }
+
 // errBefore100 refuses a data directory of a release before 1.0.0.
 func errBefore100(dir string) error {
 	return fmt.Errorf("the data directory %s is from a release before 1.0.0, which kept its data in a database this release no longer reads: update to Portitor 1.0.0 and start it once, then to this release", dir)

@@ -98,7 +98,7 @@ from typing import Sequence
 
 # Bump when the installer itself changes, so a release's copy can tell
 # whether it is newer than the one running.
-INSTALLER_VERSION = 17
+INSTALLER_VERSION = 18
 INSTALLER_FILENAME = "install.py"
 # Where the agent host keeps a copy, for updates from the GUI.
 INSTALLER_DEST = "/usr/lib/portitor/install.py"
@@ -293,40 +293,73 @@ def version_newer(tag: str, installed: str) -> bool:
     return cur is None or rel > cur
 
 
-# The oldest release an update to a later one starts from: 1.0.0 moved what
-# the database held into files (marking its data directory with
+# The oldest release an update to a later one starts from, for a release
+# that doesn't say (`portitor-manager upgrade-info`, since the release after 1.2.0): 1.0.0
+# moved what the database held into files (marking its data directory with
 # layout.json), and later releases read no database.
 MIN_UPGRADE_FROM = (1, 0, 0)
 
 
-def check_upgrade_path(tag: str, installed: dict[str, str]) -> None:
-    """Refuse, before anything is replaced, an update from before 1.0.0 to a
-    release after it: it would leave a database it can't read."""
+def release_upgrade_info(roots: dict[str, Path]) -> dict | None:
+    """What the release says of its updates (`portitor-manager upgrade-info`:
+    version, min_upgrade_from, layout, layout_oldest), from its binary for
+    this machine; None when there is none here or it is too old to say."""
+    root = roots.get(local_arch())
+    binary = root / "portitor-manager" if root else None
+    if binary is None or not binary.is_file():
+        return None
+    try:
+        proc = subprocess.run([str(binary), "upgrade-info"], capture_output=True, text=True, check=False, timeout=30)
+        info = json.loads(proc.stdout) if proc.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+    return info if isinstance(info, dict) else None
+
+
+def min_upgrade_from(info: dict | None) -> tuple[int, int, int]:
+    """The oldest release the release updates from: its own word, else
+    MIN_UPGRADE_FROM."""
+    v = parse_version(str((info or {}).get("min_upgrade_from") or ""))
+    return v or MIN_UPGRADE_FROM
+
+
+def check_upgrade_path(tag: str, installed: dict[str, str],
+                       minimum: tuple[int, int, int] = MIN_UPGRADE_FROM) -> None:
+    """Refuse, before anything is replaced, an update from a release older
+    than minimum to one after it: it would leave data it can't read."""
     rel = parse_version(tag)
-    if rel is None or rel <= MIN_UPGRADE_FROM:
+    if rel is None or rel <= minimum:
         return
+    first = ".".join(map(str, minimum))
     for name, stamp in installed.items():
         cur = parse_version(stamp)
-        if cur is not None and cur < MIN_UPGRADE_FROM:
+        if cur is not None and cur < minimum:
             raise InstallError(
-                f"{name} is {stamp}: install 1.0.0 first (and start it once, so it moves what "
-                f"its database holds into files), then update to {tag}"
+                f"{name} is {stamp}: install {first} first (and start it once, so it converts "
+                f"its data), then update to {tag}"
             )
 
 
-def check_data_dirs(plan: "Plan") -> None:
+def config_data_there(host: "Host", name: str) -> bool:
+    """name is in portitor-config's data directory on host (the service
+    user's, 0700: asked as root)."""
+    return host.run(f"test -e {CONFIG_DB_DIR}/{name}", check=False, mutate=False, root=True).returncode == 0
+
+
+def check_data_dirs(plan: "Plan", info: dict | None = None) -> None:
     """Refuse, before anything is replaced, a firewall whose portitor-config
     data directory is of a release before 1.0.0: it has the database or the
     files, but not the layout.json that 1.0.0 writes once it has moved the
-    database into files. This release would not start on it."""
-    def there(a: "Host", name: str) -> bool:
-        # The directory is the service user's, 0700.
-        return a.run(f"test -e {CONFIG_DB_DIR}/{name}", check=False, mutate=False, root=True).returncode == 0
+    database into files. A release that answers upgrade-info decides this
+    itself, in check_config_reads (`migrate` on a copy), so then only a dry
+    run, which skips that, is checked here."""
+    if info is not None and not any(a.dry_run for a in plan.agents):
+        return
 
     for a in plan.agents:
-        if there(a, "layout.json"):
+        if config_data_there(a, "layout.json"):
             continue
-        old = [f for f in ("portitor.db", "candidate.json") if there(a, f)]
+        old = [f for f in ("portitor.db", "candidate.json") if config_data_there(a, f)]
         if old:
             raise InstallError(
                 f"{a}: {CONFIG_DB_DIR} has {', '.join(old)} but no layout.json: it is from a release "
@@ -801,7 +834,11 @@ def check_config_reads(host: Host, binary: Path, version: str) -> None:
     (migrates) a copy of the data directory, so a release that can't (a
     later layout, an older release than the one that migrated it) is
     refused with nothing changed."""
-    if host.dry_run or not host.exists(f"{CONFIG_DB_DIR}/layout.json"):
+    # Releases up to 1.2.0 checked only a data directory with layout.json; the release's own
+    # check refuses one of a release before 1.0.0 (check_data_dirs's).
+    if host.dry_run or not host.exists(CONFIG_FILE):
+        return
+    if not any(config_data_there(host, f) for f in ("layout.json", "candidate.json", "portitor.db")):
         return
     log(f"==> Checking that portitor-config {version} reads the data directory on {host}")
     tmp = host.run("mktemp -d /var/tmp/portitor-check.XXXXXX", desc="mktemp -d /var/tmp/portitor-check.XXXXXX",
@@ -1221,7 +1258,8 @@ def portal_firewalls(host: Host) -> list[tuple[str, str]]:
     proc = host.run(f"runuser -u {WEB_USER} -- {binary} -f {config} list-firewalls",
                     check=False, mutate=False, capture=True, root=True)
     if proc.returncode == 0:
-        return [tuple(line.split(None, 1)) for line in (proc.stdout or "").splitlines() if len(line.split(None, 1)) == 2]
+        pairs = [line.split(None, 1) for line in (proc.stdout or "").splitlines()]
+        return [(p[0], p[1]) for p in pairs if len(p) == 2]
     text = host.read(config, root=True) or ""
     return re.findall(r"^\s*-\s*name:\s*(\S+)\s*\n\s*url:\s*[\"']?([^\s\"']+)", text, re.M)
 
@@ -1286,11 +1324,12 @@ def install(
     # before it stay updated, those after it are left alone.
     for agent in plan.agents:
         check_config_reads(agent, roots[archs[agent_key(agent)]] / "portitor-manager", version)
-    web_here = plan.web is not None and any(same_host(plan.web, a) for a in plan.agents)
+    web = plan.web
+    web_here = web is not None and any(same_host(web, a) for a in plan.agents)
     updated: list[str] = []
     for agent in plan.agents:
         root = roots[archs[agent_key(agent)]]
-        kept = take_previous(agent, config=True, manager=web_here and same_host(plan.web, agent))
+        kept = take_previous(agent, config=True, manager=web is not None and web_here and same_host(web, agent))
         integrity_update(agent, "update-begin")
         try:
             install_agent(agent, root / "portitor-agent", deploy, version, assume_yes)
@@ -2231,6 +2270,7 @@ def main_release(args: argparse.Namespace) -> int:
             return 2
         return 0
 
+    rel: Release | None
     if args.install:
         rel = pick_release(releases, args.install, args.pre)
         if not os.environ.get(PINNED_ENV):
@@ -2253,6 +2293,8 @@ def main_release(args: argparse.Namespace) -> int:
         log()
         log("Newer releases available; pass --install TAG." if newer else "Up to date.")
         return 2 if newer else 0
+    if rel is None:  # pick_release raises instead; for the type checker
+        raise InstallError("no release chosen")
 
     if missing := missing_archs(rel, needed):
         raise InstallError(f"{rel.tag} has no archive for {', '.join(missing)}")
@@ -2261,7 +2303,6 @@ def main_release(args: argparse.Namespace) -> int:
     check_upgrade_path(rel.tag, installed)
     log(f"==> Installing {rel.tag}: " + ", ".join(plan.describe()))
     ensure_sudo(plan, args.dry_run)
-    check_data_dirs(plan)
 
     inherited = os.environ.get(RELEASE_WORK_ENV) if os.environ.get(PINNED_ENV) else None
     work = Path(inherited) if inherited else Path(tempfile.mkdtemp(prefix="portitor-rel-"))
@@ -2273,6 +2314,9 @@ def main_release(args: argparse.Namespace) -> int:
         rc = run_release_installer(rel, any_root, work)
         if rc is not None:
             return rc
+        info = release_upgrade_info(roots)
+        check_upgrade_path(rel.tag, installed, min_upgrade_from(info))
+        check_data_dirs(plan, info)
         install(plan, roots, archs, any_root / "deploy", rel.tag, args.yes, args.config)
     finally:
         if not inherited:
@@ -2340,7 +2384,9 @@ def main_source(args: argparse.Namespace) -> int:
     version = version_of_output(proc.stdout) or git_describe()
 
     ensure_sudo(plan, args.dry_run)
-    check_data_dirs(plan)
+    info = release_upgrade_info(roots)
+    check_upgrade_path(version, installed_versions(plan), min_upgrade_from(info))
+    check_data_dirs(plan, info)
     install(plan, roots, archs, REPO_DIR / "deploy", version, args.yes, args.config)
     return 0
 
@@ -2370,7 +2416,9 @@ def main_local(args: argparse.Namespace) -> int:
             raise InstallError(f"cannot run {root / 'portitor-agent'} --version (not an {local_arch()} build?)")
         log(f"==> Local install of {version} from {path}: " + ", ".join(plan.describe()))
         ensure_sudo(plan, args.dry_run)
-        check_data_dirs(plan)
+        info = release_upgrade_info({local_arch(): root})
+        check_upgrade_path(version, installed_versions(plan), min_upgrade_from(info))
+        check_data_dirs(plan, info)
         install(plan, {local_arch(): root}, archs, root / "deploy", version, args.yes, args.config)
     finally:
         if work:

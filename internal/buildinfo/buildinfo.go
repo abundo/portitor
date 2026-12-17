@@ -17,6 +17,13 @@ var (
 	Date    = "unknown"
 )
 
+// MinUpgradeFrom is the oldest release this one updates from: 1.0.0 moved
+// what the database held into files, and later releases read no database.
+// install.py asks the release for it (portitor-manager upgrade-info) before
+// it replaces anything; raise it when a release stops reading what an older
+// one left.
+const MinUpgradeFrom = "1.0.0"
+
 type Info struct {
 	Version   string `json:"version"`
 	Commit    string `json:"commit"`

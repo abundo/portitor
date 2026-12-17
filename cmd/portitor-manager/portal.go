@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os/signal"
 	"syscall"
@@ -233,6 +234,20 @@ func portalCommand() *cobra.Command {
 		},
 	})
 
+	root.AddCommand(&cobra.Command{
+		Use:   "upgrade-info",
+		Short: "Print, as JSON, this release's version, the oldest release it updates from and its data layout (for install.py)",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			cur, oldest := web.DataLayout()
+			return json.NewEncoder(cmd.OutOrStdout()).Encode(map[string]any{
+				"version":          buildinfo.Version,
+				"min_upgrade_from": buildinfo.MinUpgradeFrom,
+				"layout":           cur,
+				"layout_oldest":    oldest,
+			})
+		},
+	})
 	root.AddCommand(&cobra.Command{
 		Use:   "check",
 		Short: "Check the configuration and ask each firewall's GUI for its version",

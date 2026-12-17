@@ -54,8 +54,8 @@ Render a document without an agent: `portitor-agent render --sample`, or
 ### Tests
 
 ```sh
-make test              # go test ./...
-make lint              # go vet + oxlint + eslint (fixes in place)
+make test              # go test ./... and install.py's tests (dev/test_install.py)
+make lint              # go vet + oxlint + eslint (fixes in place), mypy on install.py if installed
 make fmt               # gofmt + prettier; CI fails on unformatted files
 ```
 
