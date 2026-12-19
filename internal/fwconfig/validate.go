@@ -51,6 +51,8 @@ type validator struct {
 	problems []string
 	// lists holds the names of the document's IP lists.
 	lists map[string]bool
+	// roles holds the names of the document's VPN roles.
+	roles map[string]bool
 	// sets holds the names of the current instance's address sets.
 	sets map[string]bool
 	// ruleIDs holds the rule IDs seen so far, document wide.
@@ -65,12 +67,13 @@ func (v *validator) addf(format string, args ...any) {
 // sending and again by portitor-agent before rendering; the agent must not
 // trust its input, since every string ends up in a root-owned config file.
 func (d *Document) Validate() error {
-	v := &validator{lists: map[string]bool{}, ruleIDs: map[uint32]bool{}}
+	v := &validator{lists: map[string]bool{}, roles: map[string]bool{}, ruleIDs: map[uint32]bool{}}
 	if d.Version != Version {
 		v.addf("unsupported configuration version %d (want %d)", d.Version, Version)
 	}
 	exp := d.Expand()
 	v.ipLists(d.IPLists)
+	v.vpnRoles(d.VPNRoles)
 	v.tasks(d.Tasks)
 	v.ha(d.HA)
 	v.haInterfaces(d)
@@ -982,7 +985,11 @@ func (v *validator) match(p, family, proto string, src, dst []string, ports stri
 	}
 	for _, list := range [][]string{src, dst} {
 		for _, a := range list {
-			if name, ok := IPListName(a); ok {
+			if IsVPNRef(a) {
+				if !v.vpnRef(p, a, lists) {
+					valid = false
+				}
+			} else if name, ok := IPListName(a); ok {
 				if !lists {
 					v.addf("%s: ip list %q: only filter rules can use ip lists", p, name)
 					valid = false

@@ -569,6 +569,7 @@ func checkPolicyRoute(c *Ctx, r *datastore.Node) []error {
 	in := instanceOf(r)
 	errs := checkIfaceList(c, in, "in-interfaces", r.LeafLists["in-interfaces"])
 	errs = append(errs, checkIPListRefs(c, r, "src-addrs", "dst-addrs")...)
+	errs = append(errs, checkVPNRefs(c, r, "src-addrs", "dst-addrs")...)
 	errs = append(errs, checkServices(c, r)...)
 	if name := r.Leaf("interface"); name != "" {
 		if i := in.Entry("interface", []string{name}); i != nil && i.Leaf("vrf") != "" {

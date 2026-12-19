@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
+	"maps"
 	"os"
 	"os/exec"
 	"slices"
@@ -65,10 +67,60 @@ type vpnAuth struct {
 	// totpStep is each user's last TOTP step let in, so a code is good
 	// once (on every VPN server).
 	totpStep map[string]int64
+	// groups are each directory user's groups at their last VPN login,
+	// for the rules that match a role's members (vpnsets.go).
+	groups map[string][]string
+	// groupsFile keeps groups across restarts ("" in tests: memory only).
+	groupsFile string
+	// changed is told of a VPN session that started or ended, to bring
+	// the rules' user and role sets up to date at once (vpnsets.go).
+	changed chan struct{}
+}
+
+// sessionsChanged wakes the VPN sets' sync.
+func (m *vpnAuth) sessionsChanged() {
+	select {
+	case m.changed <- struct{}{}:
+	default:
+	}
+}
+
+// setGroups keeps a directory user's groups at a login.
+func (m *vpnAuth) setGroups(user string, groups []string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if slices.Equal(m.groups[user], groups) {
+		return
+	}
+	m.groups[user] = slices.Clone(groups)
+	if m.groupsFile != "" {
+		if err := writeJSON(m.groupsFile, m.groups, 0o600); err != nil {
+			slog.Warn("vpn logins: keeping the directory groups", "err", err)
+		}
+	}
+}
+
+// loadGroups reads the directory groups kept in path, and keeps them
+// there from now on.
+func (m *vpnAuth) loadGroups(path string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.groupsFile = path
+	var g map[string][]string
+	if err := readJSON(path, &g); err == nil && g != nil {
+		m.groups = g
+	}
+}
+
+// groupsOf returns the directory groups of each user who logged in.
+func (m *vpnAuth) groupsOf() map[string][]string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return maps.Clone(m.groups)
 }
 
 func newVPNAuth() *vpnAuth {
-	return &vpnAuth{ldapAuth: directoryAuthenticate, mschapAuth: directoryMSCHAPv2, ldapLookup: directoryLookup, failDelay: vpnFailDelay, totpStep: map[string]int64{},
+	return &vpnAuth{ldapAuth: directoryAuthenticate, mschapAuth: directoryMSCHAPv2, ldapLookup: directoryLookup, failDelay: vpnFailDelay, totpStep: map[string]int64{}, groups: map[string][]string{}, changed: make(chan struct{}, 1),
 		logins: newRing(500, func(l *agentapi.DirectoryLogin) *int64 { return &l.ID })}
 }
 
@@ -110,6 +162,7 @@ func (m *vpnAuth) login(ctx context.Context, l fwconfig.VPNLogin, dir []fwconfig
 	if l.RequireRole && (i < 0 || l.Users[i].Denied) && !ldapauth.InGroups(info.Groups, l.RoleGroups) {
 		return "", fmt.Errorf("%s: %w", server, errNotMember)
 	}
+	m.setGroups(user, info.Groups)
 	secret := ""
 	if i >= 0 {
 		secret = l.Users[i].TOTP
@@ -229,6 +282,7 @@ func (m *vpnAuth) loginMSCHAPv2(ctx context.Context, l fwconfig.VPNLogin, dir []
 		if l.RequireRole && (u == nil || u.Denied) && !ldapauth.InGroups(info.Groups, l.RoleGroups) {
 			return nil, "", fmt.Errorf("%s: %w", srv.Name, errNotMember)
 		}
+		m.setGroups(user, info.Groups)
 		return hh, srv.Name, nil
 	}
 	if len(errs) > 0 {

@@ -237,8 +237,20 @@ func TestNftablesSyntax(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// And the VPN sets' (agent vpnsets.go).
+	for ref, content := range map[string]string{
+		"user:alice":      VPNSetElements("user:alice", []netip.Addr{netip.MustParseAddr("10.8.0.2"), netip.MustParseAddr("fd00:8::2")}),
+		"role:sales team": VPNSetElements("role:sales team", nil),
+	} {
+		if err := os.MkdirAll(filepath.Dir(paths.VPNSetFile(ref)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(paths.VPNSetFile(ref), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Rules without and with IDs (named counters, connection marks).
-	for _, doc := range []fwconfig.Document{fwconfig.SampleDocument(), withRuleIDs(fwconfig.SampleDocument()), fwconfig.SampleVRFDocument(), withHAConfig(fwconfig.SampleDocument()), withSynProxy(fwconfig.SampleDocument()), withDropIPOptions(fwconfig.SampleDocument()), withNormalize(fwconfig.SampleDocument()), withApps(fwconfig.SampleDocument())} {
+	for _, doc := range []fwconfig.Document{fwconfig.SampleDocument(), withRuleIDs(fwconfig.SampleDocument()), fwconfig.SampleVRFDocument(), withHAConfig(fwconfig.SampleDocument()), withSynProxy(fwconfig.SampleDocument()), withDropIPOptions(fwconfig.SampleDocument()), withNormalize(fwconfig.SampleDocument()), withApps(fwconfig.SampleDocument()), withVPNRefs(fwconfig.SampleDocument())} {
 		b, err := Render(doc, Options{Paths: paths, Units: DefaultUnits()})
 		if err != nil {
 			t.Fatal(err)

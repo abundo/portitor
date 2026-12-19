@@ -213,10 +213,13 @@ func (s *ovpnServer) event(ctx context.Context, conn *ovpnConn, ev *ovpnEvent) {
 	switch ev.kind {
 	case "CONNECT", "REAUTH":
 		go s.authorize(ctx, conn, ev)
+	case "ESTABLISHED":
+		s.m.sessionsChanged()
 	case "DISCONNECT":
 		s.mu.Lock()
 		delete(s.clients, ev.cid)
 		s.mu.Unlock()
+		s.m.sessionsChanged()
 	}
 }
 

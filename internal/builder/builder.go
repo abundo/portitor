@@ -1190,6 +1190,7 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 			break
 		}
 	}
+	doc.VPNRoles = d.vpnRoles(doc)
 
 	if err := doc.Validate(); err != nil {
 		if ve, ok := err.(*fwconfig.ValidationError); ok {
@@ -1582,6 +1583,43 @@ func (d *data) vpnLogin(requireRole bool, roleID *uint, twoFactor string) fwconf
 		l.Users = append(l.Users, vu)
 	}
 	return l
+}
+
+// vpnRoles are the roles the rules match ("role:<name>"), each with its
+// members' names and the directory groups mapped to it. A role that no
+// longer exists is left out: validation then names the rule.
+func (d *data) vpnRoles(doc *fwconfig.Document) []fwconfig.VPNRole {
+	var out []fwconfig.VPNRole
+	userName := map[uint]string{}
+	for _, u := range d.users {
+		userName[u.ID] = u.Username
+	}
+	for i := range doc.Instances {
+		for _, ref := range doc.Instances[i].UsedVPNRefs() {
+			kind, name, _ := fwconfig.VPNRef(ref)
+			if kind != "role" || slices.ContainsFunc(out, func(r fwconfig.VPNRole) bool { return r.Name == name }) {
+				continue
+			}
+			j := slices.IndexFunc(d.Roles, func(r models.Role) bool { return r.Name == name })
+			if j < 0 {
+				continue
+			}
+			r := fwconfig.VPNRole{Name: name}
+			for _, m := range d.roleMembers {
+				if n := userName[m.UserID]; m.RoleID == d.Roles[j].ID && n != "" && fwconfig.ValidVPNUser(n) && !slices.Contains(r.Members, n) {
+					r.Members = append(r.Members, n)
+				}
+			}
+			for _, m := range d.roleMappings {
+				if m.RoleID == d.Roles[j].ID && !slices.Contains(r.Groups, m.GroupDn) {
+					r.Groups = append(r.Groups, m.GroupDn)
+				}
+			}
+			slices.Sort(r.Members)
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // directory is the document's Directory, for its OpenVPN servers: the

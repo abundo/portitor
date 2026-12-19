@@ -43,7 +43,7 @@ func MatchFamilies(family, proto string, src, dst []string) []FamilyMatch {
 func filterFamily(list []string, fam string) []string {
 	var out []string
 	for _, a := range list {
-		if _, ok := IPListName(a); ok {
+		if _, ok := IPListName(a); ok || IsVPNRef(a) {
 			out = append(out, a)
 		} else if _, ok := AddressSetName(a); ok {
 			out = append(out, a)

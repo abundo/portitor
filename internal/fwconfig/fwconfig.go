@@ -30,6 +30,8 @@ type Document struct {
 	// with one address per line). Rules refer to one as "@name"; it
 	// becomes an nftables set in each instance whose rules use it.
 	IPLists []IPList `json:"ip_lists,omitempty"`
+	// VPNRoles are the roles rules match by "role:<name>" (VPNRef).
+	VPNRoles []VPNRole `json:"vpn_roles,omitempty"`
 	// Tasks run on the firewall on a cron schedule.
 	Tasks []Task `json:"tasks,omitempty"`
 	// HA makes the host one of an HA pair (ha.go).

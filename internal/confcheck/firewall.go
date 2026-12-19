@@ -69,6 +69,7 @@ func checkRule(c *Ctx, r *datastore.Node) []error {
 	errs = append(errs, checkIfaceList(c, in, "out-interfaces", r.LeafLists["out-interfaces"])...)
 	errs = append(errs, checkServices(c, r)...)
 	errs = append(errs, checkIPListRefs(c, r, "src-addrs", "dst-addrs")...)
+	errs = append(errs, checkVPNRefs(c, r, "src-addrs", "dst-addrs")...)
 	action := r.Leaf("action")
 	var limit *datastore.Node
 	if name := r.Leaf("rate-limit"); name != "" {

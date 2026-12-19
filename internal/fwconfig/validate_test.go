@@ -408,6 +408,12 @@ func TestValidateCatchesProblems(t *testing.T) {
 		{"dyndns txt newline", func(d *Document) { d.Instances[0].DynDNS[0].Records[2].Value = "a\nb" }, "control characters"},
 		{"unknown ip list", func(d *Document) { d.Instances[0].Rules[12].SrcAddrs = []string{"@nope"} }, `unknown ip list "nope"`},
 		{"ip list in nat", func(d *Document) { d.Instances[0].NAT[1].SrcAddrs = []string{"@drop"} }, "only filter rules can use ip lists"},
+		{"vpn user in nat", func(d *Document) { d.Instances[0].NAT[1].SrcAddrs = []string{"user:alice"} }, "only filter rules can match VPN users"},
+		{"unknown vpn role", func(d *Document) { d.Instances[0].Rules[12].SrcAddrs = []string{"role:nope"} }, `unknown role "nope"`},
+		{"bad vpn user", func(d *Document) { d.Instances[0].Rules[12].SrcAddrs = []string{"user:a b"} }, `invalid VPN user "a b"`},
+		{"bad vpn role member", func(d *Document) { d.VPNRoles = []VPNRole{{Name: "r", Members: []string{"a\nb"}}} }, "vpn role r: invalid member"},
+		{"bad vpn role group", func(d *Document) { d.VPNRoles = []VPNRole{{Name: "r", Groups: []string{"CN=a\nx"}}} }, "vpn role r: invalid group"},
+		{"duplicate vpn role", func(d *Document) { d.VPNRoles = []VPNRole{{Name: "r"}, {Name: "r"}} }, `vpn role "r": duplicate`},
 		{"unknown address list", func(d *Document) { d.Instances[0].Rules[12].SrcAddrs = []string{"$nope"} }, `unknown address list "nope"`},
 		{"address list of other instance", func(d *Document) { d.Instances[1].Rules[0].SrcAddrs = []string{"$admins"} }, `unknown address list "admins"`},
 		{"address list in nat", func(d *Document) { d.Instances[0].NAT[1].SrcAddrs = []string{"$admins"} }, "only filter rules can use address lists"},
@@ -635,6 +641,8 @@ func TestMatchFamilies(t *testing.T) {
 		{"ip list in both", "", "", []string{"@bl"}, nil, []string{"ipv4:@bl|", "ipv6:@bl|"}},
 		{"ip list with v4 literal", "", "", []string{"@bl", "10.0.0.0/8"}, nil, []string{"ipv4:@bl,10.0.0.0/8|", "ipv6:@bl|"}},
 		{"ip list against v6 destination", "", "", []string{"@bl"}, []string{"fd00::/8"}, []string{"ipv6:@bl|fd00::/8"}},
+		{"vpn user in both", "", "", []string{"user:alice"}, nil, []string{"ipv4:user:alice|", "ipv6:user:alice|"}},
+		{"vpn role against v4 destination", "", "", []string{"role:sales"}, []string{"10.0.0.1"}, []string{"ipv4:role:sales|10.0.0.1"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

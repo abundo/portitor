@@ -143,6 +143,18 @@ var formats = map[string]format{
 		}
 		return v, nil
 	},
+	"vpn-ref": func(v string) (string, error) {
+		kind, name, ok := fwconfig.VPNRef(v)
+		switch {
+		case !ok:
+			return "", fmt.Errorf("%q is not a VPN user or role (user:name, role:name)", v)
+		case kind == "user" && !fwconfig.ValidVPNUser(name):
+			return "", fmt.Errorf("%q is not a VPN user's name", name)
+		case kind == "role" && !fwconfig.ValidName(name):
+			return "", fmt.Errorf("%q is not a role's name", name)
+		}
+		return v, nil
+	},
 	"delegated-address": func(v string) (string, error) {
 		d, err := fwconfig.ParseDelegated(v)
 		if err != nil {
@@ -193,12 +205,15 @@ var formats = map[string]format{
 // Formats of one of two others: goyang keeps one string member of a
 // union, so a union of two string typedefs is a typedef of its own.
 func init() {
-	either := func(a, b string) format {
+	either := func(a string, b any) format {
 		return func(v string) (string, error) {
 			if c, err := formats[a](v); err == nil {
 				return c, nil
 			}
-			return formats[b](v)
+			if f, ok := b.(format); ok {
+				return f(v)
+			}
+			return formats[b.(string)](v)
 		}
 	}
 	formats["route-destination"] = either("default-route", "ip-prefix")
@@ -211,6 +226,6 @@ func init() {
 		}
 		return formats["cidr"](v)
 	}
-	formats["rule-address"] = either("ip-list-ref", "address-or-prefix")
+	formats["rule-address"] = either("vpn-ref", either("ip-list-ref", "address-or-prefix"))
 	formats["any-interface-address"] = either("delegated-interface-address", "interface-address")
 }

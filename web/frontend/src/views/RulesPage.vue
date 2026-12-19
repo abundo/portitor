@@ -62,6 +62,21 @@ async function loadRanges() {
   rangeNames.value = names.sort()
 }
 watch(() => store.currentName, loadRanges, { immediate: true })
+// The users and roles a rule may match by their VPN sessions' addresses
+// (user:name, role:name); empty for whom may not read them.
+const vpnNames = ref([])
+async function loadVPNNames() {
+  const [users, roles] = await Promise.all([
+    config.get('aaa/user', 'candidate', { shallow: '' }).catch(() => []),
+    config.get('aaa/role', 'candidate', { shallow: '' }).catch(() => []),
+  ])
+  vpnNames.value = [
+    ...(users ?? []).map((u) => `user:${u.username}`).sort(),
+    ...(roles ?? []).map((r) => `role:${r.name}`).sort(),
+  ]
+}
+onMounted(loadVPNNames)
+const addrExtra = () => [...rangeNames.value, ...vpnNames.value]
 // lockedRow shows a locked row of a chain's table in the rule form
 // (read-only): an auto rule, or { builtin } for the reverse path check, IP options, the invalid packets, the port
 // forwards' accept or the policy. What it matches takes the Services field's
@@ -303,17 +318,17 @@ const fields = [
     label: 'Source addresses',
     type: 'addrs',
     lists: true,
-    extra: () => rangeNames.value,
-    placeholder: '192.168.1.0/24, a name or @list',
+    extra: addrExtra,
+    placeholder: '192.168.1.0/24, a name, @list or user:name',
   },
   {
     key: 'dst_addrs',
     label: 'Destination addresses',
     type: 'addrs',
     lists: true,
-    extra: () => rangeNames.value,
-    placeholder: '192.168.1.10, a name or @list',
-    hint: 'Addresses, CIDRs, hosts/prefixes, IPAM ranges or IP lists (@name). With IPv4 and IPv6 entries, or an IP list, the rule applies to both.',
+    extra: addrExtra,
+    placeholder: '192.168.1.10, a name, @list or user:name',
+    hint: "Addresses, CIDRs, hosts/prefixes, IPAM ranges, IP lists (@name), or a VPN user's or role's members' addresses while they are logged in to OpenVPN or IPsec (user:name, role:name). With IPv4 and IPv6 entries, an IP list or a VPN user, the rule applies to both.",
   },
   { key: 'action', label: 'Action', type: 'select', items: opt(['accept', 'drop', 'reject']) },
   {

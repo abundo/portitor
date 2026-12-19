@@ -124,7 +124,7 @@ submodule portitor-types {
   }
   typedef rule-address {
     type string;
-    description "A filter rule's address: an address, a prefix, or an IP list (@name).";
+    description "A filter rule's address: an address, a prefix, an IP list (@name), or the addresses of a VPN user's or a role's members' OpenVPN and IPsec sessions while they are logged in (user:name, role:name).";
   }
   typedef any-interface-address {
     type string;

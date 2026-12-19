@@ -95,7 +95,8 @@ func (s *Server) liveDocument(firewallID uint) (*fwconfig.Document, error) {
 }
 
 // mergeInstances is live with the instances of part in place of those of
-// the same name; new ones go last.
+// the same name; new ones go last. The VPN roles are part's, and live's
+// that part doesn't have.
 func mergeInstances(live, part *fwconfig.Document) *fwconfig.Document {
 	doc := *live
 	doc.Instances = make([]fwconfig.Instance, 0, len(live.Instances)+len(part.Instances))
@@ -110,6 +111,14 @@ func mergeInstances(live, part *fwconfig.Document) *fwconfig.Document {
 	for _, in := range part.Instances {
 		if !done[in.Name] {
 			doc.Instances = append(doc.Instances, in)
+		}
+	}
+	// The roles the rules match: part's as they are now, the others' as
+	// they were deployed.
+	doc.VPNRoles = slices.Clone(part.VPNRoles)
+	for _, r := range live.VPNRoles {
+		if !slices.ContainsFunc(doc.VPNRoles, func(x fwconfig.VPNRole) bool { return x.Name == r.Name }) {
+			doc.VPNRoles = append(doc.VPNRoles, r)
 		}
 	}
 	return &doc

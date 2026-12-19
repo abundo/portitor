@@ -61,6 +61,10 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	if err := a.prepareIPLists(&doc); err != nil {
 		return err
 	}
+	// And the VPN user and role sets' (vpnsets.go).
+	if err := a.prepareVPNSets(&doc); err != nil {
+		return err
+	}
 	if err := a.checkRulesets(ctx, &exp, bundle); err != nil {
 		return err
 	}
@@ -500,6 +504,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	a.lastApply = time.Now()
 	a.integ.setInterval(d.Integrity.RenderedInterval(), d.Integrity.PackageInterval())
 	a.reconcileIPLists(&d)
+	a.vpnAuth.sessionsChanged()
 	a.reconcileDNSBlocklists(&d)
 	a.reconcileIDSRuleset(&d)
 	a.tasks.Reconcile(d.Tasks)

@@ -63,7 +63,7 @@ dropped. Then each chain runs in this order:
 | Outgoing interfaces | Where the packet leaves (not in input). Empty matches any. |
 | IP version | any, IPv4 or IPv6. Addresses already decide it; set it only when the addresses are *any* or IP lists. |
 | Services | What the traffic must match: `ssh`, `https`, `ping`, your own from the *Services* page. One of them must match; empty matches any protocol. |
-| Source addresses | Addresses, CIDRs, names of hosts and address lists from *Hosts & prefixes*, names of the virtual firewall's IPAM ranges, or IP lists as `@name`. Empty matches any. |
+| Source addresses | Addresses, CIDRs, names of hosts and address lists from *Hosts & prefixes*, names of the virtual firewall's IPAM ranges, IP lists as `@name`, or VPN users and roles as `user:name` and `role:name`. Empty matches any. |
 | Destination addresses | The same, for the destination. |
 | Applications | Input and forward accept rules: the application protocol (TLS, SSH, DNS, ...) whatever the port, identified from the traffic. See [Matching by application](#matching-by-application). |
 | If not identified | With applications: what a connection gets whose application could not be identified, drop (the default) or accept. |
@@ -112,6 +112,36 @@ A host in *Hosts & prefixes* with both an IPv4 and an IPv6 address covers both.
 - **IP lists** (`@name`) are downloaded address lists, such as a public blocklist or
   CrowdSec decisions; see [Blocklists](blocklists.md) and
   [Blocking with CrowdSec](crowdsec.md).
+- **VPN users and roles** (`user:alice`, `role:sales`) match the addresses of
+  someone logged in to OpenVPN or IPsec remote access; see
+  [Matching VPN users](#matching-vpn-users).
+
+## Matching VPN users
+
+A rule's source or destination can name a VPN user as `user:<name>`, or a role as
+`role:<name>`. The rule then matches the tunnel addresses the user, or every member
+of the role, has while they are logged in to an OpenVPN server or IPsec remote
+access, on this firewall. This lets you write rules for a person or a team rather
+than for an address pool:
+
+| Source | Destination | Services | Action | Description |
+|---|---|---|---|---|
+| `role:sales` | `crm` | `https` | accept | Sales reach the CRM |
+| `user:alice` | `192.168.10.0/24` | | accept | Alice reaches the server network |
+
+- When a user logs in, their address joins the rule at once; when they log out, it
+  leaves it, and the connections from and to that address are closed, so nothing
+  the rule let in stays open. The same happens when a user leaves a role the rule
+  names.
+- A user's several sessions (a laptop and a phone) all match.
+- A role matches its members, and the directory users in a group mapped to it
+  (*Admin → Directory*), by their groups when they logged in.
+- The user need not exist yet: a directory user is added to the users at their first
+  login. A role a rule names can't be deleted, and renaming a user or role renames
+  it in the rules.
+- Only filter rules match VPN users, not NAT. The rule applies to IPv4 and IPv6.
+- WireGuard peers have fixed addresses: match them by their allowed IPs, or name
+  those in *Hosts & prefixes*.
 
 ## Rate limits
 

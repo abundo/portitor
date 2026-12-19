@@ -7,8 +7,6 @@ Architecture and conventions for agents working in this repository. Setup, build
 and test commands are in [DEV.md](DEV.md); the product overview and security model
 are in [README.md](README.md).
 
-For any critical decision, call the advisor.
-
 ## Design before features
 
 A feature must fit the architecture: in the layer that owns it, through the
@@ -487,6 +485,26 @@ the certificate portitor-config serves, chosen under Settings
   renders as the list's `<key>_v4`/`<key>_v6` set (`render.IPListKey`: the name, or a hash of a name nft would not take). One nft match takes one operand, so a
   list with literals and IP lists renders one rule per operand. Renaming a list
   rewrites the rules (leafrefs); deleting one a rule or task uses is refused.
+- **VPN users and roles reach the agent as references** (`fwconfig/vpnmatch.go`,
+  `render/vpnsets.go`, `internal/agent/vpnsets.go`, `confcheck/vpnrefs.go`): a filter
+  rule's (or policy route's) address may be `user:<name>` or `role:<name>`
+  (`fwconfig.VPNRef`; format `vpn-ref` in `rule-address`, so no host may be named so,
+  `netobj.IsName`), matching either IP version as the sets `render.VPNSetName`, filled
+  by an include of `Paths.VPNSetFile` as an IP list's are. The builder copies the
+  roles the rules name into `Document.VPNRoles` (members by name, the mapped
+  directory groups). The agent writes the files from the live OpenVPN (`status 3`) and
+  IPsec (`list-sas`, a session's `remote-vips`) sessions, a role's by its members and
+  by the groups `vpnAuth` kept at the user's login, and reloads the changed sets
+  (`syncVPNSets`): on an OpenVPN client's connect or disconnect, after an apply, and
+  every `vpnSetPoll`; when a server can't be asked the sets are left as they are.
+  An address that leaves a set has its connections ended in the namespaces of the
+  rules that used it (`dropConnections`, conntrack by netlink, as the connections
+  view's flush). A directory user's groups are kept in `<state_dir>/vpn-groups.json`
+  (`vpnAuth.loadGroups`), so a role matches them after a restart.
+  `prepareVPNSets` writes them, from the last sessions, before a ruleset is checked.
+  A rename of the user or role rewrites the rules (confcheck); a role a rule names
+  can't be deleted; a user need not exist (a directory user is copied in after their
+  login). WireGuard peers are not matched this way.
 - **Routing objects and BGP** are per instance: prefix lists, AS
   path and community lists and route maps (`route_*` tables, entries as JSON),
   `bgp_configs` (one per instance and VRF), peer groups and neighbours (each of

@@ -54,6 +54,8 @@ type Agent struct {
 	dnsq             *queryLog
 	lldp             *lldpManager
 	lists            *ipLists
+	// vpnSets fills the rules' VPN user and role sets (vpnsets.go).
+	vpnSets *vpnSets
 	// blocklists keeps the DNS blocklists' zone files current.
 	blocklists *dnsBlocklists
 	// ids keeps the IDS ruleset current; idsLog the IDS alerts.
@@ -125,6 +127,7 @@ func New(cfg *Config) *Agent {
 	a.dnsq = newQueryLog(cfg.DryRun)
 	a.lldp = newLLDPManager(cfg.DryRun)
 	a.lists = newIPLists()
+	a.vpnSets = newVPNSets()
 	a.blocklists = newDNSBlocklists()
 	a.ids = newIDSRuleset()
 	a.idsLog = newIDSAlerts(cfg.DryRun)
@@ -148,6 +151,7 @@ func New(cfg *Config) *Agent {
 	a.certs.events, a.certs.eventInstance = a.events, a.eventInstance
 	a.proxies = newACMEProxyManager(cfg.DryRun, cfg.Paths, a.certs)
 	a.vpnAuth = newVPNAuth()
+	a.vpnAuth.loadGroups(filepath.Join(cfg.Paths.StateDir, "vpn-groups.json"))
 	a.ovpn = newOpenVPNManager(cfg.DryRun, a.bg, a.vpnAuth)
 	a.ipsecRADIUS = newIPsecRADIUS(a.vpnAuth, a.ipsecRADIUSSecret)
 	a.tbroker = newTunnelBrokerManager(cfg.DryRun, a.bg)
@@ -195,6 +199,11 @@ func (a *Agent) Start(ctx context.Context) error {
 	go func() {
 		defer a.bgDone.Done()
 		a.ipsecCertLoop(bgCtx)
+	}()
+	a.bgDone.Add(1)
+	go func() {
+		defer a.bgDone.Done()
+		a.vpnSetLoop(bgCtx)
 	}()
 	a.bgDone.Add(1)
 	go func() {

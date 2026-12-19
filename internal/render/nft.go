@@ -99,6 +99,13 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 		}
 	}
 
+	vpnRefs := in.UsedVPNRefs()
+	for _, ref := range vpnRefs {
+		for _, fam := range []string{"ipv4", "ipv6"} {
+			fmt.Fprintf(b, "\tset %s {\n\t\ttype %s_addr\n\t}\n\n", VPNSetName(ref, fam), fam)
+		}
+	}
+
 	for _, as := range in.AddressSets {
 		for _, fam := range []string{"ipv4", "ipv6"} {
 			fmt.Fprintf(b, "\tset %s {\n\t\ttype %s_addr\n\t\tflags interval\n\t\tauto-merge\n", AddressSetName(as.Name, fam), fam)
@@ -328,6 +335,9 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 	b.WriteString("}\n")
 	for _, name := range lists {
 		fmt.Fprintf(b, "include %q\n", paths.IPListFile(name))
+	}
+	for _, ref := range vpnRefs {
+		fmt.Fprintf(b, "include %q\n", paths.VPNSetFile(ref))
 	}
 	return b.String()
 }
@@ -1677,7 +1687,9 @@ func addrOperands(list []string, family string) []string {
 	}
 	var lits, sets []string
 	for _, a := range list {
-		if name, ok := fwconfig.IPListName(a); ok {
+		if fwconfig.IsVPNRef(a) {
+			sets = append(sets, "@"+VPNSetName(a, family))
+		} else if name, ok := fwconfig.IPListName(a); ok {
 			sets = append(sets, "@"+SetName(name, family))
 		} else if name, ok := fwconfig.AddressSetName(a); ok {
 			sets = append(sets, "@"+AddressSetName(name, family))

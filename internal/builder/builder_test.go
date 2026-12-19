@@ -646,3 +646,36 @@ func TestBuildIpamRanges(t *testing.T) {
 		t.Errorf("10.1.0.0/24: %+v", s)
 	}
 }
+
+// A rule's role:name brings the role into the document, with its members
+// and mapped directory groups; user:name stays as it is.
+func TestBuildVPNRoles(t *testing.T) {
+	db := testDB(t)
+	main := models.Instance{Name: "main", IsDefault: true, FirewallID: 1}
+	mustCreate(t, db, &main)
+	alice := models.User{Username: "alice", Role: models.RoleViewer}
+	bob := models.User{Username: "bob", Role: models.RoleViewer}
+	mustCreate(t, db, &alice)
+	mustCreate(t, db, &bob)
+	sales := models.Role{Name: "sales"}
+	other := models.Role{Name: "other"}
+	mustCreate(t, db, &sales)
+	mustCreate(t, db, &other)
+	mustCreate(t, db, &models.RoleMember{RoleID: sales.ID, UserID: bob.ID, Level: "viewer"})
+	mustCreate(t, db, &models.RoleMember{RoleID: other.ID, UserID: alice.ID, Level: "viewer"})
+	mustCreate(t, db, &models.LdapRoleMapping{RoleID: sales.ID, GroupDn: "CN=Sales,DC=example,DC=com", Level: "viewer"})
+	mustCreate(t, db, &models.Rule{InstanceID: main.ID, Chain: "forward", Action: "accept", Enabled: true, Counter: true,
+		SrcAddrs: models.StringList{"user:alice", "role:sales"}})
+
+	doc, err := Build(input(t, db), 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := doc.Instance("main").Rules[0].SrcAddrs; strings.Join(got, " ") != "user:alice role:sales" {
+		t.Errorf("rule's sources %v", got)
+	}
+	want := []fwconfig.VPNRole{{Name: "sales", Members: []string{"bob"}, Groups: []string{"CN=Sales,DC=example,DC=com"}}}
+	if !reflect.DeepEqual(doc.VPNRoles, want) {
+		t.Errorf("roles %+v", doc.VPNRoles)
+	}
+}

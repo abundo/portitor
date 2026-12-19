@@ -35,9 +35,10 @@ func ValidName(s string) bool {
 }
 
 // IsName reports whether an entry refers to an object rather than being a
-// literal address or prefix, or an IP list.
+// literal address or prefix, an IP list, or a VPN user or role
+// ("user:", "role:").
 func IsName(s string) bool {
-	return fwconfig.ValidName(s) && !strings.HasPrefix(s, "@") &&
+	return fwconfig.ValidName(s) && !strings.HasPrefix(s, "@") && !fwconfig.IsVPNRef(s) &&
 		!(addrLike.MatchString(s) && strings.ContainsAny(s, ".:/"))
 }
 
