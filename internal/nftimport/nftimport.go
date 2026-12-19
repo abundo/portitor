@@ -870,7 +870,7 @@ func (im *importer) makeNAT(c *nftChain, r nftRule, m *match) (n models.NatRule,
 	n = models.NatRule{
 		Kind: m.nat, Protocol: proto, InInterfaces: models.StringList{}, OutInterfaces: models.StringList{},
 		SrcAddrs: list(m.src), DstAddrs: list(m.dst), DstPorts: strings.Join(ports, ","),
-		ToAddr: m.natAddr, ToPort: m.natPort, Enabled: true, Description: r.Comment,
+		ToAddr: m.natAddr, ToPort: m.natPort, Enabled: true, Counter: true, Description: r.Comment,
 	}
 	if m.nat == "dnat" {
 		if len(m.out) > 0 {

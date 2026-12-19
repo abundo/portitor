@@ -20,10 +20,15 @@ func TestParseRuleCounters(t *testing.T) {
 		{"counter": {"family": "inet", "name": "drop_input_ip_options", "table": "firewall", "handle": 8, "packets": 2, "bytes": 120}},
 		{"counter": {"family": "inet", "name": "drop_prerouting_rpf", "table": "firewall", "handle": 9, "packets": 4, "bytes": 240}},
 		{"counter": {"family": "inet", "name": "drop_nat_policy", "table": "firewall", "handle": 7, "packets": 1, "bytes": 1}},
+		{"counter": {"family": "inet", "name": "nat_9", "table": "firewall", "handle": 10, "packets": 6, "bytes": 360}},
 		{"counter": {"family": "inet", "name": "other", "table": "firewall", "handle": 4, "packets": 1, "bytes": 1}}]}`)
 	got := map[uint32]agentapi.RuleCounters{}
 	drops := map[string]agentapi.ChainDrops{}
-	parseCounters(out, got, drops)
+	nat := map[uint32]agentapi.NATCounter{}
+	parseCounters(out, got, drops, nat)
+	if len(nat) != 1 || nat[9] != (agentapi.NATCounter{Packets: 6, Bytes: 360}) {
+		t.Errorf("nat %+v", nat)
+	}
 	want := agentapi.RuleCounters{OrigPackets: 12, OrigBytes: 50632, ReplyPackets: 8, ReplyBytes: 300424}
 	if len(got) != 1 || got[5] != want {
 		t.Errorf("got %+v", got)
@@ -38,7 +43,7 @@ func TestParseRuleCounters(t *testing.T) {
 	if pre := drops["prerouting"]; pre.RPFPackets == nil || *pre.RPFPackets != 4 || *pre.RPFBytes != 240 {
 		t.Errorf("rpf drops %+v", pre)
 	}
-	parseCounters([]byte("[]"), got, drops) // dry-run answer
+	parseCounters([]byte("[]"), got, drops, nat) // dry-run answer
 	if len(got) != 1 || len(drops) != 3 {
 		t.Errorf("got %+v", got)
 	}

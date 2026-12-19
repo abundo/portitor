@@ -202,6 +202,11 @@ submodule portitor-firewall {
           leaf hairpin {
             type boolean;
           }
+          leaf counter {
+            type boolean;
+            default true;
+            description "Counter counts the connections the rule translates (their first packets, shown in the NAT table); off, the rule has no counter.";
+          }
         }
       }
       container nat64 {

@@ -603,6 +603,12 @@ type NATRule struct {
 	// through the firewall.
 	Hairpin     bool   `json:"hairpin,omitempty"`
 	Description string `json:"description,omitempty"`
+	// ID is the NAT rule's id, naming its counter (render.NATCounter); 0:
+	// a plain counter. Rules made from one entry (a target per IP
+	// version) share it.
+	ID uint32 `json:"id,omitempty"`
+	// NoCounter leaves the rule without a counter.
+	NoCounter bool `json:"no_counter,omitempty"`
 }
 
 type Route struct {

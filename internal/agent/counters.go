@@ -19,6 +19,7 @@ func (a *Agent) RuleCounters(ctx context.Context) agentapi.RuleCountersResponse 
 	res := agentapi.RuleCountersResponse{
 		Rules: map[uint32]agentapi.RuleCounters{},
 		Drops: map[string]map[string]agentapi.ChainDrops{},
+		NAT:   map[uint32]agentapi.NATCounter{},
 	}
 	a.mu.Lock()
 	var instances []fwconfig.Instance
@@ -32,7 +33,7 @@ func (a *Agent) RuleCounters(ctx context.Context) agentapi.RuleCountersResponse 
 			continue
 		}
 		drops := map[string]agentapi.ChainDrops{}
-		parseCounters(out, res.Rules, drops)
+		parseCounters(out, res.Rules, drops, res.NAT)
 		if len(drops) > 0 {
 			res.Drops[in.Name] = drops
 		}
@@ -70,10 +71,18 @@ func nftCounters(out []byte) map[string]nftCounter {
 }
 
 // parseCounters adds the rule counters in `nft -j list counters` output
-// to rules and the drop counters to drops (by chain); other counters and
+// to rules, the drop counters to drops (by chain) and the NAT rules'
+// counters to nat (several hosts' add up); other counters and
 // unparsable output are ignored.
-func parseCounters(out []byte, rules map[uint32]agentapi.RuleCounters, drops map[string]agentapi.ChainDrops) {
+func parseCounters(out []byte, rules map[uint32]agentapi.RuleCounters, drops map[string]agentapi.ChainDrops, nat map[uint32]agentapi.NATCounter) {
 	for name, v := range nftCounters(out) {
+		if id, ok := render.ParseNATCounter(name); ok {
+			c := nat[id]
+			c.Packets += v.Packets
+			c.Bytes += v.Bytes
+			nat[id] = c
+			continue
+		}
 		if chain, reason, ok := render.ParseDropCounter(name); ok {
 			d := drops[chain]
 			switch reason {

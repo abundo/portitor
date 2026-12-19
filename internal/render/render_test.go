@@ -953,6 +953,36 @@ func TestNATPerFamily(t *testing.T) {
 	}
 }
 
+func TestNATCounters(t *testing.T) {
+	doc := fwconfig.SampleDocument()
+	in := &doc.Instances[0]
+	in.NAT = append(in.NAT,
+		fwconfig.NATRule{ID: 41, Kind: fwconfig.NATDNAT, InInterfaces: []string{"wan"}, Protocol: "tcp", DstPorts: "80", ToAddr: "192.168.1.10", Hairpin: true},
+		fwconfig.NATRule{ID: 42, NoCounter: true, Kind: fwconfig.NATMasquerade, OutInterfaces: []string{"wan"}, SrcAddrs: []string{"fd00:1::/64"}},
+	)
+	b, err := Render(doc, Options{Paths: DefaultPaths(), Units: DefaultUnits()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nft := mustFile(t, b, "/etc/nftables.d/portitor.nft")
+	for _, want := range []string{
+		"\tcounter nat_41 {\n\t}\n",
+		`tcp dport 80 counter name "nat_41" dnat ip to 192.168.1.10 comment "nat 3"`,
+		`counter name "nat_41" meta mark set 0x4870 dnat ip to 192.168.1.10 comment "nat 3: hairpin"`,
+		`oifname "eth0" ip6 saddr fd00:1::/64 masquerade comment "nat 4"`,
+	} {
+		if !strings.Contains(nft, want) {
+			t.Errorf("missing:\n  %s\nin:\n%s", want, nft)
+		}
+	}
+	if strings.Contains(nft, "nat_42") {
+		t.Error("a NAT rule without counter got one")
+	}
+	if id, ok := ParseNATCounter(NATCounter(41)); !ok || id != 41 {
+		t.Errorf("ParseNATCounter = %d %v", id, ok)
+	}
+}
+
 func TestRenderRejectsInvalid(t *testing.T) {
 	doc := fwconfig.SampleDocument()
 	doc.Instances[0].Interfaces[0].Name = "eth0\"; flush ruleset"

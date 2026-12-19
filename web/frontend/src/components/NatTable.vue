@@ -5,9 +5,14 @@
 // NatTable lists the NAT rules of one hook: prerouting holds the port
 // forwards (DNAT), postrouting source NAT and masquerade. The rules page
 // shows each in its tab, in the order packets pass the hooks.
+import { ref } from 'vue'
+import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
 import CrudPage from '@/components/CrudPage.vue'
+import { api as backend } from '@/api'
 import { vfApi } from '@/api/config'
+import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { useInstanceRefs } from '@/composables/useInstanceRefs'
+import { bytes } from '@/utils/bytes'
 
 const props = defineProps({
   // 'prerouting' or 'postrouting'
@@ -44,6 +49,27 @@ function natName(r, rows) {
   return r.description ? `${name} (${r.description})` : name
 }
 
+// What each NAT rule translated since the last deploy, by rule id
+// (agentapi.NATCounter): the connections' first packets, as NAT sees no
+// other. null when the agent can't be reached.
+const counters = ref(null)
+const countersLoading = ref(false)
+async function loadCounters() {
+  countersLoading.value = true
+  const r = await backend.agentRuleCounters().catch(() => null)
+  countersLoading.value = false
+  counters.value = r ? (r.nat ?? {}) : null
+}
+const autoCounters = useAutoRefresh(loadCounters, { seconds: 5 })
+const counterOf = (r) => counters.value?.[r.id]
+function notCounted(r) {
+  if (r.counter === false) return 'No counter'
+  if (!counters.value) return 'Agent not reachable'
+  return 'Not deployed'
+}
+const counterTitle = (c) =>
+  `${c.packets.toLocaleString()} connections (${c.bytes.toLocaleString()} bytes of their first packets) since the last deploy`
+
 const columns = [
   { key: 'no', label: '#', format: natNo, class: 'text-muted tabular-nums' },
   ...(pre ? [] : [{ key: 'kind', label: 'Kind' }]),
@@ -74,6 +100,7 @@ const columns = [
         ? 'interface address'
         : r.to_addr + (r.to_port ? `:${r.to_port}` : ''),
   },
+  { key: 'connections', label: 'Connections' },
   { key: 'enabled', label: 'Enabled' },
   { key: 'description', label: 'Description' },
 ]
@@ -129,6 +156,12 @@ const fields = [
     show: (f) => f.kind === 'dnat',
     hint: "Also forward connections from the other interfaces to the firewall's own addresses (the LAN reaching a server by its public address), masqueraded so replies return through the firewall.",
   },
+  {
+    key: 'counter',
+    label: 'Counter',
+    type: 'switch',
+    hint: 'Counts the connections the rule translates (NAT sees only their first packet). Their traffic is counted by the accept rule that lets them through.',
+  },
   { key: 'enabled', label: 'Enabled', type: 'switch' },
   { key: 'description', label: 'Description' },
 ]
@@ -163,9 +196,24 @@ const api = {
       dst_addrs: [],
       to_port: 0,
       hairpin: false,
+      counter: true,
     }"
     :new-label="pre ? 'New port forward' : 'New source NAT rule'"
     reorder="nat"
     :item-name="natName"
-  />
+  >
+    <template #toolbar>
+      <AutoRefreshButton :auto="autoCounters" :loading="countersLoading" />
+    </template>
+    <template #cell-connections="{ row }">
+      <span
+        v-if="counterOf(row)"
+        class="text-xs whitespace-nowrap tabular-nums"
+        :title="counterTitle(counterOf(row))"
+        >{{ counterOf(row).packets.toLocaleString() }}
+        <span class="text-muted">· {{ bytes(counterOf(row).bytes) }}</span></span
+      >
+      <span v-else class="text-xs text-muted">{{ notCounted(row) }}</span>
+    </template>
+  </CrudPage>
 </template>

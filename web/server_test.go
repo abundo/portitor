@@ -338,7 +338,7 @@ func TestDeployEndToEnd(t *testing.T) {
 	}
 
 	rec := env.do("POST", "/api/deploy/preview", map[string]any{})
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `oifname \"eth0\" meta nfproto ipv4 counter masquerade`) {
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `oifname \"eth0\" meta nfproto ipv4 counter name \"nat_1\" masquerade`) {
 		t.Fatalf("preview: %d %s", rec.Code, rec.Body)
 	}
 

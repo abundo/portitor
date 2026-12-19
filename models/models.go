@@ -947,6 +947,7 @@ type NatRule struct {
 	ToAddr        string     `json:"to_addr"`
 	ToPort        int        `json:"to_port"`
 	Hairpin       bool       `json:"hairpin"`
+	Counter       bool       `json:"counter"`
 	Enabled       bool       `json:"enabled"`
 	Description   string     `json:"description"`
 }

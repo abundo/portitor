@@ -121,7 +121,8 @@
       "kind": "masquerade",
       "out_interfaces": [
        "wan"
-      ]
+      ],
+      "id": 1
      },
      {
       "kind": "dnat",
@@ -130,7 +131,8 @@
       ],
       "protocol": "tcp",
       "dst_ports": "443",
-      "to_addr": "192.168.1.10"
+      "to_addr": "192.168.1.10",
+      "id": 2
      }
     ],
     "routes": [
@@ -467,7 +469,8 @@
       "kind": "masquerade",
       "out_interfaces": [
        "wan"
-      ]
+      ],
+      "id": 1
      },
      {
       "kind": "dnat",
@@ -476,7 +479,8 @@
       ],
       "protocol": "tcp",
       "dst_ports": "443",
-      "to_addr": "192.168.1.10"
+      "to_addr": "192.168.1.10",
+      "id": 2
      }
     ],
     "routes": [

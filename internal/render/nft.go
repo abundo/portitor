@@ -131,6 +131,7 @@ func Nftables(in *fwconfig.Instance, lockout *AntiLockout, paths Paths) string {
 	}
 
 	counted := writeRuleCounters(b, in.Rules)
+	writeNATCounters(b, in.NAT)
 	writeDropCounters(b, in)
 
 	b.WriteString("\tchain reject_pkt {\n")
@@ -383,6 +384,49 @@ func ParseRuleCounter(name string) (id uint32, dir string, ok bool) {
 		return 0, "", false
 	}
 	return uint32(n), dir, true
+}
+
+// NATCounter is the name of a NAT rule's counter. NAT chains see a
+// connection's first packet alone, so it counts connections.
+func NATCounter(id uint32) string {
+	return fmt.Sprintf("nat_%d", id)
+}
+
+// ParseNATCounter is NATCounter's inverse.
+func ParseNATCounter(name string) (uint32, bool) {
+	rest, found := strings.CutPrefix(name, "nat_")
+	if !found {
+		return 0, false
+	}
+	n, err := strconv.ParseUint(rest, 10, 32)
+	if err != nil || n == 0 {
+		return 0, false
+	}
+	return uint32(n), true
+}
+
+// writeNATCounters declares the NAT rules' counters, one per id.
+func writeNATCounters(b *strings.Builder, nat []fwconfig.NATRule) {
+	seen := map[uint32]bool{}
+	for _, n := range nat {
+		if n.NoCounter || n.ID == 0 || seen[n.ID] {
+			continue
+		}
+		seen[n.ID] = true
+		fmt.Fprintf(b, "\tcounter %s {\n\t}\n\n", NATCounter(n.ID))
+	}
+}
+
+// natCounterStmt is a NAT rule's counter statement: its named counter, a
+// plain one without an ID, none with NoCounter.
+func natCounterStmt(n fwconfig.NATRule) []string {
+	switch {
+	case n.NoCounter:
+		return nil
+	case n.ID != 0:
+		return []string{fmt.Sprintf("counter name %q", NATCounter(n.ID))}
+	}
+	return []string{"counter"}
 }
 
 const connCountRules = "\t\tct direction original counter name " + ruleMark + " map @rule_orig\n" +
@@ -1525,7 +1569,7 @@ func writeHairpin(b *strings.Builder, idx int, n fwconfig.NATRule, in *fwconfig.
 			continue
 		}
 		line = strings.TrimPrefix(line, "\t\t")
-		line = strings.Replace(line, " counter dnat ", fmt.Sprintf(" counter meta mark set %#x dnat ", HairpinMark), 1)
+		line = strings.Replace(line, " dnat ip", fmt.Sprintf(" meta mark set %#x dnat ip", HairpinMark), 1)
 		b.WriteString("\t\t" + prefix + line)
 	}
 }
@@ -1545,8 +1589,7 @@ func writeNAT(b *strings.Builder, idx int, n fwconfig.NATRule, in *fwconfig.Inst
 	if n.Kind == fwconfig.NATMasquerade && len(n.SrcAddrs) == 0 && len(n.DstAddrs) == 0 {
 		family = "ipv4"
 	}
-	var tail []string
-	tail = append(tail, "counter")
+	tail := natCounterStmt(n)
 	switch n.Kind {
 	case fwconfig.NATMasquerade:
 		tail = append(tail, "masquerade")

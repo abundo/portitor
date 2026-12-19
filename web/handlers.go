@@ -1064,6 +1064,15 @@ func (s *Server) handleAgentRuleCounters(c *echo.Context) error {
 		for k, v := range from.Rules {
 			into.Rules[k] = v
 		}
+		for k, v := range from.NAT {
+			if into.NAT == nil {
+				into.NAT = map[uint32]agentapi.NATCounter{}
+			}
+			c := into.NAT[k]
+			c.Packets += v.Packets
+			c.Bytes += v.Bytes
+			into.NAT[k] = c
+		}
 		for k, v := range from.Drops {
 			if into.Drops == nil {
 				into.Drops = map[string]map[string]agentapi.ChainDrops{}

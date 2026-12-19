@@ -43,6 +43,15 @@ type RuleCountersResponse struct {
 	// by instance name and then chain (input, forward, output), and
 	// prerouting's reverse path check (RPF).
 	Drops map[string]map[string]ChainDrops `json:"drops"`
+	// NAT is what each NAT rule (by id) translated: the first packets of
+	// the connections, as NAT sees no other.
+	NAT map[uint32]NATCounter `json:"nat"`
+}
+
+// NATCounter is a NAT rule's counter.
+type NATCounter struct {
+	Packets uint64 `json:"packets"`
+	Bytes   uint64 `json:"bytes"`
 }
 
 // ChainDrops counts the packets a filter chain dropped outside the rules:

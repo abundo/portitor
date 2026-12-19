@@ -328,6 +328,17 @@ func (s *Server) filterRuleCounters(rc *agentapi.RuleCountersResponse, ids []uin
 			delete(rc.Rules, id)
 		}
 	}
+	keepNAT := map[uint32]bool{}
+	for _, r := range v.NatRules {
+		if slices.Contains(ids, r.InstanceID) {
+			keepNAT[uint32(r.ID)] = true
+		}
+	}
+	for id := range rc.NAT {
+		if !keepNAT[id] {
+			delete(rc.NAT, id)
+		}
+	}
 	for k := range rc.Drops {
 		if !names[k] {
 			delete(rc.Drops, k)

@@ -450,6 +450,15 @@ when:
 Leave them empty when the WAN address comes from DHCP and can change: a fixed address
 would stop matching after the change.
 
+## NAT counters
+
+Each NAT rule (port forwards, source NAT and masquerade) has a **Counter**, on by
+default. The **Connections** column shows how many connections the rule has
+translated since the last commit, with the size of their first packets. NAT only
+handles the first packet of a connection, so this counts connections, not traffic. To
+see a port forward's traffic, look at the counter of the filter rule that accepts it.
+Turn **Counter** off for a rule you don't need to count.
+
 ## Port forwards from inside: hairpin NAT
 
 A port forward normally works only from outside. A LAN client using the public name

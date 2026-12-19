@@ -515,6 +515,8 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 				ToPort:        n.ToPort,
 				Hairpin:       n.Hairpin,
 				Description:   n.Description,
+				ID:            uint32(n.ID),
+				NoCounter:     !n.Counter,
 			}
 			if failed {
 				continue
