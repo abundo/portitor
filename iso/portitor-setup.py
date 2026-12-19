@@ -161,6 +161,9 @@ from textual.widgets.option_list import Option
 DONE = Path("/var/lib/portitor/firstboot.done")
 # The last answers (no password): the defaults when the setup runs again.
 SETUP_STATE = Path("/var/lib/portitor/setup.json")
+# The agent's names of the NICs by MAC address (internal/agent/nicnames.go):
+# each one's name and the names it may have (the new one and the one before).
+NIC_NAMES_FILE = Path("/var/lib/portitor/nic-names.json")
 ANSWERS = Path("/etc/portitor/firstboot.answers")
 LOG = Path("/var/log/portitor-setup.log")
 ETC = Path("/etc/portitor")
@@ -321,9 +324,21 @@ def read(path: Path) -> str:
         return ""
 
 
+def perm_addrs() -> dict[str, str]:
+    """Each interface's own MAC address (ip's permaddr, shown when another
+    is set, as a cluster does), lower case, by name."""
+    try:
+        links = json.loads(subprocess.run(["ip", "-j", "link", "show"], capture_output=True, text=True).stdout or "[]")
+    except (OSError, ValueError):
+        return {}
+    return {x["ifname"]: x["permaddr"].lower() for x in links if x.get("ifname") and x.get("permaddr")}
+
+
 def nics() -> list[dict[str, str]]:
-    """Physical network interfaces (those with a device behind them)."""
+    """Physical network interfaces (those with a device behind them); perm
+    is the NIC's own MAC address, which stays when it is renamed."""
     out = []
+    perm = perm_addrs()
     for d in sorted(Path("/sys/class/net").iterdir()):
         if not (d / "device").exists():
             continue
@@ -332,6 +347,7 @@ def nics() -> list[dict[str, str]]:
         out.append({
             "name": d.name,
             "mac": read(d / "address"),
+            "perm": perm.get(d.name) or read(d / "address").lower(),
             "carrier": read(d / "carrier") == "1",
             "driver": driver.resolve().name if driver.exists() else "",
             "speed": f"{speed} Mb/s" if speed.isdigit() and int(speed) > 0 else "",
@@ -1584,12 +1600,70 @@ def read_answers() -> dict:
 
 
 def load_state() -> dict:
-    """The last answers, as strings; empty if there are none."""
+    """The last answers, as strings; empty if there are none. The roles'
+    interfaces are named as they are now (resolve_nics)."""
     try:
         state = json.loads(SETUP_STATE.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
-    return state if isinstance(state, dict) else {}
+    if not isinstance(state, dict):
+        return {}
+    present = [{**n, "kernel": udev_names(n["name"])} for n in nics()]
+    return resolve_nics(state, present, load_nic_names())
+
+
+def udev_names(nic: str) -> list[str]:
+    """The names udev would give the NIC (ID_NET_NAME_*: ens18, enp0s18,
+    ...), which a rename leaves as they are."""
+    try:
+        out = subprocess.run(["udevadm", "info", "-q", "property", f"/sys/class/net/{nic}"],
+                             capture_output=True, text=True).stdout
+    except OSError:
+        return []
+    return [v for k, _, v in (line.partition("=") for line in out.splitlines()) if k.startswith("ID_NET_NAME_") and v]
+
+
+def load_nic_names() -> list[dict]:
+    """The agent's nic-names.json; none when it can't be read."""
+    try:
+        names = json.loads(NIC_NAMES_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [n for n in names if isinstance(n, dict)] if isinstance(names, list) else []
+
+
+def resolve_nics(state: dict, present: list[dict], agent_names: list[dict]) -> dict:
+    """The state with each role's interface named as it is now: a NIC
+    renamed since the setup (the firewall's rename-nic action) is found by
+    its MAC address (<role>_mac), or, in a state from before those, by the
+    agent's names of it (its last two) or by the name udev would give it
+    (present's "kernel", the setup's name when it kept the kernel's). A role whose NIC is gone is left without one and
+    listed in "missing_nics"."""
+    out = dict(state)
+    by_perm = {n["perm"]: n["name"] for n in present}
+    names = {n["name"] for n in present}
+    missing = []
+    for k in NIC_KEYS:
+        old = state.get(k) or ""
+        if not old:
+            continue
+        mac = (state.get(f"{k}_mac") or "").lower()
+        if not mac:
+            mac = next((str(e.get("mac", "")).lower() for e in agent_names
+                        if old == e.get("name") or old in (e.get("names") or [])), "")
+        # A NIC known by its address is that one alone: its old name may be another's now.
+        if mac:
+            name = by_perm.get(mac, "")
+        elif old in names:
+            name = old
+        else:
+            name = next((n["name"] for n in present if old in (n.get("kernel") or [])), "")
+        if not name:
+            missing.append(old)
+        out[k] = name
+        out[f"{k}_mac"] = next((n["perm"] for n in present if n["name"] == name), "") if name else ""
+    out["missing_nics"] = missing
+    return out
 
 
 def state_of(a: dict) -> dict:
@@ -1603,6 +1677,10 @@ def state_of(a: dict) -> dict:
     state["default_route"] = route_from(a)
     state["gateway_on"] = a.get("gateway_on") or "lan"
     state["cluster"] = manager_cluster(a)
+    # By MAC address too, so a NIC renamed later is found (resolve_nics).
+    perm = {n["name"]: n["perm"] for n in nics()}
+    for k in NIC_KEYS:
+        state[f"{k}_mac"] = perm.get(state[k], "") if state[k] else ""
     return state
 
 
@@ -1882,11 +1960,13 @@ def name_roles(a: dict) -> list[tuple[str, str]]:
     return [(k, t) for k, t in roles if k in NIC_NAME_PROPOSALS]
 
 
-def nic_roles(a: dict, reconfigure: bool) -> list[tuple[str, str]]:
+def nic_roles(a: dict, reconfigure: bool, kept: dict | None = None) -> list[tuple[str, str]]:
     """The roles to give interfaces. Run again, an HA pair's HA link and
-    management stay as they are."""
+    management stay as they are, unless their NIC is gone (kept, the
+    state, names none)."""
     roles = NIC_ROLES[choice_of(a["role"], manager_cluster(a))]
-    return [(k, t) for k, t in roles if not (reconfigure and k in ("mgmt", "ha_link"))]
+    return [(k, t) for k, t in roles
+            if not (reconfigure and k in ("mgmt", "ha_link") and (kept is None or kept.get(k)))]
 
 
 def row(label: str, widget: Widget) -> Horizontal:
@@ -2071,7 +2151,7 @@ class NicPage(Page):
             "↑↓: pick interface · 1-9: its role · Del: clear · F8: next step")
 
     def body(self) -> ComposeResult:
-        self.roles = nic_roles(self.a, self.app.reconfigure)
+        self.roles = nic_roles(self.a, self.app.reconfigure, self.state)
         self.assign: dict[str, str] = {k: v for k, _ in self.roles if (v := self.a.get(k) or self.state.get(k))}
         self.nic_list: list[dict[str, str]] = []
         if not self.roles:
@@ -2089,6 +2169,9 @@ class NicPage(Page):
         }.get(choice_of(self.a["role"], manager_cluster(self.a)), "The WAN connects to the Internet, which the firewall needs for updates; the LAN "
                               "is where you reach the GUI from.")
             + " Plug in a cable to see which interface it is (up: link).", classes="text")
+        if self.state.get("missing_nics"):
+            yield Static("Not found any more: " + ", ".join(self.state["missing_nics"])
+                         + ". Give their roles an interface again.", classes="text")
         with Horizontal(id="nic_cols"):
             with Vertical(id="nic_left"):
                 yield Label("Interfaces", classes="colhead")

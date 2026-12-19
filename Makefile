@@ -15,7 +15,7 @@ LDFLAGS := -s -w \
 # go install puts it in $(go env GOPATH)/bin, which need not be on PATH.
 GORELEASER ?= $(or $(shell command -v goreleaser),$(shell go env GOPATH)/bin/goreleaser)
 
-.PHONY: build portitor-manager portitor-agent frontend release test test-install typecheck-install lint fmt \
+.PHONY: build portitor-manager portitor-agent frontend release test test-install test-setup typecheck-install lint fmt \
 	install-agent install-web dev-agent dev-web dev-portal dev-seed \
 	lab-up lab-install lab-seed lab-deploy lab-down lab-clean iso iso-test iso-e2e iso-e2e-split iso-e2e-ha iso-e2e-update iso-e2e-split-update test-all release-check clean
 
@@ -33,12 +33,16 @@ release: frontend
 	go build -tags release -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/portitor-manager ./cmd/portitor-manager
 	go build -ldflags="$(LDFLAGS)" -o $(BUILD_DIR)/portitor-agent ./cmd/portitor-agent
 
-test: test-install
+test: test-install test-setup
 	go test ./...
 
 # install.py's logic, with the standard library alone (dev/test_install.py).
 test-install:
 	python3 -m unittest dev/test_install.py
+
+# portitor-setup's logic (dev/test_setup.py; textual stubbed).
+test-setup:
+	python3 -m unittest dev/test_setup.py
 
 # install.py's types: mypy (pip install mypy), checked for the oldest Python
 # a firewall runs (Debian 12's 3.11). Skipped with a note when not installed.
