@@ -12,8 +12,11 @@
 // folds away (remembered per browser).
 // Right-click a row to insert a rule, comment or group above or below it
 // (`insert(kind, index)`, resolving to a created comment or group row) or to
-// delete it (`remove`); a rule can also be copied, the copy placed below it
-// and disabled (`copy(rule, index)`, resolving to the created row).
+// delete it (`remove`); a rule can also be copied or cut, and pasted above
+// or below another row of the chain, which may be far away: a pasted copy
+// is a new rule, disabled (`copy(rule, index)`, resolving to the created
+// row); a pasted cut is a move of the rule itself (`move`), which keeps its
+// state and counters.
 // Address cells take a comma-separated list of addresses, CIDRs, names or
 // IP lists (@name); From/To cells a list of interfaces and interface zones,
 // ticked in a menu; the Service cell a menu to tick services in (custom and
@@ -376,6 +379,30 @@ async function copyAt(r, index) {
   expandAt(props.rows, index)
   await props.copy(r, index)
 }
+
+// clipboard holds a copied rule (a snapshot, pasted as a new disabled rule)
+// or a cut one (by id, pasted by moving it); the cut row is shown dashed.
+const clipboard = ref(null)
+function setClipboard(r, cut) {
+  clipboard.value = cut ? { id: r.id, cut: true } : { rule: { ...r }, cut: false }
+  api.value?.redrawRows()
+}
+const cutId = computed(() => (clipboard.value?.cut ? clipboard.value.id : null))
+async function pasteAt(index, below) {
+  const c = clipboard.value
+  if (!c) return
+  if (!c.cut) return copyAt(c.rule, index + (below ? 1 : 0))
+  const from = props.rows.findIndex((x) => x.id === c.id)
+  clipboard.value = null
+  api.value?.redrawRows()
+  if (from < 0 || from === index) return
+  // The place it takes once taken out of the list.
+  let to = index + (below ? 1 : 0)
+  if (from < to) to--
+  if (to === from) return
+  clearFilters()
+  onMove(from, to)
+}
 const insertItems = [
   [
     {
@@ -434,15 +461,46 @@ const contextItems = computed(() => {
   }
   const r = props.rows[menuIndex.value]
   if (r && !props.readOnly) {
+    const i = menuIndex.value
+    const clip = []
     if (!isNote(r)) {
-      items.push([
+      clip.push(
         {
-          label: 'Copy rule',
-          icon: 'i-lucide-copy',
-          onSelect: () => copyAt(r, menuIndex.value + 1),
+          label: 'Duplicate rule',
+          icon: 'i-lucide-copy-plus',
+          onSelect: () => copyAt(r, i + 1),
         },
-      ])
+        { label: 'Copy rule', icon: 'i-lucide-copy', onSelect: () => setClipboard(r, false) },
+        { label: 'Cut rule', icon: 'i-lucide-scissors', onSelect: () => setClipboard(r, true) },
+      )
     }
+    const c = clipboard.value
+    if (c && !(c.cut && c.id === r.id)) {
+      const what = c.cut ? 'cut rule' : 'copied rule (disabled)'
+      clip.push(
+        {
+          label: `Paste ${what} above`,
+          icon: 'i-lucide-clipboard-paste',
+          onSelect: () => pasteAt(i, false),
+        },
+        {
+          label: `Paste ${what} below`,
+          icon: 'i-lucide-clipboard-paste',
+          onSelect: () => pasteAt(i, true),
+        },
+      )
+    }
+    if (c) {
+      clip.push({
+        label: c.cut ? 'Cancel cut' : 'Clear clipboard',
+        icon: 'i-lucide-x',
+        onSelect: () => {
+          clipboard.value = null
+          api.value?.redrawRows()
+        },
+      })
+    }
+    if (clip.length) items.push(clip)
     items.push([
       {
         label: `Delete ${isNote(r) ? r.kind : 'rule'}`,
@@ -912,6 +970,7 @@ function rowClass(p) {
     'rg-policy': it.key === 'b-dnat' || it.key === 'b-policy',
     'rg-locked': it.type === 'builtin' || it.type === 'auto',
     'rule-off': it.type === 'rule' && !it.r.enabled,
+    'rule-cut': it.type === 'rule' && it.r.id === cutId.value,
   }
 }
 
@@ -1348,5 +1407,9 @@ const theme = gridTheme.withParams({
 }
 .rules-grid .rule-off .rc:not(.rc-keep) {
   opacity: 0.45;
+}
+.rules-grid .rule-cut {
+  outline: 2px dashed var(--ui-primary);
+  outline-offset: -2px;
 }
 </style>

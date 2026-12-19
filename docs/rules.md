@@ -314,7 +314,12 @@ packets, so ports match fragmented traffic too. No rule for fragments is needed.
   (it reaches the firewall on the next deploy).
 - **Reorder:** drag a row by its grip. Order matters: first match wins.
 - **Right-click a row** to insert a rule, a comment or a group above or below it,
-  to copy a rule (the copy starts disabled) or to delete it.
+  to duplicate a rule just below it (the copy starts disabled) or to delete it.
+- **Copy, cut and paste:** right-click a rule and pick *Copy rule* or *Cut rule*, scroll
+  to where it should go, right-click a row there and paste it above or below. A pasted
+  copy is a new rule that starts disabled; a pasted cut moves the rule itself (the cut
+  row is outlined until then), keeping its state and counters. This is the easy way to
+  move a rule far in a long list. Paste works within the same chain.
 - **Comments** are rows of text between rules; they also end up in the ruleset.
 - **Groups** head the rows below them, up to the next group. A group's chevron folds
   them away in the view only: folded rules still apply. Deleting a group keeps its rules.

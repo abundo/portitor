@@ -456,7 +456,7 @@ function clean(b) {
       ref="page"
       title="Rules"
       info="- Checked top to bottom. The first match decides.
-- Edit cells in place (saved at once). Drag the grip to reorder. Right-click a row to insert a rule, comment or group.
+- Edit cells in place (saved at once). Drag the grip to reorder. Right-click a row to insert a rule, comment or group, or to copy or cut a rule and paste it above or below another (a pasted copy starts disabled; a pasted cut moves the rule).
 - Prerouting and postrouting hold NAT: port forwards, source NAT, masquerade.
 - A group heads the rows below it. Folding hides them in the view only.
 - Always allowed: established connections, and what enabled services need (DHCP, DNS, WireGuard). These rows are locked.
