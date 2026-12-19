@@ -87,7 +87,9 @@ inside the program, units, function or set names; those go in `dev/`.
   GUI and the API, as the service user; the agent runs as root and owns the system.
   They talk over the agent's HTTPS API (`internal/agent/server.go`, `/v1/...`; wire
   types in `agentapi`): a bearer token (`token_file` in `agent.yaml`) and a pinned
-  certificate fingerprint (`agentclient.New`), usually on 127.0.0.1. On the
+  certificate fingerprint (`agentclient.New`), usually on 127.0.0.1 (why the
+  split, and why portitor-config stays on the firewall:
+  [dev/design-agent-config-split.md](dev/design-agent-config-split.md)). On the
   firewall, the root-only socket `<run_dir>/agent.sock` serves the GET routes and
   `localWrites` without the token (`localHandler`), for the `portitor` CLI.
 - **portitor-manager, the portal** (`web/portal*.go`, `manager.yaml`, GUI `src/portal/`):
