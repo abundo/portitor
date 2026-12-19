@@ -697,9 +697,11 @@ const autoTitle = (a) =>
 // The traffic cell shows In above Out. In is what the rule matched plus the
 // rest of the connections it accepted in the same direction, sent by the
 // side that opened them; Out the replies. Rules the agent has no counters
-// for (not deployed, disabled) show nothing.
-const counter = (r) => props.counters?.[r.id]
+// for (not deployed, disabled) show nothing, and so do rules with counting
+// off (counter false), whatever the agent still has.
+const counter = (r) => (r.counter === false ? undefined : props.counters?.[r.id])
 function counterTitle(r) {
+  if (r.counter === false) return 'Not counted'
   const c = counter(r)
   if (!c) return props.counters ? 'Not deployed' : 'Agent not reachable'
   const line = (label, dir, what) =>

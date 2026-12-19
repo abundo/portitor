@@ -461,6 +461,7 @@ func buildPeer(in Input, d *data, generation int64, only map[string]bool, firewa
 				Services:      expandServices(where+": services", r.Services),
 				Action:        r.Action,
 				Log:           r.Log,
+				NoCounter:     !r.Counter,
 				IDS:           r.Ids,
 				RateLimit:     r.RateLimit,
 				Description:   r.Description,

@@ -129,12 +129,7 @@ func writeSynProxyOutput(b *strings.Builder, in *fwconfig.Instance) {
 	for _, s := range synProxyRules(in) {
 		r := s.rule
 		name := fmt.Sprintf("rule %d", s.idx+1)
-		var tail []string
-		if r.ID != 0 {
-			tail = append(tail, fmt.Sprintf("counter name %q", RuleCounter(r.ID, CounterOrig)))
-		} else {
-			tail = append(tail, "counter")
-		}
+		tail := ruleCounterStmt(r)
 		if r.Log {
 			tail = append(tail, logStmt(LogSource{Chain: r.Chain, Rule: s.idx + 1, Action: r.Action}))
 		}

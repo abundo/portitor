@@ -361,6 +361,13 @@ const fields = [
     hint: "The virtual firewall's IDS inspects the connections this rule lets in, both ways, and reports what its ruleset matches in the log panel's IDS alerts tab. It never blocks them. Turn the IDS on under Firewall → IDS.",
   },
   {
+    key: 'counter',
+    label: 'Count traffic',
+    type: 'switch',
+    show: (f) => !f.match,
+    hint: "The rule's traffic is counted and shown in the table's Traffic column. Off, the rule has no counters.",
+  },
+  {
     key: 'log',
     label: 'Log matches',
     type: 'switch',
@@ -473,6 +480,7 @@ function clean(b) {
         action: 'accept',
         enabled: false,
         log: false,
+        counter: true,
         in_interfaces: [],
         out_interfaces: [],
         src_addrs: [],

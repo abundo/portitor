@@ -385,7 +385,7 @@ func (v *validator) instance(in *Instance, ifaceOwner map[string]string) {
 		}
 		if r.Kind == RuleKindComment {
 			if len(r.InInterfaces)+len(r.OutInterfaces)+len(r.SrcAddrs)+len(r.DstAddrs) > 0 ||
-				r.Family != "" || len(r.Services) > 0 || r.Action != "" || r.Log || r.IDS || len(r.Applications) > 0 || r.OnUnknown != "" || r.ID != 0 || r.RateLimit != "" || r.SynProxy != nil {
+				r.Family != "" || len(r.Services) > 0 || r.Action != "" || r.Log || r.NoCounter || r.IDS || len(r.Applications) > 0 || r.OnUnknown != "" || r.ID != 0 || r.RateLimit != "" || r.SynProxy != nil {
 				v.addf("%s: a comment has only a chain and a description", rp)
 			}
 			checkComment(v, rp, r.Description)

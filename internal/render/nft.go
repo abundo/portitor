@@ -429,6 +429,18 @@ func natCounterStmt(n fwconfig.NATRule) []string {
 	return []string{"counter"}
 }
 
+// ruleCounterStmt is a rule's counter statement: its named counter, a
+// plain one without an ID, none with NoCounter.
+func ruleCounterStmt(r fwconfig.Rule) []string {
+	switch {
+	case r.NoCounter:
+		return nil
+	case r.ID != 0:
+		return []string{fmt.Sprintf("counter name %q", RuleCounter(r.ID, CounterOrig))}
+	}
+	return []string{"counter"}
+}
+
 const connCountRules = "\t\tct direction original counter name " + ruleMark + " map @rule_orig\n" +
 	"\t\tct direction reply counter name " + ruleMark + " map @rule_reply\n"
 
@@ -441,11 +453,14 @@ func writeRuleCounters(b *strings.Builder, rules []fwconfig.Rule) bool {
 		if r.Kind == fwconfig.RuleKindComment || r.ID == 0 {
 			continue
 		}
-		for _, dir := range []string{CounterOrig, CounterReply} {
-			fmt.Fprintf(b, "\tcounter %s {\n\t}\n\n", RuleCounter(r.ID, dir))
-		}
 		if len(r.Applications) > 0 {
 			fmt.Fprintf(b, "\tcounter %s {\n\t}\n\n", RuleCounter(r.ID, CounterAppDrop))
+		}
+		if r.NoCounter {
+			continue
+		}
+		for _, dir := range []string{CounterOrig, CounterReply} {
+			fmt.Fprintf(b, "\tcounter %s {\n\t}\n\n", RuleCounter(r.ID, dir))
 		}
 		if r.Action == fwconfig.ActionAccept {
 			orig = append(orig, fmt.Sprintf("%d : %q", r.ID, RuleCounter(r.ID, CounterOrig)))
@@ -1262,12 +1277,7 @@ func writeRuleIn(b *strings.Builder, idx int, r fwconfig.Rule, in *fwconfig.Inst
 	if !ok {
 		return
 	}
-	var tail []string
-	if r.ID != 0 {
-		tail = append(tail, fmt.Sprintf("counter name %q", RuleCounter(r.ID, CounterOrig)))
-	} else {
-		tail = append(tail, "counter")
-	}
+	tail := ruleCounterStmt(r)
 	if r.Log {
 		tail = append(tail, logStmt(LogSource{Chain: r.Chain, Rule: idx + 1, Action: r.Action}))
 	}

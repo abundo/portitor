@@ -880,6 +880,8 @@ type Rule struct {
 	Services StringList `json:"services"`
 	Action   string     `json:"action"`
 	Log      bool       `json:"log"`
+	// Counter counts the rule's traffic; off, the rule has no counters.
+	Counter bool `json:"counter"`
 	// Ids has the virtual firewall's IDS inspect the connections this
 	// accept rule lets in.
 	Ids bool `json:"ids"`

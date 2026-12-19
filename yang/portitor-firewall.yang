@@ -60,6 +60,11 @@ submodule portitor-firewall {
           leaf log {
             type boolean;
           }
+          leaf counter {
+            type boolean;
+            default true;
+            description "Counter counts the rule's traffic (shown in the rules table); off, the rule has no counters.";
+          }
           leaf ids {
             type boolean;
             description "Ids has the virtual firewall's IDS inspect the connections this accept rule lets in (input and forward rules).";

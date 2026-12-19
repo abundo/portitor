@@ -199,7 +199,7 @@ func (im *importer) chain(c *nftChain) {
 		if c.Policy != "drop" {
 			// Portitor's chains drop what no rule accepts.
 			im.res.Rules = append(im.res.Rules, models.Rule{
-				Chain: c.Hook, Action: fwconfig.ActionAccept, Enabled: true,
+				Chain: c.Hook, Action: fwconfig.ActionAccept, Enabled: true, Counter: true,
 				Family:       familyOf(c.Family),
 				InInterfaces: models.StringList{}, OutInterfaces: models.StringList{},
 				SrcAddrs: models.StringList{}, DstAddrs: models.StringList{}, Services: models.StringList{},
@@ -803,7 +803,7 @@ func (im *importer) makeRule(c *nftChain, r nftRule, m *match) (rule models.Rule
 		return rule, "the rule has no accept, drop or reject"
 	}
 	rule = models.Rule{
-		Chain: c.Hook, Action: m.verdict, Log: m.log, Enabled: true, Family: m.family,
+		Chain: c.Hook, Action: m.verdict, Log: m.log, Enabled: true, Counter: true, Family: m.family,
 		InInterfaces: im.interfaces(m.in), OutInterfaces: im.interfaces(m.out),
 		SrcAddrs: list(m.src), DstAddrs: list(m.dst), Services: list(im.serviceNames(m)),
 		Description: r.Comment,

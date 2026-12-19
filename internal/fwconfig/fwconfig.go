@@ -345,6 +345,9 @@ type Rule struct {
 	Services []ServiceMatch `json:"services,omitempty"`
 	Action   string         `json:"action"`
 	Log      bool           `json:"log,omitempty"`
+	// NoCounter leaves the rule without counters: no RuleCounter is
+	// declared or counted for it (an application drop counter excepted).
+	NoCounter bool `json:"no_counter,omitempty"`
 	// IDS has the instance's IDS inspect the connections this accept rule
 	// lets in: a copy of each of their packets, both ways (ids.go).
 	IDS bool `json:"ids,omitempty"`

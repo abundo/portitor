@@ -70,6 +70,7 @@ dropped. Then each chain runs in this order:
 | Action | **accept** lets it through; **drop** discards it silently; **reject** discards it and tells the sender (TCP reset, or ICMP port unreachable), so a client fails at once instead of waiting for a timeout. |
 | Rate limit | A rate from the *Rate limits* page, which limits or shapes the rule's traffic. See [Rate limits](#rate-limits). |
 | SYN proxy | Forward accept rules: answer the TCP handshakes with SYN cookies before the server sees them, against SYN floods. See [SYN flood protection](#syn-flood-protection). |
+| Count traffic | On by default: the rule's traffic shows in the *Traffic* column. Off, the rule has no counters and the column stays empty for it (a rate limit on it then shows no traffic either). |
 | Log matches | Every packet the rule matches shows in the log panel's *Logged packets* tab. |
 | Enabled | A disabled rule stays in the list but is not deployed. New rules start disabled. |
 | Description | Shown in the table, in the log and in the ruleset's comments. |

@@ -332,6 +332,24 @@ func TestNftablesRuleCounters(t *testing.T) {
 	}
 }
 
+// A rule with NoCounter has no counters, in the chain or the maps.
+func TestNftablesRuleNoCounter(t *testing.T) {
+	doc := withRuleIDs(fwconfig.SampleDocument())
+	doc.Instances[0].Rules[0].NoCounter = true
+	b, err := Render(doc, Options{Paths: DefaultPaths(), Units: DefaultUnits()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	nft := mustFile(t, b, "/etc/nftables.d/portitor.nft")
+	if strings.Contains(nft, "rule_1_") {
+		t.Errorf("counters of a rule without them:\n%s", nft)
+	}
+	want := `iifname { "eth1", "n64-eth1" } oifname "eth0" ct mark set 1 accept comment "rule 1: LAN to Internet"`
+	if !strings.Contains(nft, want) {
+		t.Errorf("missing %q in\n%s", want, nft)
+	}
+}
+
 func TestParseRuleCounter(t *testing.T) {
 	if id, dir, ok := ParseRuleCounter(RuleCounter(42, CounterReply)); !ok || id != 42 || dir != CounterReply {
 		t.Errorf("round trip: %d %q %v", id, dir, ok)
