@@ -273,6 +273,10 @@ const (
 	// RoleViewer reads the configuration and status but changes nothing
 	// except their own profile and password.
 	RoleViewer = "viewer"
+	// RoleAudit reads everything a global admin reads (the users, roles
+	// and directory too, never a secret) but changes nothing except their
+	// own profile and password, and opens no console.
+	RoleAudit = "audit"
 	// RoleNone has no access of its own: only what the user's roles grant
 	// on instances.
 	RoleNone = "none"

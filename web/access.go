@@ -14,7 +14,8 @@ import (
 )
 
 // Multi-tenancy. A user's own role is global: an admin does everything, a
-// viewer reads everything, and "none" gets only what their roles grant.
+// viewer reads everything, an auditor that and the users, roles and
+// directory, and "none" gets only what their roles grant.
 // A role grants its members, at their level (admin or viewer), an
 // instance: an instance's own role that instance, a role made by hand the
 // instances it lists. The highest level wins.
@@ -37,7 +38,9 @@ type access struct {
 // accessOf works out the user's levels from their roles.
 func (s *Server) accessOf(u *models.User) (*access, error) {
 	a := &access{global: u.Role, levels: map[string]string{}, ids: map[uint]string{}}
-	if u.Role == models.RoleAdmin {
+	// An auditor changes nothing: their roles' grants are left out, as
+	// they read everything anyway.
+	if u.Role == models.RoleAdmin || u.Role == models.RoleAudit {
 		return a, nil
 	}
 	rows, err := s.rec.UserGrants(u.ID)
@@ -65,7 +68,13 @@ func (s *Server) accessOf(u *models.User) (*access, error) {
 func (a *access) isAdmin() bool { return a.global == models.RoleAdmin }
 
 // readsAll: a global admin or viewer.
-func (a *access) readsAll() bool { return a.isAdmin() || a.global == models.RoleViewer }
+func (a *access) readsAll() bool {
+	return a.isAdmin() || a.global == models.RoleViewer || a.global == models.RoleAudit
+}
+
+// readsAdmin: a global admin or auditor, who read the users, roles and
+// directory too.
+func (a *access) readsAdmin() bool { return a.isAdmin() || a.global == models.RoleAudit }
 
 func (a *access) canRead(id uint) bool { return a.readsAll() || a.levels[a.ids[id]] != "" }
 

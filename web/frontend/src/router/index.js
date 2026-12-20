@@ -129,7 +129,7 @@ const router = createRouter({
         {
           path: 'directory',
           component: () => import('@/views/DirectoryPage.vue'),
-          meta: { admin: true },
+          meta: { admin: true, audit: true },
         },
         // The users and roles are in the directory's tree.
         { path: 'users', redirect: '/directory' },
@@ -165,7 +165,10 @@ router.beforeEach((to) => {
   }
   if (to.name === 'login' && auth.isAuthenticated) return { name: 'dashboard' }
   if (auth.mustSetupTotp && to.path !== '/profile' && !to.meta.public) return { path: '/profile' }
-  if (to.matched.some((r) => r.meta.admin) && !auth.isAdmin) return { name: 'dashboard' }
+  if (to.matched.some((r) => r.meta.admin) && !auth.isAdmin) {
+    // An auditor reads the directory (users and roles) too.
+    if (!(auth.readsAdmin && to.matched.some((r) => r.meta.audit))) return { name: 'dashboard' }
+  }
   // An instance admin captures on their instances.
   if (to.matched.some((r) => r.meta.deployer) && !auth.canDeploy) return { name: 'dashboard' }
 })

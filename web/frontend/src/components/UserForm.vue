@@ -22,6 +22,11 @@ const { ask, confirmDelete } = useConfirm()
 const roles = [
   { label: 'Admin', value: 'admin', description: 'Changes and deploys everything' },
   { label: 'Viewer', value: 'viewer', description: 'Reads the configuration and status' },
+  {
+    label: 'Audit',
+    value: 'audit',
+    description: 'Reads everything, users and directory too; changes nothing',
+  },
   { label: 'None', value: 'none', description: 'Only the virtual firewalls their roles grant' },
 ]
 
@@ -147,117 +152,120 @@ async function remove() {
 
 <template>
   <form class="card" @submit.prevent="save">
-    <FormHeader :title="editing ? `User ${editing.username}` : 'New user'">
-      <UButton
-        v-if="editing && !isSelf && editing.totp_enabled"
-        color="neutral"
-        variant="outline"
-        icon="i-lucide-shield-off"
-        label="Reset 2FA"
-        @click="resetTotp"
-      />
-      <UButton
-        v-if="editing && !isSelf"
-        color="error"
-        variant="ghost"
-        icon="i-lucide-trash"
-        label="Delete"
-        @click="remove"
-      />
-      <UButton type="submit" :loading="saving" :disabled="!guard.dirty() || mismatch">
-        Save
-      </UButton>
-    </FormHeader>
-    <div class="space-y-3">
-      <UFormField :ui="inlineField" label="Username" required>
-        <UInput
-          v-model="form.username"
-          class="w-full"
-          placeholder="username"
-          :disabled="!!editing"
-          required
+    <!-- An auditor reads the form; the server refuses a change anyway. -->
+    <fieldset :disabled="!auth.isAdmin" class="min-w-0">
+      <FormHeader :title="editing ? `User ${editing.username}` : 'New user'">
+        <UButton
+          v-if="editing && !isSelf && editing.totp_enabled"
+          color="neutral"
+          variant="outline"
+          icon="i-lucide-shield-off"
+          label="Reset 2FA"
+          @click="resetTotp"
         />
-      </UFormField>
-      <UFormField
-        :ui="inlineField"
-        label="Full name"
-        :help="
-          editing?.ldap_server ? 'Updated from the directory at each login, when it has one.' : ''
-        "
-      >
-        <UInput v-model="form.full_name" class="w-full" autocomplete="off" />
-      </UFormField>
-      <UFormField
-        :ui="inlineField"
-        label="Email"
-        :help="
-          editing?.ldap_server ? 'Updated from the directory at each login, when it has one.' : ''
-        "
-      >
-        <UInput v-model="form.email" type="email" class="w-full" autocomplete="off" />
-      </UFormField>
-      <UFormField v-if="editing" :ui="inlineField" label="From">
-        <span v-if="editing.ldap_server">
-          The directory server {{ editing.ldap_server }}, at their first login: their password is
-          checked there, and the roles its groups map to follow their groups.
-        </span>
-        <span v-else>Local</span>
-      </UFormField>
-      <UFormField v-if="editing" :ui="inlineField" label="Two-factor login">
-        <span v-if="editing.totp_enabled">On</span>
-        <span v-else-if="editing.totp_required">Required, not set up</span>
-        <span v-else class="text-muted">Off</span>
-      </UFormField>
-      <UFormField
-        v-if="passwordShown"
-        :ui="inlineField"
-        :label="!editing ? 'Password' : editing.ldap_server ? 'Local password' : 'New password'"
-        :help="
-          editing
-            ? 'Empty: unchanged. Setting it logs out their sessions.'
-            : 'At least 10 characters.'
-        "
-        :required="!editing"
-      >
-        <UInput
-          v-model="form.password"
-          type="password"
-          autocomplete="new-password"
-          class="w-full"
+        <UButton
+          v-if="editing && !isSelf"
+          color="error"
+          variant="ghost"
+          icon="i-lucide-trash"
+          label="Delete"
+          @click="remove"
+        />
+        <UButton type="submit" :loading="saving" :disabled="!guard.dirty() || mismatch">
+          Save
+        </UButton>
+      </FormHeader>
+      <div class="space-y-3">
+        <UFormField :ui="inlineField" label="Username" required>
+          <UInput
+            v-model="form.username"
+            class="w-full"
+            placeholder="username"
+            :disabled="!!editing"
+            required
+          />
+        </UFormField>
+        <UFormField
+          :ui="inlineField"
+          label="Full name"
+          :help="
+            editing?.ldap_server ? 'Updated from the directory at each login, when it has one.' : ''
+          "
+        >
+          <UInput v-model="form.full_name" class="w-full" autocomplete="off" />
+        </UFormField>
+        <UFormField
+          :ui="inlineField"
+          label="Email"
+          :help="
+            editing?.ldap_server ? 'Updated from the directory at each login, when it has one.' : ''
+          "
+        >
+          <UInput v-model="form.email" type="email" class="w-full" autocomplete="off" />
+        </UFormField>
+        <UFormField v-if="editing" :ui="inlineField" label="From">
+          <span v-if="editing.ldap_server">
+            The directory server {{ editing.ldap_server }}, at their first login: their password is
+            checked there, and the roles its groups map to follow their groups.
+          </span>
+          <span v-else>Local</span>
+        </UFormField>
+        <UFormField v-if="editing" :ui="inlineField" label="Two-factor login">
+          <span v-if="editing.totp_enabled">On</span>
+          <span v-else-if="editing.totp_required">Required, not set up</span>
+          <span v-else class="text-muted">Off</span>
+        </UFormField>
+        <UFormField
+          v-if="passwordShown"
+          :ui="inlineField"
+          :label="!editing ? 'Password' : editing.ldap_server ? 'Local password' : 'New password'"
+          :help="
+            editing
+              ? 'Empty: unchanged. Setting it logs out their sessions.'
+              : 'At least 10 characters.'
+          "
           :required="!editing"
-        />
-      </UFormField>
-      <UFormField
-        v-if="passwordShown && (form.password || !editing)"
-        :ui="inlineField"
-        label="Repeat password"
-        :error="mismatch ? 'The passwords do not match' : false"
-        required
-      >
-        <UInput
-          v-model="form.repeat"
-          type="password"
-          autocomplete="new-password"
-          class="w-full"
+        >
+          <UInput
+            v-model="form.password"
+            type="password"
+            autocomplete="new-password"
+            class="w-full"
+            :required="!editing"
+          />
+        </UFormField>
+        <UFormField
+          v-if="passwordShown && (form.password || !editing)"
+          :ui="inlineField"
+          label="Repeat password"
+          :error="mismatch ? 'The passwords do not match' : false"
           required
-        />
-      </UFormField>
-      <UFormField
-        :ui="inlineField"
-        label="Role"
-        :help="
-          isSelf ? 'You cannot change your own role; your password is under Change password.' : ''
-        "
-      >
-        <USelect v-model="form.role" :items="roles" class="w-full" :disabled="isSelf" />
-      </UFormField>
-      <UFormField
-        :ui="inlineField"
-        label="Require two-factor login"
-        help="The user must set up two-factor login (TOTP) before they can do anything else."
-      >
-        <USwitch v-model="form.totp_required" />
-      </UFormField>
-    </div>
+        >
+          <UInput
+            v-model="form.repeat"
+            type="password"
+            autocomplete="new-password"
+            class="w-full"
+            required
+          />
+        </UFormField>
+        <UFormField
+          :ui="inlineField"
+          label="Role"
+          :help="
+            isSelf ? 'You cannot change your own role; your password is under Change password.' : ''
+          "
+        >
+          <USelect v-model="form.role" :items="roles" class="w-full" :disabled="isSelf" />
+        </UFormField>
+        <UFormField
+          :ui="inlineField"
+          label="Require two-factor login"
+          help="The user must set up two-factor login (TOTP) before they can do anything else."
+        >
+          <USwitch v-model="form.totp_required" />
+        </UFormField>
+      </div>
+    </fieldset>
   </form>
 </template>

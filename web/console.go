@@ -109,7 +109,7 @@ func (s *Server) handleAgentConsole(c *echo.Context) error {
 
 // consoleAllowed says whether the session may still hold a console: it is
 // valid and its user, as they are now, passes what routePolicy asks of
-// GET /api/agent/console (globalOnly: a global admin) and has two-factor
+// GET /api/agent/console (adminOnly: a global admin) and has two-factor
 // login set up where it is required.
 func (s *Server) consoleAllowed(claims *sessionClaims) bool {
 	if !s.sessionValid(claims) {

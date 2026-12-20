@@ -648,7 +648,7 @@ func (s *Server) handleCreateUser(c *echo.Context) error {
 		req.Role = models.RoleViewer
 	}
 	if !validRole(req.Role) {
-		return errJSON(c, http.StatusBadRequest, "role must be admin, viewer or none")
+		return errJSON(c, http.StatusBadRequest, "role must be admin, viewer, audit or none")
 	}
 	u := models.User{Username: req.Username, FullName: req.FullName, Email: req.Email, Role: req.Role, TOTPRequired: *req.TOTPRequired}
 	if err := setPassword(&u, req.Password); err != nil {
@@ -661,7 +661,7 @@ func (s *Server) handleCreateUser(c *echo.Context) error {
 }
 
 func validRole(role string) bool {
-	return role == models.RoleAdmin || role == models.RoleViewer || role == models.RoleNone
+	return role == models.RoleAdmin || role == models.RoleViewer || role == models.RoleAudit || role == models.RoleNone
 }
 
 // validLevel is a member's level in a role.

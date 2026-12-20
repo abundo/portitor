@@ -45,8 +45,8 @@ submodule portitor-access {
           description "The directory server the user was copied from on their first login; empty for a local user.";
         }
         leaf role {
-          type enumeration { enum "admin"; enum "viewer"; enum "none"; }
-          description "The user's global access: admin, viewer, or none (the access of their roles' virtual firewalls only).";
+          type enumeration { enum "admin"; enum "viewer"; enum "audit"; enum "none"; }
+          description "The user's global access: admin, viewer, audit (reads everything, the users, roles and directory too, and changes nothing), or none (the access of their roles' virtual firewalls only).";
         }
         leaf totp-secret {
           type string;

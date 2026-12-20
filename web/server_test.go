@@ -983,6 +983,36 @@ func (env *testEnv) login(username, password string) {
 	}
 }
 
+// TestAuditRole: an auditor reads what a global admin reads, the users,
+// roles and directory too, but no console and no write.
+func TestAuditRole(t *testing.T) {
+	env := newEnv(t)
+	env.create("/api/users", map[string]string{"username": "eve", "password": "a long password", "role": "audit"})
+	env.login("eve", "a long password")
+	for _, p := range []string{"/api/users", "/api/roles", "/api/config/candidate/aaa", "/api/config/candidate/virtual-firewall?shallow"} {
+		if rec := env.do("GET", p, nil); rec.Code != http.StatusOK {
+			t.Errorf("audit read %s: %d %s", p, rec.Code, rec.Body)
+		}
+	}
+	checked := 0
+	for _, r := range env.e.Router().Routes() {
+		if !strings.HasPrefix(r.Path, "/api/") || r.Path == "/api/*" || r.Path == "/api/login" || r.Path == "/api/logout" || r.Path == "/api/version" {
+			continue
+		}
+		read := r.Method == http.MethodGet || r.Method == http.MethodHead
+		want := !read && routeLevelOf(r.Method, r.Path) != anyUser || read && routeLevelOf(r.Method, r.Path) == adminOnly
+		path := strings.ReplaceAll(r.Path, ":id", "1")
+		rec := env.do(r.Method, path, map[string]any{})
+		if got := rec.Code == http.StatusForbidden && strings.Contains(rec.Body.String(), "can't do this"); got != want {
+			t.Errorf("%s %s: %d %s", r.Method, r.Path, rec.Code, rec.Body)
+		}
+		checked++
+	}
+	if checked < 50 {
+		t.Errorf("only %d routes checked", checked)
+	}
+}
+
 func TestViewerRole(t *testing.T) {
 	env := newEnv(t)
 	id := env.create("/api/users", map[string]string{"username": "ann", "password": "a long password", "role": "viewer"})
@@ -1010,7 +1040,7 @@ func TestViewerRole(t *testing.T) {
 			continue
 		}
 		read := r.Method == http.MethodGet || r.Method == http.MethodHead
-		want := !read && routeLevelOf(r.Method, r.Path) != anyUser || read && routeLevelOf(r.Method, r.Path) == globalOnly
+		want := !read && routeLevelOf(r.Method, r.Path) != anyUser || read && (routeLevelOf(r.Method, r.Path) == globalOnly || routeLevelOf(r.Method, r.Path) == adminOnly)
 		path := strings.ReplaceAll(r.Path, ":id", "1")
 		rec := env.do(r.Method, path, map[string]any{})
 		if got := rec.Code == http.StatusForbidden && strings.Contains(rec.Body.String(), "can't do this"); got != want {

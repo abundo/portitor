@@ -442,13 +442,13 @@ func hostSchema() *schema.Node { return schema.MustLoad() }
 // shared resources.
 var sharedReadable = []string{"objects", "dns-server/soa-template", "dns-server/dnssec-policy", "dns-server/template"}
 
-// adminLists are the top-level lists only global admins read: they hold
+// adminLists are the top-level lists only global admins and auditors read: they hold
 // what logs people in.
 var adminLists = []string{"aaa"}
 
 func (t treeAccess) CanRead(p datastore.Path) bool {
 	if len(p) > 0 && slices.Contains(adminLists, p[0].Name) {
-		return t.a.isAdmin()
+		return t.a.readsAdmin()
 	}
 	if t.a.readsAll() || len(p) == 0 {
 		return true

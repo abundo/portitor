@@ -25,11 +25,14 @@ import { useConfirm } from '@/composables/useConfirm'
 import { confirmDiscard, hasUnsaved, usePageForm } from '@/composables/useFormGuard'
 import { inlineField } from '@/utils/form'
 import SecretInput from '@/components/SecretInput.vue'
+import { useAuthStore } from '@/stores/auth'
 
 const toast = useToast()
 const route = useRoute()
 const router = useRouter()
 const { confirmDelete } = useConfirm()
+// An auditor sees the page read-only.
+const auth = useAuthStore()
 
 const tabs = [
   { label: 'Directory', value: 'directory', slot: 'directory', icon: 'i-lucide-folder-tree' },
@@ -187,7 +190,7 @@ function buildTree() {
       preventLazyParents: false,
       preventForeignNodes: true,
       preventNonNodes: true,
-      dragStart: (e) => e.node.data.kind === 'server',
+      dragStart: (e) => auth.isAdmin && e.node.data.kind === 'server',
       dragEnter: (e) => (e.node.data.kind === 'server' ? ['before', 'after'] : false),
       drop: (e) => dropServer(e.sourceNode, e.node, e.suggestedDropMode),
     },
@@ -488,22 +491,24 @@ const mappingFields = computed(() => [
         <div class="card flex min-h-[60vh] flex-col">
           <div class="mb-2 flex flex-wrap items-center gap-2">
             <div class="me-auto text-lg font-semibold">Directory</div>
-            <UButton
-              size="sm"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-plus"
-              label="OpenLDAP"
-              @click="startNew('generic')"
-            />
-            <UButton
-              size="sm"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-plus"
-              label="Active Directory"
-              @click="startNew('ad')"
-            />
+            <template v-if="auth.isAdmin">
+              <UButton
+                size="sm"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-plus"
+                label="OpenLDAP"
+                @click="startNew('generic')"
+              />
+              <UButton
+                size="sm"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-plus"
+                label="Active Directory"
+                @click="startNew('ad')"
+              />
+            </template>
           </div>
           <p class="mb-2 text-xs text-muted">
             Login order for GUI and OpenVPN. Drag to reorder.
@@ -547,7 +552,7 @@ const mappingFields = computed(() => [
                 Local users, and directory users added at their first login. Select one to edit it.
               </template>
             </p>
-            <div class="flex flex-wrap gap-2">
+            <div v-if="auth.isAdmin" class="flex flex-wrap gap-2">
               <UButton
                 v-if="selected.kind !== 'roles'"
                 icon="i-lucide-user-plus"
@@ -564,187 +569,197 @@ const mappingFields = computed(() => [
           </div>
           <div v-else-if="selected?.kind === 'server' || creatingServer" class="card">
             <form @submit.prevent="saveServer">
-              <FormHeader
-                :title="
-                  creatingServer ? 'New directory server' : `Directory server ${serverForm.name}`
-                "
-              >
-                <UButton
-                  color="neutral"
-                  variant="outline"
-                  icon="i-lucide-plug-zap"
-                  label="Test"
-                  :loading="testing"
-                  @click="testServer"
-                />
-                <UButton
-                  v-if="!creatingServer"
-                  color="error"
-                  variant="ghost"
-                  icon="i-lucide-trash"
-                  label="Delete"
-                  @click="deleteServer"
-                />
-                <UButton type="submit" :loading="serverSaving" :disabled="!serverGuard.dirty()"
-                  >Save</UButton
+              <fieldset :disabled="!auth.isAdmin" class="min-w-0">
+                <FormHeader
+                  :title="
+                    creatingServer ? 'New directory server' : `Directory server ${serverForm.name}`
+                  "
                 >
-              </FormHeader>
-              <div class="space-y-3">
-                <UFormField label="Name" :ui="inlineField" required>
-                  <UInput v-model="serverForm.name" class="w-full" placeholder="ad" required />
-                </UFormField>
-                <UFormField label="Description" :ui="inlineField">
-                  <UInput v-model="serverForm.description" class="w-full" />
-                </UFormField>
-                <UFormField label="Enabled" :ui="inlineField" help="Disabled: logins pass it over.">
-                  <USwitch v-model="serverForm.enabled" />
-                </UFormField>
-                <UFormField label="Type" :ui="inlineField">
-                  <USelect v-model="serverForm.server_type" :items="typeItems" class="w-full" />
-                </UFormField>
-                <UFormField
-                  label="Host"
-                  :ui="inlineField"
-                  help="The server's name or address, as the firewall host resolves and reaches it."
-                  required
-                >
-                  <UInput
-                    v-model="serverForm.host"
-                    class="w-full font-mono"
-                    placeholder="dc1.example.com"
+                  <UButton
+                    color="neutral"
+                    variant="outline"
+                    icon="i-lucide-plug-zap"
+                    label="Test"
+                    :loading="testing"
+                    @click="testServer"
                   />
-                </UFormField>
-                <UFormField label="TLS" :ui="inlineField">
-                  <USelect v-model="serverForm.tls_mode" :items="tlsItems" class="w-full" />
-                </UFormField>
-                <UFormField label="Port" :ui="inlineField">
-                  <UInput v-model.number="serverForm.port" type="number" class="w-40" />
-                </UFormField>
-                <UFormField
-                  v-if="serverForm.tls_mode !== 'none'"
-                  label="CA certificate"
-                  :ui="inlineField"
-                  help="PEM: the CA of the server's certificate (an Active Directory's own CA). Empty: the system's CAs."
-                >
-                  <UTextarea v-model="serverForm.ca_cert" class="w-full font-mono" :rows="3" />
-                </UFormField>
-                <UFormField
-                  v-if="serverForm.tls_mode !== 'none'"
-                  label="Skip certificate check"
-                  :ui="inlineField"
-                  help="Only to test: anyone in between can read the passwords."
-                >
-                  <USwitch v-model="serverForm.skip_tls_verify" />
-                </UFormField>
-                <UFormField
-                  label="Bind DN"
-                  :ui="inlineField"
-                  help="The account that looks up users; empty: anonymously."
-                >
-                  <UInput
-                    v-model="serverForm.bind_dn"
-                    class="w-full font-mono"
-                    placeholder="CN=svc-portitor,CN=Users,DC=example,DC=com"
+                  <UButton
+                    v-if="!creatingServer"
+                    color="error"
+                    variant="ghost"
+                    icon="i-lucide-trash"
+                    label="Delete"
+                    @click="deleteServer"
                   />
-                </UFormField>
-                <UFormField v-if="serverForm.bind_dn" label="Bind password" :ui="inlineField">
-                  <div class="flex w-full flex-wrap items-center gap-2">
-                    <SecretInput
-                      v-model="serverForm.new_bind_password"
-                      class="min-w-48 flex-1"
-                      :disabled="serverForm.clear_bind_password"
-                      :cleared="!!serverForm.clear_bind_password"
-                      :set="!!serverForm.has_bind_password"
-                    />
-                    <USwitch
-                      v-if="serverForm.has_bind_password"
-                      v-model="serverForm.clear_bind_password"
-                      label="Remove"
-                    />
-                  </div>
-                </UFormField>
-                <UFormField
-                  label="Base DN"
-                  :ui="inlineField"
-                  help="Where users are looked for, and below."
-                  required
-                >
-                  <UInput
-                    v-model="serverForm.base_dn"
-                    class="w-full font-mono"
-                    placeholder="DC=example,DC=com"
-                  />
-                </UFormField>
-                <UFormField label="User filter" :ui="inlineField" :help="userFilterHelp">
-                  <UInput
-                    v-model="serverForm.user_filter"
-                    class="w-full font-mono"
-                    :placeholder="
-                      serverForm.server_type === 'ad' ? '(sAMAccountName=%s)' : '(uid=%s)'
-                    "
-                  />
-                </UFormField>
-                <UFormField
-                  label="Attributes"
-                  :ui="inlineField"
-                  help="Read for the local copy of a user; empty: mail, displayName, memberOf."
-                >
-                  <div class="grid w-full gap-2 sm:grid-cols-3">
-                    <UInput v-model="serverForm.attr_email" class="font-mono" placeholder="mail" />
-                    <UInput
-                      v-model="serverForm.attr_display_name"
-                      class="font-mono"
-                      placeholder="displayName"
-                    />
-                    <UInput
-                      v-model="serverForm.attr_groups"
-                      class="font-mono"
-                      placeholder="memberOf"
-                    />
-                  </div>
-                </UFormField>
-                <template v-if="serverForm.server_type === 'ad'">
-                  <UFormField
-                    label="Computer account"
-                    :ui="inlineField"
-                    help="For IPsec's MS-CHAPv2 logins (the clients built into Windows and Android): a computer account of the domain (FW1$) that checks them at the domain controller. Empty: no MS-CHAPv2."
+                  <UButton type="submit" :loading="serverSaving" :disabled="!serverGuard.dirty()"
+                    >Save</UButton
                   >
-                    <UInput
-                      v-model="serverForm.machine_account"
-                      class="w-full font-mono"
-                      placeholder="FW1$"
-                    />
+                </FormHeader>
+                <div class="space-y-3">
+                  <UFormField label="Name" :ui="inlineField" required>
+                    <UInput v-model="serverForm.name" class="w-full" placeholder="ad" required />
+                  </UFormField>
+                  <UFormField label="Description" :ui="inlineField">
+                    <UInput v-model="serverForm.description" class="w-full" />
                   </UFormField>
                   <UFormField
-                    v-if="serverForm.machine_account"
-                    label="Its password"
+                    label="Enabled"
                     :ui="inlineField"
+                    help="Disabled: logins pass it over."
                   >
+                    <USwitch v-model="serverForm.enabled" />
+                  </UFormField>
+                  <UFormField label="Type" :ui="inlineField">
+                    <USelect v-model="serverForm.server_type" :items="typeItems" class="w-full" />
+                  </UFormField>
+                  <UFormField
+                    label="Host"
+                    :ui="inlineField"
+                    help="The server's name or address, as the firewall host resolves and reaches it."
+                    required
+                  >
+                    <UInput
+                      v-model="serverForm.host"
+                      class="w-full font-mono"
+                      placeholder="dc1.example.com"
+                    />
+                  </UFormField>
+                  <UFormField label="TLS" :ui="inlineField">
+                    <USelect v-model="serverForm.tls_mode" :items="tlsItems" class="w-full" />
+                  </UFormField>
+                  <UFormField label="Port" :ui="inlineField">
+                    <UInput v-model.number="serverForm.port" type="number" class="w-40" />
+                  </UFormField>
+                  <UFormField
+                    v-if="serverForm.tls_mode !== 'none'"
+                    label="CA certificate"
+                    :ui="inlineField"
+                    help="PEM: the CA of the server's certificate (an Active Directory's own CA). Empty: the system's CAs."
+                  >
+                    <UTextarea v-model="serverForm.ca_cert" class="w-full font-mono" :rows="3" />
+                  </UFormField>
+                  <UFormField
+                    v-if="serverForm.tls_mode !== 'none'"
+                    label="Skip certificate check"
+                    :ui="inlineField"
+                    help="Only to test: anyone in between can read the passwords."
+                  >
+                    <USwitch v-model="serverForm.skip_tls_verify" />
+                  </UFormField>
+                  <UFormField
+                    label="Bind DN"
+                    :ui="inlineField"
+                    help="The account that looks up users; empty: anonymously."
+                  >
+                    <UInput
+                      v-model="serverForm.bind_dn"
+                      class="w-full font-mono"
+                      placeholder="CN=svc-portitor,CN=Users,DC=example,DC=com"
+                    />
+                  </UFormField>
+                  <UFormField v-if="serverForm.bind_dn" label="Bind password" :ui="inlineField">
                     <div class="flex w-full flex-wrap items-center gap-2">
                       <SecretInput
-                        v-model="serverForm.new_machine_password"
+                        v-model="serverForm.new_bind_password"
                         class="min-w-48 flex-1"
-                        :disabled="serverForm.clear_machine_password"
-                        :cleared="!!serverForm.clear_machine_password"
-                        :set="!!serverForm.has_machine_password"
+                        :disabled="serverForm.clear_bind_password"
+                        :cleared="!!serverForm.clear_bind_password"
+                        :set="!!serverForm.has_bind_password"
                       />
                       <USwitch
-                        v-if="serverForm.has_machine_password"
-                        v-model="serverForm.clear_machine_password"
+                        v-if="serverForm.has_bind_password"
+                        v-model="serverForm.clear_bind_password"
                         label="Remove"
                       />
                     </div>
                   </UFormField>
                   <UFormField
-                    v-if="serverForm.machine_account"
-                    label="Its domain"
+                    label="Base DN"
                     :ui="inlineField"
-                    help="The NetBIOS name (EXAMPLE); empty: from the base DN."
+                    help="Where users are looked for, and below."
+                    required
                   >
-                    <UInput v-model="serverForm.machine_domain" class="w-full font-mono" />
+                    <UInput
+                      v-model="serverForm.base_dn"
+                      class="w-full font-mono"
+                      placeholder="DC=example,DC=com"
+                    />
                   </UFormField>
-                </template>
-              </div>
+                  <UFormField label="User filter" :ui="inlineField" :help="userFilterHelp">
+                    <UInput
+                      v-model="serverForm.user_filter"
+                      class="w-full font-mono"
+                      :placeholder="
+                        serverForm.server_type === 'ad' ? '(sAMAccountName=%s)' : '(uid=%s)'
+                      "
+                    />
+                  </UFormField>
+                  <UFormField
+                    label="Attributes"
+                    :ui="inlineField"
+                    help="Read for the local copy of a user; empty: mail, displayName, memberOf."
+                  >
+                    <div class="grid w-full gap-2 sm:grid-cols-3">
+                      <UInput
+                        v-model="serverForm.attr_email"
+                        class="font-mono"
+                        placeholder="mail"
+                      />
+                      <UInput
+                        v-model="serverForm.attr_display_name"
+                        class="font-mono"
+                        placeholder="displayName"
+                      />
+                      <UInput
+                        v-model="serverForm.attr_groups"
+                        class="font-mono"
+                        placeholder="memberOf"
+                      />
+                    </div>
+                  </UFormField>
+                  <template v-if="serverForm.server_type === 'ad'">
+                    <UFormField
+                      label="Computer account"
+                      :ui="inlineField"
+                      help="For IPsec's MS-CHAPv2 logins (the clients built into Windows and Android): a computer account of the domain (FW1$) that checks them at the domain controller. Empty: no MS-CHAPv2."
+                    >
+                      <UInput
+                        v-model="serverForm.machine_account"
+                        class="w-full font-mono"
+                        placeholder="FW1$"
+                      />
+                    </UFormField>
+                    <UFormField
+                      v-if="serverForm.machine_account"
+                      label="Its password"
+                      :ui="inlineField"
+                    >
+                      <div class="flex w-full flex-wrap items-center gap-2">
+                        <SecretInput
+                          v-model="serverForm.new_machine_password"
+                          class="min-w-48 flex-1"
+                          :disabled="serverForm.clear_machine_password"
+                          :cleared="!!serverForm.clear_machine_password"
+                          :set="!!serverForm.has_machine_password"
+                        />
+                        <USwitch
+                          v-if="serverForm.has_machine_password"
+                          v-model="serverForm.clear_machine_password"
+                          label="Remove"
+                        />
+                      </div>
+                    </UFormField>
+                    <UFormField
+                      v-if="serverForm.machine_account"
+                      label="Its domain"
+                      :ui="inlineField"
+                      help="The NetBIOS name (EXAMPLE); empty: from the base DN."
+                    >
+                      <UInput v-model="serverForm.machine_domain" class="w-full font-mono" />
+                    </UFormField>
+                  </template>
+                </div>
+              </fieldset>
             </form>
           </div>
           <div v-else-if="selected?.dn" class="card space-y-3">
@@ -761,7 +776,11 @@ const mappingFields = computed(() => [
                 </tr>
               </tbody>
             </table>
-            <form v-if="selected.kind === 'group'" class="space-y-3" @submit.prevent="saveMap">
+            <form
+              v-if="selected.kind === 'group' && auth.isAdmin"
+              class="space-y-3"
+              @submit.prevent="saveMap"
+            >
               <div class="font-semibold">Roles</div>
               <p class="text-sm text-muted">
                 The group's members are members of these roles, at the level given, from their next

@@ -20,9 +20,12 @@ import (
 type routeLevel uint8
 
 const (
-	// globalOnly: a GET only a global admin may make (it hands out a root
-	// shell, or the user, role and directory lists).
+	// globalOnly: a GET only a global admin or auditor may make (the user,
+	// role and directory lists).
 	globalOnly routeLevel = iota + 1
+	// adminOnly: a GET a global admin alone may make: it hands out a root
+	// shell.
+	adminOnly
 	// readsEverything: a GET for users that read every instance (global
 	// admins and viewers); a user without a global role (RoleNone) sees
 	// one instance, not the whole firewall.
@@ -40,7 +43,7 @@ var routePolicy = map[string]routeLevel{
 	// Reads.
 	"GET /api/users":                        globalOnly,
 	"GET /api/roles":                        globalOnly,
-	"GET /api/agent/console":                globalOnly,
+	"GET /api/agent/console":                adminOnly,
 	"GET /api/directory/servers":            globalOnly,
 	"GET /api/directory/servers/:id":        globalOnly,
 	"GET /api/directory/servers/:id/browse": globalOnly,
@@ -111,7 +114,15 @@ func permitted(a *access, method, pattern string) bool {
 	}
 	lv := routePolicy[routeKey(method, pattern)]
 	if method == http.MethodGet || method == http.MethodHead {
-		return lv != globalOnly && (lv != readsEverything || a.readsAll())
+		switch lv {
+		case adminOnly:
+			return false
+		case globalOnly:
+			return a.readsAdmin()
+		case readsEverything:
+			return a.readsAll()
+		}
+		return true
 	}
 	return lv == anyUser || lv == instanceAdmin && a.writesAny()
 }

@@ -25,6 +25,7 @@ Access is as in the GUI:
 
 - global admins: everything
 - global viewers: everything, read-only
+- audit users: everything, the users, roles and directory too, read-only
 - virtual firewall admins: their virtual firewalls, and the shared objects read-only
 
 Secrets can be set but are never shown.

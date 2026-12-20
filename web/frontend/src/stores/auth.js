@@ -16,13 +16,17 @@ export const useAuthStore = defineStore('auth', {
     // replica: an HA secondary's portitor-config, whose configuration is a
     // read-only copy of the primary's (ReplicaBanner).
     replica: (s) => !!s.user?.replica,
-    readsAll: (s) => s.user?.role === 'admin' || s.user?.role === 'viewer',
+    // An auditor ('audit') reads what an admin reads, the users, roles and
+    // directory too, and changes nothing.
+    readsAll: (s) => ['admin', 'viewer', 'audit'].includes(s.user?.role),
+    readsAdmin: (s) => s.user?.role === 'admin' || s.user?.role === 'audit',
     // levelOf(name): 'admin', 'viewer' or '' on a virtual firewall (access
     // is by name). The server checks the same; this only hides what would
     // be refused.
     levelOf: (s) => (name) => {
       if (s.user?.role === 'admin') return 'admin'
       const level = (name && s.user?.access?.[name]) ?? ''
+      if (s.user?.role === 'audit') return 'viewer'
       return level || (s.user?.role === 'viewer' ? 'viewer' : '')
     },
     // canEdit: an admin of the instance selected in the top bar.

@@ -66,13 +66,16 @@ reference, such as a ticket id. Both are shown in *History*.
 
 ## Users and roles
 
-A user's own role is **admin**, **viewer** or **none**.
+A user's own role is **admin**, **viewer**, **audit** or **none**.
 
 - An **admin** can do everything: manage users, commit, open the console, download
   a backup (with every secret in it), update and restart the firewall. Give this role
   only to someone you would trust with the whole machine.
 - A **viewer** can read everything except secrets, and change nothing but their own
   name and password.
+- An **audit** user can read everything an admin can, the users, roles and directory
+  too (never a secret), and change nothing but their own name and password. They
+  can't open the console, and roles they are a member of give them nothing more.
 - **None** gives no access of its own, only what the user's roles grant.
 
 **Roles** (*Admin → Directory*) give users admin or viewer access to virtual

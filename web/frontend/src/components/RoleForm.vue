@@ -92,89 +92,92 @@ async function remove() {
 
 <template>
   <form class="card" @submit.prevent="save">
-    <FormHeader :title="editing ? `Role ${editing.name}` : 'New role'">
-      <UButton
-        v-if="editing && !isInstanceRole"
-        color="error"
-        variant="ghost"
-        icon="i-lucide-trash"
-        label="Delete"
-        @click="remove"
-      />
-      <UButton type="submit" :loading="saving" :disabled="!guard.dirty()">Save</UButton>
-    </FormHeader>
-    <p class="mb-3 text-sm text-muted">
-      A role gives its members access to virtual firewalls.
-      <InfoTip
-        text="- Admin: may change and deploy them. Viewer: read only.
+    <!-- An auditor reads the form; the server refuses a change anyway. -->
+    <fieldset :disabled="!auth.isAdmin" class="min-w-0">
+      <FormHeader :title="editing ? `Role ${editing.name}` : 'New role'">
+        <UButton
+          v-if="editing && !isInstanceRole"
+          color="error"
+          variant="ghost"
+          icon="i-lucide-trash"
+          label="Delete"
+          @click="remove"
+        />
+        <UButton type="submit" :loading="saving" :disabled="!guard.dirty()">Save</UButton>
+      </FormHeader>
+      <p class="mb-3 text-sm text-muted">
+        A role gives its members access to virtual firewalls.
+        <InfoTip
+          text="- Admin: may change and deploy them. Viewer: read only.
 - Each virtual firewall (except the host) has its own role, created, renamed and removed with it.
 - A user with global role None sees only what their roles grant."
-      />
-    </p>
-    <div class="space-y-3">
-      <UFormField
-        :ui="inlineField"
-        label="Name"
-        :help="isInstanceRole ? 'Follows the virtual firewall\'s name.' : ''"
-        required
-      >
-        <UInput v-model="form.name" class="w-full" :disabled="isInstanceRole" required />
-      </UFormField>
-      <UFormField :ui="inlineField" label="Description">
-        <UInput v-model="form.description" class="w-full" />
-      </UFormField>
-      <UFormField
-        v-if="auth.user?.virtual_firewalls"
-        :ui="inlineField"
-        label="Virtual firewalls"
-        :help="
-          isInstanceRole
-            ? 'A virtual firewall\'s role grants just that virtual firewall.'
-            : 'Members get their level on each of these virtual firewalls.'
-        "
-      >
-        <USelectMenu
-          v-model="form.instances"
-          :items="instanceStore.list.map((i) => ({ label: i.name, value: i.name }))"
-          value-key="value"
-          multiple
-          class="w-full"
-          placeholder="No virtual firewalls"
-          :disabled="isInstanceRole"
         />
-      </UFormField>
-      <UFormField :ui="inlineField" label="Members">
-        <div class="space-y-2">
-          <div v-for="(m, i) in form.members" :key="m.user_id" class="flex items-center gap-2">
-            <span class="min-w-0 flex-1 truncate">{{ userName(m.user_id) }}</span>
-            <USelect v-model="m.level" :items="levels" class="w-32" />
-            <UButton
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-x"
-              aria-label="Remove member"
-              title="Remove member"
-              @click="form.members.splice(i, 1)"
-            />
+      </p>
+      <div class="space-y-3">
+        <UFormField
+          :ui="inlineField"
+          label="Name"
+          :help="isInstanceRole ? 'Follows the virtual firewall\'s name.' : ''"
+          required
+        >
+          <UInput v-model="form.name" class="w-full" :disabled="isInstanceRole" required />
+        </UFormField>
+        <UFormField :ui="inlineField" label="Description">
+          <UInput v-model="form.description" class="w-full" />
+        </UFormField>
+        <UFormField
+          v-if="auth.user?.virtual_firewalls"
+          :ui="inlineField"
+          label="Virtual firewalls"
+          :help="
+            isInstanceRole
+              ? 'A virtual firewall\'s role grants just that virtual firewall.'
+              : 'Members get their level on each of these virtual firewalls.'
+          "
+        >
+          <USelectMenu
+            v-model="form.instances"
+            :items="instanceStore.list.map((i) => ({ label: i.name, value: i.name }))"
+            value-key="value"
+            multiple
+            class="w-full"
+            placeholder="No virtual firewalls"
+            :disabled="isInstanceRole"
+          />
+        </UFormField>
+        <UFormField :ui="inlineField" label="Members">
+          <div class="space-y-2">
+            <div v-for="(m, i) in form.members" :key="m.user_id" class="flex items-center gap-2">
+              <span class="min-w-0 flex-1 truncate">{{ userName(m.user_id) }}</span>
+              <USelect v-model="m.level" :items="levels" class="w-32" />
+              <UButton
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-x"
+                aria-label="Remove member"
+                title="Remove member"
+                @click="form.members.splice(i, 1)"
+              />
+            </div>
+            <div v-if="freeUsers.length" class="flex items-center gap-2">
+              <USelect
+                v-model="addUserId"
+                :items="freeUsers"
+                placeholder="Add a user…"
+                class="flex-1"
+              />
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-user-plus"
+                label="Add"
+                :disabled="addUserId == null"
+                @click="addMember"
+              />
+            </div>
           </div>
-          <div v-if="freeUsers.length" class="flex items-center gap-2">
-            <USelect
-              v-model="addUserId"
-              :items="freeUsers"
-              placeholder="Add a user…"
-              class="flex-1"
-            />
-            <UButton
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-user-plus"
-              label="Add"
-              :disabled="addUserId == null"
-              @click="addMember"
-            />
-          </div>
-        </div>
-      </UFormField>
-    </div>
+        </UFormField>
+      </div>
+    </fieldset>
   </form>
 </template>

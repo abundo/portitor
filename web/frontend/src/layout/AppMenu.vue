@@ -135,7 +135,16 @@ const sections = computed(() => [
           ],
         },
       ]
-    : []),
+    : auth.readsAdmin
+      ? [
+          {
+            label: 'Admin',
+            value: 'admin',
+            // An auditor reads the users, roles and directory.
+            children: [{ label: 'Directory', icon: 'i-lucide-folder-tree', to: '/directory' }],
+          },
+        ]
+      : []),
 ])
 
 const items = computed(() => [

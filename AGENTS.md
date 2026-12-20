@@ -954,8 +954,10 @@ the certificate portitor-config serves, chosen under Settings
   since 1.1.0; 1.0.0 moved what the database held into files and wrote
   `layout.json` (`layoutVersion`), which a change of the data directory's layout
   raises, with a reader of the old layout for one release.
-- **Roles:** a user is `admin`, `viewer` or `none` (`models.RoleAdmin`/`RoleViewer`/
-  `RoleNone`): global access. Users, roles (members, grants) and the directory's mappings are global lists of the tree (`web/accessstore.go`: `treeRecords` answers `records.Store`'s users, roles and directory from what runs, and writes what runs and the candidate together; `confcheck.checkAccess` keeps an admin with a local password). A user's runtime values (token version, TOTP step, a setup in progress, used recovery codes) are `sessions.json` (`records.Sessions`), not the tree. Roles grant
+- **Roles:** a user is `admin`, `viewer`, `audit` or `none` (`models.RoleAdmin`/`RoleViewer`/
+  `RoleAudit`/`RoleNone`): global access. An auditor reads what a viewer reads and the
+  admin-only reads (`globalOnly` routes, the `aaa` tree: `access.readsAdmin`), never
+  `adminOnly` (the console), writes nothing, and their roles' grants are ignored. Users, roles (members, grants) and the directory's mappings are global lists of the tree (`web/accessstore.go`: `treeRecords` answers `records.Store`'s users, roles and directory from what runs, and writes what runs and the candidate together; `confcheck.checkAccess` keeps an admin with a local password). A user's runtime values (token version, TOTP step, a setup in progress, used recovery codes) are `sessions.json` (`records.Sessions`), not the tree. Roles grant
   instances, by name, at a level (admin/viewer); each instance but the default has its
   own role (`role.instance`), made when the candidate gets the instance and renamed
   with it (`followInstanceRoles`, in the candidate and what runs together), and removed with its grants at the commit that leaves the instance out
