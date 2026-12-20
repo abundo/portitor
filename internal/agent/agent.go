@@ -59,8 +59,10 @@ type Agent struct {
 	// blocklists keeps the DNS blocklists' zone files current.
 	blocklists *dnsBlocklists
 	// ids keeps the IDS ruleset current; idsLog the IDS alerts.
-	ids    *idsRuleset
-	idsLog *idsAlerts
+	ids *idsRuleset
+	// vendors names the vendors of MAC addresses (macvendors.go).
+	vendors *macVendors
+	idsLog  *idsAlerts
 	// integ checks the rendered files against what was written (integrity.go).
 	integ *integrity
 	// events are the firewall's events and open alarms (events.go).
@@ -130,6 +132,7 @@ func New(cfg *Config) *Agent {
 	a.vpnSets = newVPNSets()
 	a.blocklists = newDNSBlocklists()
 	a.ids = newIDSRuleset()
+	a.vendors = newMACVendors(cfg.Paths.StateDir)
 	a.idsLog = newIDSAlerts(cfg.DryRun)
 	a.tasks = newScheduler(a.runTask)
 	a.integ = newIntegrity(filepath.Join(cfg.Paths.StateDir, "integrity-rendered.json"),
@@ -273,6 +276,7 @@ func (a *Agent) Stop() {
 	a.lists.Stop()
 	a.blocklists.Stop()
 	a.ids.Stop()
+	a.vendors.Stop()
 	a.idsLog.Stop()
 	a.ddns.Stop()
 	a.tbroker.Stop()

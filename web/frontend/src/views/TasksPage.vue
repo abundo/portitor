@@ -41,6 +41,7 @@ const kinds = [
   { label: 'Download an IP list', value: 'iplist' },
   { label: 'Run a command', value: 'command' },
   { label: 'Download the IDS ruleset', value: 'ids-ruleset' },
+  { label: 'Download the MAC vendors', value: 'mac-vendors' },
 ]
 
 const columns = [
@@ -134,6 +135,7 @@ async function runNow(row) {
         >download <span class="font-medium">@{{ row.ip_list }}</span></span
       >
       <span v-else-if="row.kind === 'ids-ruleset'">download the IDS ruleset</span>
+      <span v-else-if="row.kind === 'mac-vendors'">download the MAC vendors</span>
       <code v-else class="line-clamp-2 text-xs break-all" :title="row.command">{{
         row.command
       }}</code>

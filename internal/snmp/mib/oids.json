@@ -144,7 +144,8 @@
     "/state/dhcp-server-leases/address": 1,
     "/state/dhcp-server-leases/expires": 4,
     "/state/dhcp-server-leases/hostname": 3,
-    "/state/dhcp-server-leases/mac": 2
+    "/state/dhcp-server-leases/mac": 2,
+    "/state/dhcp-server-leases/vendor": 5
   },
   "/state/interfaces": {
     "/state/interfaces/addresses": 6,
@@ -173,6 +174,7 @@
     "/state/ip-neighbours/mac": 4,
     "/state/ip-neighbours/router": 6,
     "/state/ip-neighbours/state": 5,
+    "/state/ip-neighbours/vendor": 8,
     "/state/ip-neighbours/vrf": 7
   },
   "/state/ipsec": {
@@ -233,7 +235,8 @@
     "/state/lldp-neighbours/source-mac": 2,
     "/state/lldp-neighbours/system-description": 10,
     "/state/lldp-neighbours/system-name": 9,
-    "/state/lldp-neighbours/ttl": 7
+    "/state/lldp-neighbours/ttl": 7,
+    "/state/lldp-neighbours/vendor": 11
   },
   "/state/nat64/pool4": {
     "/state/nat64/pool4/address": 3,
@@ -606,6 +609,7 @@
     "/virtual-firewall/state/dhcp-server-leases/expires": 5,
     "/virtual-firewall/state/dhcp-server-leases/hostname": 4,
     "/virtual-firewall/state/dhcp-server-leases/mac": 3,
+    "/virtual-firewall/state/dhcp-server-leases/vendor": 6,
     "/virtual-firewall/state/dhcp-server-leases@/virtual-firewall/name": 1
   },
   "/virtual-firewall/state/interfaces": {
@@ -636,6 +640,7 @@
     "/virtual-firewall/state/ip-neighbours/mac": 5,
     "/virtual-firewall/state/ip-neighbours/router": 7,
     "/virtual-firewall/state/ip-neighbours/state": 6,
+    "/virtual-firewall/state/ip-neighbours/vendor": 9,
     "/virtual-firewall/state/ip-neighbours/vrf": 8,
     "/virtual-firewall/state/ip-neighbours@/virtual-firewall/name": 1
   },
@@ -703,6 +708,7 @@
     "/virtual-firewall/state/lldp-neighbours/system-description": 11,
     "/virtual-firewall/state/lldp-neighbours/system-name": 10,
     "/virtual-firewall/state/lldp-neighbours/ttl": 8,
+    "/virtual-firewall/state/lldp-neighbours/vendor": 12,
     "/virtual-firewall/state/lldp-neighbours@/virtual-firewall/name": 1
   },
   "/virtual-firewall/state/nat64/pool4": {

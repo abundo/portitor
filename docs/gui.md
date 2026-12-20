@@ -40,6 +40,17 @@ manage several firewalls from one place, see [portitor-manager](portitor-manager
 | **Admin** | Settings, firewalls and clusters, updates, backup and restore, users and roles. |
 | **Help** | These guides. |
 
+### MAC address vendors
+
+The neighbours, the DHCP leases and the interfaces show the vendor of each
+MAC address next to it (from the IEEE registries, as Wireshark publishes
+them). To have them, add a scheduled task (Services → Scheduled tasks) of
+kind **Download the MAC vendors**, for example `@weekly`: the firewall
+downloads the table when the task is first committed and again on its
+schedule, asking only for a newer copy. Without the task no vendor is shown.
+A locally administered address (a virtual machine's or a phone's random
+one) has no vendor.
+
 ## Committing changes
 
 Edits are saved, but nothing changes on the firewall until you commit.

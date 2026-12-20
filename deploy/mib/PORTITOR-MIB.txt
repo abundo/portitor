@@ -1065,7 +1065,8 @@ PtVirtualFirewallDhcpServerLeasesEntry ::= SEQUENCE {
     ptVirtualFirewallDhcpServerLeasesAddress DisplayString,
     ptVirtualFirewallDhcpServerLeasesMac DisplayString,
     ptVirtualFirewallDhcpServerLeasesHostname DisplayString,
-    ptVirtualFirewallDhcpServerLeasesExpires DisplayString
+    ptVirtualFirewallDhcpServerLeasesExpires DisplayString,
+    ptVirtualFirewallDhcpServerLeasesVendor DisplayString
 }
 
 ptVirtualFirewallDhcpServerLeasesVirtual-firewallName OBJECT-TYPE
@@ -1108,6 +1109,14 @@ ptVirtualFirewallDhcpServerLeasesExpires OBJECT-TYPE
         "/virtual-firewall/state/dhcp-server-leases/expires"
     ::= { ptVirtualFirewallDhcpServerLeasesEntry 5 }
 
+ptVirtualFirewallDhcpServerLeasesVendor OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The MAC address's vendor, when known. (/virtual-firewall/state/dhcp-server-leases/vendor)"
+    ::= { ptVirtualFirewallDhcpServerLeasesEntry 6 }
+
 ptVirtualFirewallIpNeighboursTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtVirtualFirewallIpNeighboursEntry
     MAX-ACCESS not-accessible
@@ -1133,7 +1142,8 @@ PtVirtualFirewallIpNeighboursEntry ::= SEQUENCE {
     ptVirtualFirewallIpNeighboursMac DisplayString,
     ptVirtualFirewallIpNeighboursState DisplayString,
     ptVirtualFirewallIpNeighboursRouter TruthValue,
-    ptVirtualFirewallIpNeighboursVrf DisplayString
+    ptVirtualFirewallIpNeighboursVrf DisplayString,
+    ptVirtualFirewallIpNeighboursVendor DisplayString
 }
 
 ptVirtualFirewallIpNeighboursVirtual-firewallName OBJECT-TYPE
@@ -1200,6 +1210,14 @@ ptVirtualFirewallIpNeighboursVrf OBJECT-TYPE
         "/virtual-firewall/state/ip-neighbours/vrf"
     ::= { ptVirtualFirewallIpNeighboursEntry 8 }
 
+ptVirtualFirewallIpNeighboursVendor OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The MAC address's vendor, when known. (/virtual-firewall/state/ip-neighbours/vendor)"
+    ::= { ptVirtualFirewallIpNeighboursEntry 9 }
+
 ptVirtualFirewallLldpNeighboursTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtVirtualFirewallLldpNeighboursEntry
     MAX-ACCESS not-accessible
@@ -1228,7 +1246,8 @@ PtVirtualFirewallLldpNeighboursEntry ::= SEQUENCE {
     ptVirtualFirewallLldpNeighboursTtl Integer32,
     ptVirtualFirewallLldpNeighboursPortDescription DisplayString,
     ptVirtualFirewallLldpNeighboursSystemName DisplayString,
-    ptVirtualFirewallLldpNeighboursSystemDescription DisplayString
+    ptVirtualFirewallLldpNeighboursSystemDescription DisplayString,
+    ptVirtualFirewallLldpNeighboursVendor DisplayString
 }
 
 ptVirtualFirewallLldpNeighboursVirtual-firewallName OBJECT-TYPE
@@ -1318,6 +1337,14 @@ ptVirtualFirewallLldpNeighboursSystemDescription OBJECT-TYPE
     DESCRIPTION
         "/virtual-firewall/state/lldp-neighbours/system-description"
     ::= { ptVirtualFirewallLldpNeighboursEntry 11 }
+
+ptVirtualFirewallLldpNeighboursVendor OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The source MAC address's vendor, when known. (/virtual-firewall/state/lldp-neighbours/vendor)"
+    ::= { ptVirtualFirewallLldpNeighboursEntry 12 }
 
 ptVirtualFirewallRulesTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtVirtualFirewallRulesEntry
@@ -5099,7 +5126,8 @@ PtDhcpServerLeasesEntry ::= SEQUENCE {
     ptDhcpServerLeasesAddress DisplayString,
     ptDhcpServerLeasesMac DisplayString,
     ptDhcpServerLeasesHostname DisplayString,
-    ptDhcpServerLeasesExpires DisplayString
+    ptDhcpServerLeasesExpires DisplayString,
+    ptDhcpServerLeasesVendor DisplayString
 }
 
 ptDhcpServerLeasesAddress OBJECT-TYPE
@@ -5134,6 +5162,14 @@ ptDhcpServerLeasesExpires OBJECT-TYPE
         "/state/dhcp-server-leases/expires"
     ::= { ptDhcpServerLeasesEntry 4 }
 
+ptDhcpServerLeasesVendor OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The MAC address's vendor, when known. (/state/dhcp-server-leases/vendor)"
+    ::= { ptDhcpServerLeasesEntry 5 }
+
 ptIpNeighboursTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtIpNeighboursEntry
     MAX-ACCESS not-accessible
@@ -5158,7 +5194,8 @@ PtIpNeighboursEntry ::= SEQUENCE {
     ptIpNeighboursMac DisplayString,
     ptIpNeighboursState DisplayString,
     ptIpNeighboursRouter TruthValue,
-    ptIpNeighboursVrf DisplayString
+    ptIpNeighboursVrf DisplayString,
+    ptIpNeighboursVendor DisplayString
 }
 
 ptIpNeighboursInterface OBJECT-TYPE
@@ -5217,6 +5254,14 @@ ptIpNeighboursVrf OBJECT-TYPE
         "/state/ip-neighbours/vrf"
     ::= { ptIpNeighboursEntry 7 }
 
+ptIpNeighboursVendor OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The MAC address's vendor, when known. (/state/ip-neighbours/vendor)"
+    ::= { ptIpNeighboursEntry 8 }
+
 ptLldpNeighboursTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtLldpNeighboursEntry
     MAX-ACCESS not-accessible
@@ -5244,7 +5289,8 @@ PtLldpNeighboursEntry ::= SEQUENCE {
     ptLldpNeighboursTtl Integer32,
     ptLldpNeighboursPortDescription DisplayString,
     ptLldpNeighboursSystemName DisplayString,
-    ptLldpNeighboursSystemDescription DisplayString
+    ptLldpNeighboursSystemDescription DisplayString,
+    ptLldpNeighboursVendor DisplayString
 }
 
 ptLldpNeighboursInterface OBJECT-TYPE
@@ -5326,6 +5372,14 @@ ptLldpNeighboursSystemDescription OBJECT-TYPE
     DESCRIPTION
         "/state/lldp-neighbours/system-description"
     ::= { ptLldpNeighboursEntry 10 }
+
+ptLldpNeighboursVendor OBJECT-TYPE
+    SYNTAX DisplayString
+    MAX-ACCESS read-only
+    STATUS current
+    DESCRIPTION
+        "The source MAC address's vendor, when known. (/state/lldp-neighbours/vendor)"
+    ::= { ptLldpNeighboursEntry 11 }
 
 ptRulesTable OBJECT-TYPE
     SYNTAX SEQUENCE OF PtRulesEntry
@@ -7754,11 +7808,13 @@ ptStateGroup OBJECT-GROUP
         ptVirtualFirewallDhcpServerLeasesMac,
         ptVirtualFirewallDhcpServerLeasesHostname,
         ptVirtualFirewallDhcpServerLeasesExpires,
+        ptVirtualFirewallDhcpServerLeasesVendor,
         ptVirtualFirewallIpNeighboursFamily,
         ptVirtualFirewallIpNeighboursMac,
         ptVirtualFirewallIpNeighboursState,
         ptVirtualFirewallIpNeighboursRouter,
         ptVirtualFirewallIpNeighboursVrf,
+        ptVirtualFirewallIpNeighboursVendor,
         ptVirtualFirewallLldpNeighboursChassisId,
         ptVirtualFirewallLldpNeighboursChassisIdSubtype,
         ptVirtualFirewallLldpNeighboursPortId,
@@ -7767,6 +7823,7 @@ ptStateGroup OBJECT-GROUP
         ptVirtualFirewallLldpNeighboursPortDescription,
         ptVirtualFirewallLldpNeighboursSystemName,
         ptVirtualFirewallLldpNeighboursSystemDescription,
+        ptVirtualFirewallLldpNeighboursVendor,
         ptVirtualFirewallRulesOrigPackets,
         ptVirtualFirewallRulesOrigBytes,
         ptVirtualFirewallRulesReplyPackets,
@@ -8011,11 +8068,13 @@ ptStateGroup OBJECT-GROUP
         ptDhcpServerLeasesMac,
         ptDhcpServerLeasesHostname,
         ptDhcpServerLeasesExpires,
+        ptDhcpServerLeasesVendor,
         ptIpNeighboursFamily,
         ptIpNeighboursMac,
         ptIpNeighboursState,
         ptIpNeighboursRouter,
         ptIpNeighboursVrf,
+        ptIpNeighboursVendor,
         ptLldpNeighboursChassisId,
         ptLldpNeighboursChassisIdSubtype,
         ptLldpNeighboursPortId,
@@ -8024,6 +8083,7 @@ ptStateGroup OBJECT-GROUP
         ptLldpNeighboursPortDescription,
         ptLldpNeighboursSystemName,
         ptLldpNeighboursSystemDescription,
+        ptLldpNeighboursVendor,
         ptRulesOrigPackets,
         ptRulesOrigBytes,
         ptRulesReplyPackets,

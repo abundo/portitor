@@ -64,6 +64,7 @@ function sortHeader(label) {
 
 const columns = [
   { accessorKey: 'mac', header: sortHeader('MAC') },
+  { accessorKey: 'vendor', header: sortHeader('Vendor') },
   { accessorKey: 'ip', header: sortHeader('IP'), sortingFn: (a, b) => ipOrder(a, b) },
   { accessorKey: 'hostname', header: sortHeader('Hostname') },
   { accessorKey: 'familyLabel', header: sortHeader('Family') },
@@ -114,6 +115,7 @@ async function loadLeases() {
         return {
           ip: l.address,
           mac: formatMac(l.mac),
+          vendor: l.vendor ?? '',
           hostname: l.hostname ?? '',
           family,
           familyLabel: family === 'ipv6' ? 'IPv6' : 'IPv4',

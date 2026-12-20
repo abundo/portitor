@@ -18,6 +18,9 @@ type IPNeighbour = agentapi.IPNeighbour
 func (a *Agent) Neighbours(ctx context.Context) *agentapi.NeighboursResponse {
 	resp := &agentapi.NeighboursResponse{IP: []IPNeighbour{}}
 	resp.LLDPPorts, resp.LLDP = a.lldp.Snapshot()
+	for i := range resp.LLDP {
+		resp.LLDP[i].Vendor = a.vendors.Lookup(resp.LLDP[i].SourceMAC)
+	}
 	a.mu.Lock()
 	doc := a.applied
 	a.mu.Unlock()
@@ -43,6 +46,7 @@ func (a *Agent) Neighbours(ctx context.Context) *agentapi.NeighboursResponse {
 				if ifaces[n.Interface] {
 					n.Instance = in.Name
 					n.VRF = in.IfaceVRF(n.Interface)
+					n.Vendor = a.vendors.Lookup(n.MAC)
 					resp.IP = append(resp.IP, n)
 				}
 			}

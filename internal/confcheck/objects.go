@@ -268,7 +268,7 @@ func normalizeTask(c *Ctx, t *datastore.Node) error {
 	switch t.Leaf("kind") {
 	case fwconfig.TaskIPList:
 		clear(t, "command", "timeout")
-	case fwconfig.TaskIDSRuleset:
+	case fwconfig.TaskIDSRuleset, fwconfig.TaskMACVendors:
 		clear(t, "command", "timeout", "ip-list")
 	default:
 		clear(t, "ip-list")

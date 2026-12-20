@@ -439,6 +439,7 @@ submodule portitor-state {
         description "What the DHCP server gave out.";
         leaf address { type string; }
         leaf mac { type string; }
+        leaf vendor { type string; description "The MAC address's vendor, when known."; }
         leaf hostname { type string; }
         leaf expires { type string; }
       }
@@ -449,6 +450,7 @@ submodule portitor-state {
         leaf address { type string; }
         leaf family { type string; }
         leaf mac { type string; }
+        leaf vendor { type string; description "The MAC address's vendor, when known."; }
         leaf state { type string; description "reachable, stale, delay, probe, failed, incomplete, permanent, noarp."; }
         leaf router { type boolean; }
         leaf vrf { type string; }
@@ -457,6 +459,7 @@ submodule portitor-state {
         key "interface source-mac";
         leaf interface { type string; }
         leaf source-mac { type string; }
+        leaf vendor { type string; description "The source MAC address's vendor, when known."; }
         leaf chassis-id { type string; }
         leaf chassis-id-subtype { type string; }
         leaf port-id { type string; }

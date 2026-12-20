@@ -54,7 +54,7 @@ const clientLeases = computed(() =>
   (leases.value?.client ?? []).filter((l) => l.instance === store.current?.name),
 )
 const { search: leaseSearch, filtered: shownServerLeases } = useSearch(serverLeases, (l) =>
-  valuesText(l.address, formatMac(l.mac), l.hostname, datetime(l.expires)),
+  valuesText(l.address, formatMac(l.mac), l.vendor, l.hostname, datetime(l.expires)),
 )
 const { search: clientSearch, filtered: shownClientLeases } = useSearch(clientLeases, (l) =>
   valuesText(
@@ -368,6 +368,7 @@ const autoLeases = useAutoRefresh(loadLeases, { seconds: 10, active: () => tab.v
                 :columns="[
                   { accessorKey: 'address', header: 'Address' },
                   { id: 'mac', header: 'MAC' },
+                  { accessorKey: 'vendor', header: 'Vendor' },
                   { accessorKey: 'hostname', header: 'Host name' },
                   { id: 'expires', header: 'Expires' },
                 ]"

@@ -101,6 +101,7 @@ const rows = computed(() => {
       neighbour: n.system_name || lldpID(n.chassis_id, n.chassis_id_subtype),
       address: n.management_addresses?.join(', ') ?? '',
       mac: formatMac(n.source_mac),
+      vendor: n.vendor ?? '',
       details: [lldpID(n.port_id, n.port_id_subtype), n.port_description]
         .filter(Boolean)
         .join(' — '),
@@ -115,6 +116,7 @@ const rows = computed(() => {
       neighbour: '',
       address: n.address,
       mac: formatMac(n.mac),
+      vendor: n.vendor ?? '',
       details: [n.state, n.router && 'router'].filter(Boolean).join(', '),
       n,
     })
@@ -139,6 +141,7 @@ const rows = computed(() => {
       neighbour: '',
       address: l.address,
       mac,
+      vendor: l.vendor ?? '',
       details: '',
       lease: l,
     })
@@ -168,6 +171,7 @@ const { search, filtered } = useSearch(rows, (r) =>
     r.neighbour,
     r.address,
     r.mac,
+    r.vendor,
     r.lease?.hostname,
     r.details,
   ),
@@ -195,6 +199,7 @@ const columns = computed(() => [
   { accessorKey: 'neighbour', header: 'Name' },
   { accessorKey: 'address', header: 'Address' },
   { accessorKey: 'mac', header: 'MAC' },
+  { accessorKey: 'vendor', header: 'Vendor' },
   { id: 'lease', header: 'DHCP lease' },
   { accessorKey: 'details', header: 'Port / state' },
 ])
@@ -205,6 +210,7 @@ function leaseRows(l) {
     ['Host name', l.hostname],
     ['Address', l.address],
     ['MAC', formatMac(l.mac)],
+    ['Vendor', l.vendor],
     ['Expires', datetime(l.expires)],
   ].filter(([, v]) => v)
 }
@@ -227,6 +233,7 @@ function lldpRows(n) {
     ['Enabled capabilities', n.enabled_capabilities?.join(', ')],
     ['Maximum frame size', n.max_frame || ''],
     ['Source MAC', formatMac(n.source_mac)],
+    ['Vendor', n.vendor],
     ['TTL', `${n.ttl} s`],
     ['First seen', `${when(n.first_seen)} (${ago(n.first_seen)})`],
     ['Last seen', `${when(n.last_seen)} (${ago(n.last_seen)})`],

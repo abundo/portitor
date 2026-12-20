@@ -816,6 +816,9 @@ func TestValidateIDS(t *testing.T) {
 		{"task with command", func(d *Document) {
 			d.Tasks = append(d.Tasks, Task{Name: "r", Schedule: "@daily", Kind: TaskIDSRuleset, Command: "x"})
 		}, "an IDS ruleset task has no"},
+		{"mac vendors task with command", func(d *Document) {
+			d.Tasks = append(d.Tasks, Task{Name: "v", Schedule: "@weekly", Kind: TaskMACVendors, Command: "x"})
+		}, "a MAC vendors task has no"},
 	}
 	for _, c := range cases {
 		d := withIDS()

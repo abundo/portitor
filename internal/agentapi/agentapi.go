@@ -224,7 +224,9 @@ type NICStatus struct {
 	// when it is set (a cluster's shared address); what a NIC's name at
 	// boot is matched by (dev/design-nic-names.md).
 	PermMAC string `json:"perm_mac,omitempty"`
-	State   string `json:"state"`
+	// Vendor is PermMAC's vendor, when known.
+	Vendor string `json:"vendor,omitempty"`
+	State  string `json:"state"`
 	// Up is the administrative state (IFF_UP), which the agent sets from
 	// Interface.Enabled; State is the operational one.
 	Up  bool `json:"up"`
@@ -323,6 +325,7 @@ type WGPeerStatus struct {
 type ServerLease struct {
 	Address  string    `json:"address"`
 	MAC      string    `json:"mac"`
+	Vendor   string    `json:"vendor,omitempty"` // the MAC address's, when known
 	Hostname string    `json:"hostname,omitempty"`
 	Expires  time.Time `json:"expires"`
 }
@@ -824,6 +827,8 @@ type IPNeighbour struct {
 	Family  string `json:"family"` // ipv4 (ARP) or ipv6 (ND)
 	Address string `json:"address"`
 	MAC     string `json:"mac,omitempty"`
+	// Vendor is the MAC address's vendor, when known.
+	Vendor string `json:"vendor,omitempty"`
 	// State is the kernel's NUD state in lower case (reachable, stale,
 	// delay, probe, failed, incomplete, permanent, noarp).
 	State string `json:"state"`
@@ -845,6 +850,8 @@ type LLDPNeighbour struct {
 	Interface string `json:"interface"`
 	// SourceMAC is the frame's source address.
 	SourceMAC string `json:"source_mac"`
+	// Vendor is SourceMAC's vendor, when known.
+	Vendor string `json:"vendor,omitempty"`
 	// ChassisID and PortID as text, with their subtype's name (mac,
 	// interface name, local, ...).
 	ChassisID         string `json:"chassis_id"`

@@ -181,6 +181,9 @@ func (a *Agent) nics(ctx context.Context, doc *fwconfig.Document) []NICStatus {
 			out = append(out, parseNICs(ns, data, declared)...)
 		}
 	}
+	for i := range out {
+		out[i].Vendor = a.vendors.Lookup(out[i].PermMAC)
+	}
 	return out
 }
 
@@ -305,6 +308,7 @@ func (a *Agent) ServerLeases() map[string][]ServerLease {
 				list = append(list, ServerLease{
 					Address:  l.Addr.String(),
 					MAC:      l.MAC,
+					Vendor:   a.vendors.Lookup(l.MAC),
 					Hostname: l.Hostname,
 					Expires:  time.Unix(l.Expires, 0),
 				})

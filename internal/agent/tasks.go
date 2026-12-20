@@ -218,6 +218,8 @@ func (a *Agent) runTask(ctx context.Context, t fwconfig.Task) (string, error) {
 		return a.runCommand(ctx, t)
 	case fwconfig.TaskIDSRuleset:
 		return "", a.RefreshIDSRuleset(ctx)
+	case fwconfig.TaskMACVendors:
+		return "", a.vendors.Refresh(ctx)
 	}
 	return "", fmt.Errorf("unknown task kind %q", t.Kind)
 }

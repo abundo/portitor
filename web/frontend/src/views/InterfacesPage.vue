@@ -36,6 +36,12 @@ function macOf(row) {
   return deploy.status?.nics?.find((n) => n.name === row.name)?.mac ?? ''
 }
 
+// The vendor of a physical port's NIC, when the firewall knows it.
+function vendorOf(row) {
+  if (row.type !== 'physical') return ''
+  return deploy.status?.nics?.find((n) => n.name === row.name)?.vendor ?? ''
+}
+
 const kinds = [
   { label: 'Physical', value: 'physical' },
   { label: 'VLAN', value: 'vlan' },
@@ -73,6 +79,7 @@ const columns = [
             : r.type,
   },
   { key: 'mac', label: 'MAC', class: 'font-mono text-xs', format: (r) => formatMac(macOf(r)) },
+  { key: 'vendor', label: 'Vendor', format: (r) => vendorOf(r) },
   { key: 'zones', label: 'Zones', format: (r) => zonesOf(r.name).join(', ') },
   { key: 'vrf', label: 'VRF', class: 'font-mono' },
   { key: 'ipv4_mode', label: 'IPv4', format: (r) => (is6in4(r) ? '' : r.ipv4_mode) },

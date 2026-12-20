@@ -507,6 +507,7 @@ func (a *Agent) applyLocked(ctx context.Context, doc fwconfig.Document) error {
 	a.vpnAuth.sessionsChanged()
 	a.reconcileDNSBlocklists(&d)
 	a.reconcileIDSRuleset(&d)
+	a.vendors.reconcile(d.Tasks)
 	a.tasks.Reconcile(d.Tasks)
 	return errors.Join(soft...)
 }
