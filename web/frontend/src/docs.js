@@ -3,8 +3,8 @@
 
 // The user documentation in docs/*.md, bundled at build time for the Help
 // page as a book: parts (TOPICS) of chapters, numbered in that order. Each
-// chapter is shown under /help/<file name without .md>; /help/book is the
-// whole book on one page (BOOK), so no doc may be named book.md.
+// chapter is shown under /help/<file name without .md> (HELP); /help/book is
+// the whole book on one page (BOOK), so no doc may be named book.md.
 
 const files = import.meta.glob('../../../docs/*.md', {
   query: '?raw',
@@ -13,6 +13,10 @@ const files = import.meta.glob('../../../docs/*.md', {
 })
 
 export const BOOK = 'book'
+
+// HELP is the chapters' path under BASE: help/ in the GUI, nothing in the
+// online book (book.html, its <meta name="portitor-book">).
+export const HELP = document.querySelector('meta[name="portitor-book"]') ? '' : 'help/'
 
 // TOPICS groups the docs as the main menu (AppMenu.vue) groups the pages;
 // a doc not listed here goes under Other, by title.

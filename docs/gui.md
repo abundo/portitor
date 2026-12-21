@@ -38,7 +38,7 @@ manage several firewalls from one place, see [portitor-manager](portitor-manager
 | **VPN** | WireGuard and OpenVPN. |
 | **Tools** | Connectivity tests, traceroute, iperf3, the console and packet capture. |
 | **Admin** | Settings, firewalls and clusters, updates, backup and restore, users and roles. |
-| **Help** | These guides, as a book: contents and search on the left, the chapter's sections on the right. The arrow keys turn to the previous or next chapter, `/` goes to the search, and a click on a figure zooms it. *The whole book* shows every chapter on one page, to print. |
+| **Help** | These guides, as a book: contents and search on the left, with the chapter's sections under it. The arrow keys turn to the previous or next chapter, `/` goes to the search, and a click on a figure zooms it. *The whole book* shows every chapter on one page, to print. |
 
 ### MAC address vendors
 

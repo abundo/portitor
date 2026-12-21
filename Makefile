@@ -15,7 +15,7 @@ LDFLAGS := -s -w \
 # go install puts it in $(go env GOPATH)/bin, which need not be on PATH.
 GORELEASER ?= $(or $(shell command -v goreleaser),$(shell go env GOPATH)/bin/goreleaser)
 
-.PHONY: build portitor-manager portitor-agent frontend release test test-install test-setup typecheck-install lint fmt docs-diagrams \
+.PHONY: build portitor-manager portitor-agent frontend release test test-install test-setup typecheck-install lint fmt docs-diagrams book \
 	install-agent install-web dev-agent dev-web dev-portal dev-seed \
 	lab-up lab-install lab-seed lab-deploy lab-down lab-clean iso iso-test iso-e2e iso-e2e-split iso-e2e-ha iso-e2e-update iso-e2e-split-update test-all release-check clean
 
@@ -60,6 +60,11 @@ lint: typecheck-install
 # The docs' diagrams: docs/*.d2 into the committed SVGs (d2, d2lang.com).
 docs-diagrams:
 	dev/docs-diagrams.sh
+
+# The online user guide into build/book and its PDF (Chrome), as a release
+# publishes them; python3 -m http.server -d build/book to read it.
+book:
+	dev/book.sh --pdf
 
 fmt:
 	gofmt -w cmd internal models web/*.go

@@ -8,7 +8,7 @@
 // its results instead. Links emit open(slug, hash) for the page to follow;
 // they are real links, so a middle click opens a tab.
 import { computed, ref } from 'vue'
-import { parts } from '@/docs'
+import { HELP, parts } from '@/docs'
 import { search } from '@/utils/helpbook'
 import { BASE } from '@/utils/base'
 
@@ -44,10 +44,10 @@ function toggle(label) {
 const isOpen = (part) =>
   !folded.value.has(part.label) || part.chapters.some((c) => c.slug === props.current)
 
-const sections = computed(() => props.headings.filter((h) => h.depth === 2))
+const sections = computed(() => props.headings.filter((h) => h.depth === 2 || h.depth === 3))
 const results = computed(() => search(props.query))
 
-const href = (slug, hash = '') => `${BASE}help/${slug}${hash ? '#' + hash : ''}`
+const href = (slug, hash = '') => `${BASE}${HELP}${slug}${hash ? '#' + hash : ''}`
 function go(e, slug, hash = '') {
   if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return
   e.preventDefault()
@@ -118,12 +118,13 @@ function go(e, slug, hash = '') {
             <li v-for="s in sections" :key="s.id">
               <a
                 :href="href(ch.slug, s.id)"
-                class="-ml-px flex gap-2 border-l-2 py-0.5 pr-2 pl-3"
-                :class="
+                class="-ml-px flex gap-2 border-l-2 py-0.5 pr-2"
+                :class="[
+                  s.depth === 3 ? 'pl-7' : 'pl-3',
                   s.id === active
                     ? 'border-primary text-primary'
-                    : 'border-transparent text-muted hover:text-default'
-                "
+                    : 'border-transparent text-muted hover:text-default',
+                ]"
                 :data-active="s.id === active ? '' : null"
                 @click="go($event, ch.slug, s.id)"
               >

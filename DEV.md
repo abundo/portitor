@@ -149,8 +149,9 @@ the tag is new and the CHANGELOG section, then runs `test-all`. The rest of the 
    the first-boot setup, the units and the GUI's reach to the agent.
 7. **Backup:** download a backup and restore it.
 8. **Tag:** `git tag -s vX.Y.Z && git push origin vX.Y.Z`; follow the release
-   workflow, then check the release has both archives, the checksums and the ISO,
-   and that *Admin → Updates* on an installed box lists and installs it.
+   workflow, then check the release has both archives, the checksums, the ISO and
+   the guide's PDF, that the online guide shows it, and that *Admin → Updates* on
+   an installed box lists and installs it.
 
 Pushing a tag `v*` runs `.github/workflows/release.yml`: tests, then GoReleaser
 (`.goreleaser.yaml`), with the tag's section of `CHANGELOG.md` as the release
@@ -158,7 +159,20 @@ notes, publishes `portitor_<version>_linux_{amd64,arm64}.tar.gz` (both
 binaries, `deploy/`, `install.py`) and a checksums file. The `iso` job then builds
 the installer ISO from the published amd64 archive (`iso/build.sh --release`) and
 attaches `portitor-<tag>-amd64.iso` and its `.sha256` to the release. `install.py` installs from
-those. Bump `INSTALLER_VERSION` in it whenever the installer changes: a release's copy
+those.
+
+The `book` job publishes the user guide. `dev/book.sh --pdf <tag>` builds the online
+book (`web/frontend`'s `book.html`, `npm run build:book`: the GUI's Help page in a frame
+of its own, every chapter also as `<chapter>/index.html`, its links to the repository at
+the tag) into `build/book`, and prints its whole book with headless Chrome to
+`portitor-guide-<tag>.pdf`, attached to the release. `dev/book-publish.py <tag>
+build/book` commits it to the branch `gh-pages`, which GitHub Pages serves
+(`https://abundo.github.io/portitor/`): a folder per minor release (`1.3/`, holding
+its newest bug fix release's guide), `latest/` a copy of the newest, `versions.json`
+for the guide's release picker; a pre-release tag is not published, and an older
+release changes nothing. Pages must be on once, serving `gh-pages` from its root
+(Settings → Pages). `make book` builds both locally; `python3 -m http.server -d
+build/book` serves it. Bump `INSTALLER_VERSION` in it whenever the installer changes: a release's copy
 runs the install unless the running copy's version is higher, and a standalone copy
 updates itself from the latest release.
 

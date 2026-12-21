@@ -8,10 +8,12 @@
 // function of the bundled docs, so its results are kept.
 
 import { Marked } from 'marked'
-import { BOOK, chapters, docImages } from '@/docs'
+import { BOOK, HELP, chapters, docImages } from '@/docs'
 import { BASE } from '@/utils/base'
 
-const REPO = 'https://github.com/abundo/portitor/blob/main/'
+// Links to the repository's other files: to the release's tag when the build
+// names it (VITE_DOCS_REF, the online book), else to main.
+const REPO = `https://github.com/abundo/portitor/blob/${import.meta.env.VITE_DOCS_REF || 'main'}/`
 const bySlug = new Map(chapters.map((c) => [c.slug, c]))
 export const esc = (s) =>
   String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;')
@@ -65,7 +67,7 @@ const marked = new Marked({
       if ((doc && bySlug.has(doc[1])) || local) {
         const target = doc ? doc[1] : ctx.chapter.slug
         const hash = (doc ? doc[2] : local[1]) ?? ''
-        return `<a href="${BASE}help/${target}${hash ? '#' + esc(hash) : ''}" data-help="${target}" data-hash="${esc(hash)}">${text}</a>`
+        return `<a href="${BASE}${HELP}${target}${hash ? '#' + esc(hash) : ''}" data-help="${target}" data-hash="${esc(hash)}">${text}</a>`
       }
       if (!/^[a-z]+:/i.test(href)) {
         href =

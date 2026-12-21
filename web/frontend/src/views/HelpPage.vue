@@ -3,13 +3,14 @@
 
 <script setup>
 // The Help page: docs/*.md as a book (docs.js, utils/helpbook.js). The
-// contents with the search on the left, the chapter in the middle, its
-// sections ("On this page") on the right, each scrolling on its own; the
-// chapters in order by Previous and Next (or the arrow keys); /help/book the
-// whole book on one page, to read or print. A figure opens in FigureViewer.
+// contents with the search on the left (the chapter's sections under it,
+// the one read marked) and the chapter beside it, each scrolling on its own;
+// the chapters in order by Previous and Next (or the arrow keys); /help/book
+// the whole book on one page, to read or print. A figure opens in
+// FigureViewer.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BOOK, chapters, parts } from '@/docs'
+import { BOOK, HELP, chapters, parts } from '@/docs'
 import { render, search } from '@/utils/helpbook'
 import { BASE } from '@/utils/base'
 import HelpToc from '@/components/HelpToc.vue'
@@ -32,8 +33,6 @@ const prev = computed(() => (index.value > 0 ? chapters[index.value - 1] : null)
 const next = computed(() =>
   index.value >= 0 && index.value < chapters.length - 1 ? chapters[index.value + 1] : null,
 )
-// The rail's sections: the chapter's numbered headings but its title.
-const outline = computed(() => doc.value.headings.filter((h) => h.depth === 2 || h.depth === 3))
 
 const query = ref('')
 const tocOpen = ref(false)
@@ -64,7 +63,7 @@ function toggleWide() {
 // the route doesn't change, so it scrolls there itself.
 async function open(slug, hash = '') {
   tocOpen.value = false
-  const to = `/help/${slug}${hash ? '#' + hash : ''}`
+  const to = `/${HELP}${slug}${hash ? '#' + hash : ''}`
   if (router.resolve(to).fullPath === route.fullPath) scrollTo(hash)
   else await router.push(to)
 }
@@ -118,10 +117,17 @@ watch(
   { immediate: true },
 )
 
-// The contents keep the entry being read in view.
+// The contents keep the entry being read in view: one that has left it is
+// brought to a third of the way down, so what follows it shows too.
 watch([() => current.value?.slug, active], async () => {
   await nextTick()
-  tocEl.value?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' })
+  const box = tocEl.value
+  const el = box?.querySelector('[data-active]')
+  if (!el) return
+  const b = box.getBoundingClientRect()
+  const r = el.getBoundingClientRect()
+  if (r.top >= b.top && r.bottom <= b.bottom) return
+  box.scrollTop += r.top - b.top - box.clientHeight / 3
 })
 
 // The figure viewer, with the figure's version for the colour mode.
@@ -169,6 +175,9 @@ function firstResult() {
 }
 
 const print = () => window.print()
+
+// The release the online book documents (dev/book.sh); none in the GUI.
+const release = import.meta.env.VITE_BOOK_VERSION ?? ''
 </script>
 
 <template>
@@ -189,7 +198,7 @@ const print = () => window.print()
       </div>
       <div class="border-t border-default p-2">
         <UButton
-          :to="`/help/${BOOK}`"
+          :to="`/${HELP}${BOOK}`"
           icon="i-lucide-book-open"
           label="The whole book"
           color="neutral"
@@ -245,26 +254,6 @@ const print = () => window.print()
           />
         </div>
 
-        <!-- On this page, where there is no rail -->
-        <details
-          v-if="current && outline.length"
-          class="no-print mb-5 rounded-md border border-default px-3 py-2 text-sm xl:hidden"
-        >
-          <summary class="cursor-pointer font-medium">On this page</summary>
-          <ul class="mt-2 space-y-0.5">
-            <li v-for="h in outline" :key="h.id" :class="h.depth === 3 ? 'pl-5' : ''">
-              <a
-                :href="`#${h.id}`"
-                class="flex gap-2 text-muted hover:text-default"
-                @click.prevent="open(current.slug, h.id)"
-              >
-                <span class="tabular-nums">{{ h.number }}</span>
-                <span>{{ h.text }}</span>
-              </a>
-            </li>
-          </ul>
-        </details>
-
         <!-- v-html: our own docs, bundled at build time -->
         <article
           v-if="current"
@@ -284,7 +273,9 @@ const print = () => window.print()
         >
           <header class="book-title">
             <h1>Portitor</h1>
-            <p class="text-muted">User guide</p>
+            <p class="text-muted">
+              User guide<template v-if="release"> · {{ release }}</template>
+            </p>
           </header>
           <nav class="book-contents" aria-label="Contents">
             <h2>Contents</h2>
@@ -315,7 +306,7 @@ const print = () => window.print()
         <nav v-if="current" class="no-print mt-10 grid gap-3 sm:grid-cols-2" aria-label="Chapters">
           <a
             v-if="prev"
-            :href="`${BASE}help/${prev.slug}`"
+            :href="`${BASE}${HELP}${prev.slug}`"
             class="rounded-md border border-default px-4 py-3 hover:border-primary"
             @click.prevent="open(prev.slug)"
           >
@@ -325,7 +316,7 @@ const print = () => window.print()
           <span v-else />
           <a
             v-if="next"
-            :href="`${BASE}help/${next.slug}`"
+            :href="`${BASE}${HELP}${next.slug}`"
             class="rounded-md border border-default px-4 py-3 text-right hover:border-primary"
             @click.prevent="open(next.slug)"
           >
@@ -335,32 +326,6 @@ const print = () => window.print()
         </nav>
       </div>
     </div>
-
-    <!-- On this page -->
-    <aside
-      v-if="current && outline.length"
-      class="hidden w-60 shrink-0 overflow-y-auto border-l border-default p-4 xl:block"
-    >
-      <div class="mb-2 text-xs font-semibold tracking-wide text-muted uppercase">On this page</div>
-      <ul class="space-y-0.5 border-l border-default text-sm">
-        <li v-for="h in outline" :key="h.id">
-          <a
-            :href="`#${h.id}`"
-            class="-ml-px flex gap-2 border-l-2 py-0.5 pr-1"
-            :class="[
-              h.depth === 3 ? 'pl-6' : 'pl-3',
-              h.id === active
-                ? 'border-primary text-primary'
-                : 'border-transparent text-muted hover:text-default',
-            ]"
-            @click.prevent="open(current.slug, h.id)"
-          >
-            <span class="shrink-0 tabular-nums">{{ h.number }}</span>
-            <span>{{ h.text }}</span>
-          </a>
-        </li>
-      </ul>
-    </aside>
 
     <USlideover v-model:open="tocOpen" side="left" title="Contents">
       <template #body>
@@ -375,7 +340,7 @@ const print = () => window.print()
           @open="open"
         />
         <UButton
-          :to="`/help/${BOOK}`"
+          :to="`/${HELP}${BOOK}`"
           icon="i-lucide-book-open"
           label="The whole book"
           color="neutral"
@@ -608,9 +573,16 @@ const print = () => window.print()
 }
 
 /* Print: the chapter or the book alone, black on white, the light figures,
-   each chapter of the book on a new page. Every box around .help-print
+   each chapter of the book on a new page, the pages numbered. Every box around .help-print
    gives up its height and scrolling, so nothing is cut at the screen's
    edge; what is beside it is left out. */
+@page {
+  margin: 16mm 15mm 18mm;
+  @bottom-center {
+    content: counter(page);
+    font-size: 9pt;
+  }
+}
 @media print {
   body:has(.help-print) *:has(.help-print) {
     display: block !important;

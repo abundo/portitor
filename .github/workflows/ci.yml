@@ -53,6 +53,8 @@ jobs:
       - run: npx eslint .
       - run: npx prettier --check src/
       - run: npm run build
+      # The online user guide (dev/book.sh), as release.yml builds it.
+      - run: npm run build:book
 
   release-check:
     runs-on: ubuntu-latest

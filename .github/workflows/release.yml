@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: 2026 The Portitor contributors
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-# Pushing a tag v* builds the release archives install.py installs from, and
-# the installer ISO (amd64) from them.
+# Pushing a tag v* builds the release archives install.py installs from, the
+# installer ISO (amd64) from them, and the user guide: its PDF attached to the
+# release, the online book published to GitHub Pages (the branch gh-pages).
 name: release
 
 on:
@@ -72,3 +73,28 @@ jobs:
           gh release upload "$GITHUB_REF_NAME" "$iso" "$iso.sha256" --clobber -R "$GITHUB_REPOSITORY"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The user guide: dev/book.sh builds the online book and prints its PDF,
+  # which goes to the release; dev/book-publish.py puts the book into the
+  # branch gh-pages (a folder per minor release, latest/ the newest), which
+  # GitHub Pages serves. One run at a time, so two tags don't race.
+  book:
+    needs: goreleaser
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gh-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - run: npm --prefix web/frontend ci
+      - run: dev/book.sh --pdf "$GITHUB_REF_NAME"
+      - name: Upload the PDF to the release
+        run: gh release upload "$GITHUB_REF_NAME" "build/portitor-guide-$GITHUB_REF_NAME.pdf" --clobber -R "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: dev/book-publish.py "$GITHUB_REF_NAME" build/book

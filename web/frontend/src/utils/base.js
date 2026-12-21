@@ -4,7 +4,10 @@
 // BASE is the GUI's path: '/' on portitor-config itself, '/fw/<name>/'
 // behind portitor-web, which portitor-config writes into index.html's
 // <base>. Every URL of the API, the console and the router starts with it.
-export const BASE = document.querySelector('base')?.getAttribute('href') || '/'
+// The online book's pages have a relative <base> (./ or ../), so the same
+// files work in any folder; BASE is then its path.
+const baseHref = document.querySelector('base')?.getAttribute('href')
+export const BASE = baseHref ? new URL(baseHref, location.href).pathname : '/'
 
 // apiURL is the API path ('/agent/trace') under BASE, for fetch and
 // WebSocket; axios has it as its baseURL.
