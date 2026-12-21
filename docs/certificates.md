@@ -30,7 +30,7 @@ With HTTP-01:
 - Try *Let's Encrypt staging* first: its certificates are not trusted, but its rate
   limits are far higher than production's (5 failed validations per hour per domain).
 
-### DNS-01
+## DNS-01
 
 A DNS-01 certificate uses a *DNS update client* (*Services → DNS update*) of the
 same virtual firewall. Its provider and credentials write the TXT records in the
@@ -57,7 +57,7 @@ client's zone.
 - RFC 2136 updates are sent from the virtual firewall; provider APIs are called from
   the firewall host.
 
-### The certificate store
+## The certificate store
 
 The *Certificate store* tab shows the certificates as a tree by certification path:
 each certificate under the CA that signed it (*ISRG Root X1* → *R11* → your
@@ -67,7 +67,7 @@ certificate).
 - A certificate not yet obtained is at the top.
 - The arrow before an issuer folds it.
 
-### Imported certificates
+## Imported certificates
 
 To use a certificate from another CA:
 
@@ -81,7 +81,7 @@ To use a certificate from another CA:
   (and key, unless reused).
 - The key is never shown again, and is redacted in the deployment history.
 
-### Certificate authorities
+## Certificate authorities
 
 Certificate authorities (CAs) belong to the **firewall**, not a virtual firewall
 (*Certificate authorities* tab; `certificate-authority` in the CLI). Only global
@@ -99,7 +99,7 @@ admins manage them.
 
 Deleting a CA leaves the certificates it signed as they are.
 
-### Created certificates
+## Created certificates
 
 *Create certificate* (*Certificate store* tab) makes a key and server certificate in
 the selected virtual firewall.
@@ -109,7 +109,7 @@ the selected virtual firewall.
 - Valid 825 days by default (Apple's maximum), never past the CA's end.
 - Deployed at the next commit. Never renewed: make a new one before it ends.
 
-### The GUI's own certificate
+## The GUI's own certificate
 
 To serve the GUI with one of these, select it under *Settings → Portitor web*.
 

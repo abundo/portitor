@@ -134,7 +134,12 @@ const router = createRouter({
         // The users and roles are in the directory's tree.
         { path: 'users', redirect: '/directory' },
         { path: 'roles', redirect: '/directory' },
-        { path: 'help/:doc?', component: () => import('@/views/HelpPage.vue') },
+        // flush: the Help page's columns scroll on their own (AppShell).
+        {
+          path: 'help/:doc?',
+          component: () => import('@/views/HelpPage.vue'),
+          meta: { flush: true },
+        },
         { path: 'profile', component: () => import('@/views/ProfilePage.vue') },
         { path: 'profile/password', component: () => import('@/views/ChangePasswordPage.vue') },
       ],

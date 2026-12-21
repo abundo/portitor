@@ -4,6 +4,7 @@
 <script setup>
 import { setWarningsHandler } from '@/api/http'
 import { onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
 import AppMenu from './AppMenu.vue'
 import AppShell from './AppShell.vue'
@@ -17,6 +18,7 @@ import { useLogPanel } from '@/composables/useLogPanel'
 import { useAuthStore } from '@/stores/auth'
 import { api } from '@/api'
 
+const route = useRoute()
 const instances = useInstanceStore()
 const auth = useAuthStore()
 const deploy = useDeployStore()
@@ -101,7 +103,7 @@ watch(
 </script>
 
 <template>
-  <AppShell :build="build">
+  <AppShell :build="build" :flush="!!route.meta.flush">
     <template #topbar>
       <AppTopbar />
     </template>
