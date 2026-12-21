@@ -239,7 +239,9 @@ function showAlerts() {
           </template>
           <dt class="text-muted">Downloaded by</dt>
           <dd>
-            <span v-if="rulesetTasks.length">{{ rulesetTasks.map((t) => t.name).join(', ') }}</span>
+            <span v-if="rulesetTasks.length">{{
+              [...new Set(rulesetTasks.map((t) => t.name))].join(', ')
+            }}</span>
             <span v-else class="text-warning"
               >no scheduled task: the ruleset is not kept up to date</span
             >

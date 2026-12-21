@@ -18,13 +18,34 @@ import (
 // address lists, so renaming a list rewrites them, and a list that a rule
 // or task uses cannot be deleted.
 
-// handleTaskRun runs a task on the firewall now.
+// handleTaskRun runs a task on the firewall now, and on its cluster's
+// secondary, which has the task too (its schedule runs it there): a
+// download then reaches both hosts. The secondary failing is a warning.
 func (s *Server) handleTaskRun(c *echo.Context) error {
 	var t models.Task
 	if !s.loadByID(c, &t) {
 		return nil
 	}
-	return s.startOnAgent(c, t.FirewallID, t.Name, func(a agentAPI) error { return a.RunTask(c.Request().Context(), t.Name) })
+	run := func(a agentAPI) error { return a.RunTask(c.Request().Context(), t.Name) }
+	fws, err := s.firewalls()
+	if err != nil {
+		return err
+	}
+	var warnings []error
+	for _, fw := range fws {
+		if fw.HAPrimaryID == nil || *fw.HAPrimaryID != t.FirewallID {
+			continue
+		}
+		a, err := s.newAgent(&fw)
+		if err == nil {
+			err = run(a)
+		}
+		if err != nil {
+			warnings = append(warnings, fmt.Errorf("firewall %s: %w", fw.Name, err))
+		}
+	}
+	warn(c, warnings)
+	return s.startOnAgent(c, t.FirewallID, t.Name, run)
 }
 
 // handleIPListRefresh downloads an IP list on every firewall now.

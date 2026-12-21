@@ -31,10 +31,25 @@ const listItems = computed(() =>
 )
 const firewallItems = () => instStore.firewalls.map((f) => ({ label: f.name, value: f.name }))
 
-// What the agent reports for each deployed task, by name.
-const states = computed(() =>
-  Object.fromEntries((deploy.status?.tasks ?? []).map((s) => [s.name, s])),
-)
+// What the agent reports for each deployed task, by name. A cluster's two
+// hosts both report the task: the one running it, else the latest run.
+const states = computed(() => {
+  const out = {}
+  for (const s of deploy.status?.tasks ?? []) {
+    const o = out[s.name]
+    if (!o || later(s, o)) out[s.name] = { ...s, next: earliest(o?.next, s.next) }
+    else o.next = earliest(o.next, s.next)
+  }
+  return out
+})
+function later(a, b) {
+  if (a.running !== b.running) return a.running
+  return new Date(a.last_start ?? 0) > new Date(b.last_start ?? 0)
+}
+function earliest(a, b) {
+  if (!a || !b) return a || b
+  return new Date(a) < new Date(b) ? a : b
+}
 const resultColor = { ok: 'success', error: 'error' }
 
 const kinds = [

@@ -6,6 +6,7 @@ package web
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"net/http"
@@ -140,6 +141,25 @@ func TestIPListsAndTasks(t *testing.T) {
 	if rec := env.do("POST", "/api/config/candidate/task=backup?action=run", map[string]any{}); rec.Code != http.StatusAccepted || fake.ran != "backup" {
 		t.Errorf("run: %d %s %q", rec.Code, rec.Body, fake.ran)
 	}
+	// And to the firewall's cluster secondary, which has the task too; it
+	// failing is a warning.
+	fp := strings.Repeat("ab", 32)
+	sec := env.create("/api/firewalls", map[string]any{"name": "fw1b", "ha_primary_id": 1, "agent_url": "https://192.0.2.3:8443", "agent_fingerprint": fp})
+	byFW := map[uint]*runAgent{1: {}, uint(sec): {}}
+	env.srv.newAgent = func(fw *models.Firewall) (agentAPI, error) { return byFW[fw.ID], nil }
+	if rec := env.do("POST", "/api/config/candidate/task=backup?action=run", map[string]any{}); rec.Code != http.StatusAccepted || byFW[1].ran != "backup" || byFW[uint(sec)].ran != "backup" {
+		t.Errorf("run on the pair: %d %s %+v %+v", rec.Code, rec.Body, byFW[1], byFW[uint(sec)])
+	}
+	env.srv.newAgent = func(fw *models.Firewall) (agentAPI, error) {
+		if fw.ID == uint(sec) {
+			return nil, errors.New("unreachable")
+		}
+		return fake, nil
+	}
+	if rec := env.do("POST", "/api/config/candidate/task=backup?action=run", map[string]any{}); rec.Code != http.StatusAccepted || !strings.Contains(rec.Header().Get("X-Portitor-Warnings"), "fw1b: unreachable") {
+		t.Errorf("secondary down: %d %s %q", rec.Code, rec.Body, rec.Header().Get("X-Portitor-Warnings"))
+	}
+	env.srv.newAgent = func(*models.Firewall) (agentAPI, error) { return fake, nil }
 	if rec := env.do("POST", "/api/config/candidate/objects/ip-list=drop?action=update", map[string]any{}); rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "not deployed") {
 		t.Errorf("refresh error: %d %s", rec.Code, rec.Body)
 	}
