@@ -37,11 +37,7 @@
 .dg-clip button {
   vertical-align: middle;
 }
-/* The column headers centred, both sort arrows shown while unsorted, the
-   filter's funnel always there (lit while it filters). */
-.ag-root-wrapper .ag-header-cell-label {
-  justify-content: center;
-}
+/* The filter's funnel is always there (lit while it filters). */
 .ag-root-wrapper .ag-header-cell-filter-button {
   opacity: 0.45;
 }
@@ -76,11 +72,6 @@
 .dg-menu-columns {
   max-height: 22rem;
   overflow-y: auto;
-}
-/* The column headers in small capitals, as labels. */
-.ag-root-wrapper .ag-header-cell-text {
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
 }
 .dg-edit-cell {
   display: flex;

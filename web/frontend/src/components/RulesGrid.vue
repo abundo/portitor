@@ -1147,6 +1147,7 @@ const theme = gridTheme.withParams({
   fontSize: 12,
   rowHeight: 28,
   headerHeight: 32,
+  headerFontSize: 12,
   cellHorizontalPadding: 0,
   columnBorder: { color: 'var(--ui-border-accented)' },
 })
@@ -1238,6 +1239,10 @@ const theme = gridTheme.withParams({
 <style>
 .rules-grid .ag-cell {
   padding: 0;
+}
+/* The headers' text starts where the cells' does. */
+.rules-grid .ag-header-cell {
+  padding-inline: 0.375rem 0.125rem;
 }
 .rules-grid .ag-row.rg-locked {
   cursor: pointer;

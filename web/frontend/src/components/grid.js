@@ -51,26 +51,25 @@ ModuleRegistry.registerModules([
   TooltipModule,
 ])
 
-// The theme follows Nuxt UI's tokens, so light and dark mode come with it.
+// AG Grid's Quartz look (its text, header and line weights), with denser rows,
+// on Nuxt UI's tokens, so light and dark mode come with it.
 export const gridTheme = themeQuartz.withParams({
   fontFamily: 'inherit',
-  fontSize: 13,
+  fontSize: 14,
   spacing: 4,
   rowHeight: 34,
-  headerHeight: 36,
-  headerFontSize: 12,
-  headerFontWeight: 600,
-  wrapperBorderRadius: 'var(--ui-radius)',
+  headerHeight: 40,
+  headerFontSize: 14,
+  headerFontWeight: 500,
+  wrapperBorderRadius: 8,
   borderRadius: 'var(--ui-radius)',
   backgroundColor: 'var(--ui-bg)',
-  foregroundColor: 'var(--ui-text)',
-  headerBackgroundColor: 'color-mix(in oklab, var(--ui-bg-elevated) 60%, var(--ui-bg))',
-  headerTextColor: 'var(--ui-text-muted)',
-  borderColor: 'var(--ui-border)',
-  rowBorder: { color: 'color-mix(in oklab, var(--ui-border) 60%, transparent)' },
+  foregroundColor: 'var(--ui-text-highlighted)',
+  headerBackgroundColor: 'color-mix(in srgb, var(--ui-text-highlighted) 2%, var(--ui-bg))',
+  headerTextColor: 'var(--ui-text-highlighted)',
+  borderColor: 'color-mix(in srgb, var(--ui-text-highlighted) 15%, var(--ui-bg))',
   rowHoverColor: 'color-mix(in oklab, var(--ui-primary) 7%, transparent)',
   selectedRowBackgroundColor: 'color-mix(in oklab, var(--ui-primary) 12%, transparent)',
-  wrapperBorder: { color: 'var(--ui-border)' },
   oddRowBackgroundColor: 'var(--ui-bg)',
   accentColor: 'var(--ui-primary)',
   inputBackgroundColor: 'var(--ui-bg)',
@@ -79,9 +78,7 @@ export const gridTheme = themeQuartz.withParams({
   menuBackgroundColor: 'var(--ui-bg-elevated)',
   // Lines between rows, not columns: the headers' handles still resize.
   columnBorder: false,
-  headerColumnBorder: { color: 'var(--ui-border)' },
-  headerColumnBorderHeight: '40%',
-  cellHorizontalPadding: 8,
+  cellHorizontalPadding: 12,
 })
 
 const storageKey = (key) => `portitor-grid:${key}`
