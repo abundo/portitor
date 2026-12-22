@@ -79,10 +79,15 @@ gateway:
 ## The first page
 
 The first page shows a card for each firewall and firewall cluster, with its state.
-Click a card to open that firewall's GUI. Each firewall opened is listed at the top
-of the left menu, under *Firewalls*: click it to show its GUI again, or its X to close
-it; *Firewalls* itself shows the cards again. Firewalls and clusters are added,
-changed and deleted under *Admin → Firewalls*.
+Click a card to open that firewall's GUI in a tab of its own at the top; its X closes
+it, and **+** lists the firewalls to open another. The **Manager** tab, always first,
+is portitor-manager itself. Firewalls and clusters are added, changed and deleted
+there, under *Admin → Firewalls*.
+
+The host portitor-manager runs on, when it has a firewall configuration, has no tab of
+its own: *This host* in the Manager tab's menu (or its card) shows its GUI there, and
+*Firewalls*, first in that menu, or a click on the Manager tab, leads back. It has its
+own login, like any firewall.
 
 ## Adding a firewall
 

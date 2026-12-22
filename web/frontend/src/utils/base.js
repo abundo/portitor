@@ -26,3 +26,10 @@ export const framed = (() => {
     return true
   }
 })()
+
+// managerHost: the GUI is that of portitor-manager's own host, shown in its
+// Manager tab (the iframe's name, portal/PortalLayout.vue), which has the
+// portal's own pages too; toManager shows those.
+export const managerHost = portal && framed && window.name === 'portitor-host'
+export const toManager = () =>
+  window.top.postMessage({ portitor: 'portal-home' }, window.location.origin)

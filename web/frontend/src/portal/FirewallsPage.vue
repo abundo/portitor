@@ -4,8 +4,8 @@
 <script setup>
 // Admin → Firewalls: the portal's firewalls and HA firewalls, added, changed
 // and deleted here (the first page shows them as cards). Open shows a
-// firewall's own GUI in the portal's menu (/fw/<name>/; an HA firewall's from the host that is
-// primary now); Edit its form, with Delete.
+// firewall's own GUI in a tab (/fw/<name>/; an HA firewall's from the host that
+// is primary now); Edit its form, with Delete.
 import { computed, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import DataGrid from '@/components/DataGrid.vue'
@@ -14,7 +14,7 @@ import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import FirewallDialog from './FirewallDialog.vue'
 import HADialog from './HADialog.vue'
 import { portal } from './api'
-import { openTab } from './tabs'
+import { openTab, setKnown } from './tabs'
 
 const toast = useToast()
 const rows = ref([])
@@ -24,6 +24,7 @@ async function load() {
   loading.value = true
   try {
     rows.value = await portal.firewalls()
+    setKnown(rows.value)
   } catch (e) {
     toast.add({ title: 'Could not list the firewalls', description: e.message, color: 'error' })
   } finally {
@@ -107,7 +108,7 @@ function openFirewall(row) {
 }
 // The manager's own host is updated from its own GUI, like any firewall.
 function openUpdates(row) {
-  openTab(row.name, `${row.path}updates`)
+  openTab(row.name, row.path, 'updates')
 }
 </script>
 

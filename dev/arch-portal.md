@@ -28,7 +28,11 @@ in `session.key`), and everything but its shell and login is behind them,
 before login), sharing the firewall GUI's frame (`layout/AppShell.vue`, which knows no
 store), `DataGrid`, dialogs and form rules. A firewall's GUI opens in a tab of the
 portal (`src/portal/tabs.js`: an iframe of `/fw/<name>/`, kept loaded; closing it or
-logging out asks the frame's `window.portitorConfirmDiscard`); opened on its own, its
+logging out asks the frame's `window.portitorConfirmDiscard`; the row is
+`PortalTabs.vue`, over the portal's own AppShell or the iframe, so one menu shows at a
+time). The manager's own host (`this_host`) has no tab: it is the Manager tab's second
+view, its iframe named `portitor-host` (`managerHost` in `utils/base.js`), whose menu and
+login page lead back by a `portal-home` message. A GUI opened on its own, its
 top bar leads back (`PortalLink`, hidden when framed). A firewall
 is added by `POST /portal/v1/probe`: SSH to the host (the host key is returned for
 the administrator to confirm before any login; credentials are never stored), which

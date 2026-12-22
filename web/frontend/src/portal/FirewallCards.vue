@@ -3,7 +3,7 @@
 
 <script setup>
 // The portal's first page: a card per firewall and firewall cluster, as they
-// answer now. A click opens its GUI from the menu (/fw/<name>/); adding, editing
+// answer now. A click opens its GUI in a tab (/fw/<name>/); adding, editing
 // and deleting them is Admin → Firewalls.
 import { computed, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
@@ -11,7 +11,7 @@ import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
 import SearchInput from '@/components/SearchInput.vue'
 import { useAutoRefresh } from '@/composables/useAutoRefresh'
 import { portal } from './api'
-import { openTab } from './tabs'
+import { canOpen, openTab, setKnown } from './tabs'
 
 const toast = useToast()
 const rows = ref([])
@@ -23,6 +23,7 @@ async function load() {
   loading.value = true
   try {
     rows.value = await portal.firewalls()
+    setKnown(rows.value)
     loaded.value = true
   } catch (e) {
     toast.add({ title: 'Could not list the firewalls', description: e.message, color: 'error' })
@@ -59,9 +60,7 @@ function hostLevel(h) {
 }
 
 function open(r) {
-  if (r.kind === 'ha' && !r.hosts?.length) return
-  if (r.error && r.kind !== 'ha') return
-  openTab(r.name, r.path)
+  if (canOpen(r)) openTab(r.name, r.path)
 }
 </script>
 

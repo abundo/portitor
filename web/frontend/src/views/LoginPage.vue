@@ -7,6 +7,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { errMsg } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import FirewallSwitcher from '@/components/FirewallSwitcher.vue'
+import { managerHost, toManager } from '@/utils/base'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -77,6 +78,15 @@ async function submit() {
         <UCheckbox v-model="remember" label="Remember me for 30 days" />
         <UAlert v-if="error" color="error" variant="subtle" :title="error" />
         <UButton type="submit" block :loading="busy">Log in</UButton>
+        <UButton
+          v-if="managerHost"
+          icon="i-lucide-arrow-left"
+          color="neutral"
+          variant="ghost"
+          block
+          @click="toManager"
+          >Firewalls</UButton
+        >
       </form>
     </UCard>
   </div>

@@ -15,6 +15,11 @@ here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
   DHCP server also gives out a range's addresses, with the prefix's gateway and DNS
   servers. A firewall rule can match a range by its name.
 
+### Changed
+
+- **portitor-manager:** the firewalls opened are tabs at the top again, each with the
+  whole width; the manager's own host is configured in the Manager tab.
+
 ## v1.2.0
 
 ### New

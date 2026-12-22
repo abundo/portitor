@@ -3,7 +3,7 @@
 
 <script setup>
 // AppShell: the frame of a Portitor GUI, the firewall's (AppLayout) and the
-// portal's (portal/PortalLayout): the top bar with the menu button, the logo
+// portal's own pages (portal/PortalLayout): the top bar with the menu button, the logo
 // and the version, then the `topbar` slot; the menu (`menu` slot) as a
 // sidebar on a wide screen, which the button hides and shows and the browser
 // remembers, or a slideover on a narrow one; the page (default slot) and the
@@ -18,8 +18,11 @@ const props = defineProps({
   title: { type: String, default: 'Portitor' },
   // fill: the height of its parent, not the screen's.
   fill: { type: Boolean, default: false },
-  // flush: the page without padding (the portal's firewall GUIs fill it).
+  // flush: the page without padding (a page that fills it).
   flush: { type: Boolean, default: false },
+  // stateKey: where the browser remembers the menu, shown or hidden and its
+  // width: the portal's and the firewalls' GUIs share an origin.
+  stateKey: { type: String, default: 'menu' },
 })
 
 // goreleaser stamps the tag without its v (1.2.3), the Makefile `git describe`.
@@ -30,7 +33,7 @@ const version = computed(() => {
 })
 
 const mobileMenu = ref(false)
-const MENU_KEY = 'menu.open'
+const MENU_KEY = `${props.stateKey}.open`
 const wide = window.matchMedia('(min-width: 1024px)')
 const sidebar = ref(readSidebar())
 
@@ -57,7 +60,7 @@ function toggleMenu() {
 
 // The sidebar's width, dragged by its right edge (a double-click resets it),
 // remembered by the browser. Pointer capture keeps the drag over an iframe.
-const WIDTH_KEY = 'menu.width'
+const WIDTH_KEY = `${props.stateKey}.width`
 const MIN_WIDTH = 160
 const MAX_WIDTH = 480
 const DEFAULT_WIDTH = 240
@@ -112,6 +115,8 @@ watch(
   () => route.path,
   () => (mobileMenu.value = false),
 )
+// closeMenu closes the slideover, for a menu item that is no route.
+defineExpose({ closeMenu: () => (mobileMenu.value = false) })
 </script>
 
 <template>

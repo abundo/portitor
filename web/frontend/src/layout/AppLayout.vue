@@ -23,6 +23,7 @@ const instances = useInstanceStore()
 const auth = useAuthStore()
 const deploy = useDeployStore()
 // The version in the top bar is cosmetic: left out when it can't be read.
+const shell = ref(null)
 const build = ref(null)
 onMounted(async () => {
   try {
@@ -103,12 +104,12 @@ watch(
 </script>
 
 <template>
-  <AppShell :build="build" :flush="!!route.meta.flush">
+  <AppShell ref="shell" :build="build" :flush="!!route.meta.flush">
     <template #topbar>
       <AppTopbar />
     </template>
     <template #menu>
-      <AppMenu />
+      <AppMenu @leave="shell?.closeMenu()" />
     </template>
     <router-view :key="instances.currentName ?? 0" />
     <template #bottom>

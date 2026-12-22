@@ -7,6 +7,10 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { openConsoleWindow } from '@/composables/useConsoleWindow'
 import { useInstanceStore } from '@/stores/instances'
+import { managerHost, toManager } from '@/utils/base'
+
+// leave: the menu led out of this GUI.
+const emit = defineEmits(['leave'])
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -147,7 +151,19 @@ const sections = computed(() => [
       : []),
 ])
 
+// back: on portitor-manager's own host, the way back to its firewalls.
+const back = {
+  label: 'Firewalls',
+  icon: 'i-lucide-arrow-left',
+  title: "Back to portitor-manager's firewalls",
+  onSelect: () => {
+    emit('leave')
+    toManager()
+  },
+}
+
 const items = computed(() => [
+  ...(managerHost ? [[back]] : []),
   [
     { label: 'Dashboard', icon: 'i-lucide-gauge', to: '/', exact: true },
     { label: 'Deploy', icon: 'i-lucide-rocket', to: '/deploy' },
