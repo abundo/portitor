@@ -316,7 +316,57 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// show takes its reports alone, info the tree: version is under system.
+// show config is info, its options, paths and completion included.
+func TestShowConfig(t *testing.T) {
+	s, out, _ := newTest(t)
+	run(t, s, "configure", "virtual-firewall host interface wan0 mtu 1400", "exit all")
+	for _, args := range []string{"", " flat", " json", " from running", " from candidate detail",
+		" virtual-firewall host interface wan0", " flat virtual-firewall host interface", " | grep mtu"} {
+		out.Reset()
+		run(t, s, "info"+args)
+		want := out.String()
+		for _, show := range []string{"show config", "sh conf"} {
+			out.Reset()
+			run(t, s, show+args)
+			if out.String() != want {
+				t.Errorf("%s%s:\n%s\nwant:\n%s", show, args, out.String(), want)
+			}
+		}
+	}
+	for _, args := range []string{" ", " from ", " flat ", " virtual-firewall ", " virtual-firewall host int"} {
+		_, want := s.Suggest(context.Background(), "info"+args)
+		_, got := s.Suggest(context.Background(), "show config"+args)
+		if len(want) == 0 || !slices.Equal(got, want) {
+			t.Errorf("show config%s offers %v, info %v", args, got, want)
+		}
+	}
+}
+
+// An entry that doesn't exist is an error; an empty container or list is not.
+func TestInfoMissing(t *testing.T) {
+	s, out, _ := newTest(t)
+	run(t, s, "configure", "virtual-firewall host interface wan0 mtu 1400", "exit all")
+	for _, c := range []struct{ args, want string }{
+		{"virtual-firewall host interface nosuch", "virtual-firewall host interface nosuch is not in the candidate"},
+		{"flat virtual-firewall host interface nosuch mtu", "virtual-firewall host interface nosuch is not in the candidate"},
+		{"virtual-firewall nosuch interface", "virtual-firewall nosuch is not in the candidate"},
+		{"from running virtual-firewall nosuch ntp", "virtual-firewall nosuch is not in the running configuration"},
+	} {
+		for _, cmd := range []string{"info ", "show config "} {
+			err := s.Exec(context.Background(), cmd+c.args)
+			if err == nil || err.Error() != c.want {
+				t.Errorf("%s%s: %v, want %s", cmd, c.args, err, c.want)
+			}
+		}
+	}
+	out.Reset()
+	run(t, s, "info virtual-firewall host ntp", "info virtual-firewall host interface-zone", "info virtual-firewall host interface wan0 description")
+	if out.String() != "" {
+		t.Errorf("empty ones show %q", out)
+	}
+}
+
+// show takes its reports and config, info the tree: version is under system.
 func TestShowWords(t *testing.T) {
 	s, _, _ := newTest(t)
 	if err := s.Exec(context.Background(), "info version"); err == nil {
@@ -331,7 +381,7 @@ func TestShowWords(t *testing.T) {
 	for _, it := range items {
 		have = append(have, it.Word)
 	}
-	if !slices.Equal(have, []string{"interface", "deployments", "api"}) {
+	if !slices.Equal(have, []string{"config", "interface", "deployments", "api"}) {
 		t.Errorf("show offers %v", have)
 	}
 	_, items = s.Suggest(context.Background(), "info ")

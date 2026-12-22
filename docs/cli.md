@@ -48,6 +48,15 @@ The line above the prompt shows the mode and where you are in the tree. The cand
 is shared by all CLI sessions; it starts from the configuration as it stands, edits
 made in the GUI included.
 
+`info` shows the configuration of the mode you are in, from where you are or at a path;
+`show config` is the same command:
+
+```
+show config
+show config flat interface eth0
+show config from running
+```
+
 ## Paths and values
 
 The tree is the YANG model's, grouped by function. The firewall's host (the default

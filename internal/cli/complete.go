@@ -87,6 +87,9 @@ func (s *Session) Suggest(ctx context.Context, line string) (partial string, ite
 		}
 		return out
 	}
+	if cmd == "show" && showsConfig(args) {
+		cmd, args = "info", args[1:]
+	}
 	switch cmd {
 	case "pager":
 		if len(args) == 0 {

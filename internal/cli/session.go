@@ -130,7 +130,7 @@ func (s *Session) printf(format string, args ...any) {
 var commands = []struct{ name, help string }{
 	{"configure", "enter candidate (edit, the default) or running (read) mode: configure [candidate|running]"},
 	{"info", "show the configuration or state here or at a path: [from running|candidate|state] [flat|json|detail] [path]"},
-	{"show", "show a report: interface [name], deployments, api <path>"},
+	{"show", "show a report: interface [name], deployments, api <path>; or config, the same as info"},
 	{"diff", "show the candidate's changes against running: [flat] [path]"},
 	{"commit", "commit the candidate: now (and leave candidate mode), stay, validate, confirmed [seconds]; then comment \"<text>\" reference <ticket>"},
 	{"discard", "drop the candidate's changes: now (and leave candidate mode) or stay"},
@@ -624,6 +624,9 @@ func (s *Session) command(ctx context.Context, cmd string, args []token) error {
 	case "info":
 		return s.infoCommand(ctx, args)
 	case "show":
+		if showsConfig(args) {
+			return s.infoCommand(ctx, args[1:])
+		}
 		return s.show(ctx, words)
 	}
 	return nil
@@ -764,8 +767,11 @@ func (s *Session) infoList(ctx context.Context, p parsed, format string, candida
 	}
 	t = s.visible(t)
 	n, _, err := t.Find(p.path)
-	if err != nil || n == nil {
+	if err != nil {
 		return err
+	}
+	if n == nil {
+		return s.missingEntry(t, p.path, candidate, fromState)
 	}
 	for _, e := range n.Lists[p.node.Name] {
 		switch format {
@@ -796,6 +802,32 @@ func (s *Session) infoList(ctx context.Context, p parsed, format string, candida
 	return nil
 }
 
+// missingEntry is the error for a path t has nothing at: the first entry on
+// it that doesn't exist; none when only a container is empty. An entry the
+// user may not read is missing too, as t is what they see.
+func (s *Session) missingEntry(t *datastore.Tree, p datastore.Path, candidate, fromState bool) error {
+	for i, e := range p {
+		if len(e.Keys) == 0 {
+			continue
+		}
+		at := p[:i+1]
+		if n, _, err := t.Find(at); err != nil {
+			return err
+		} else if n != nil {
+			continue
+		}
+		where := "running configuration"
+		switch {
+		case fromState || s.hasState(at):
+			where = "state"
+		case candidate:
+			where = "candidate"
+		}
+		return fmt.Errorf("%s is not in the %s", at.CLI(), where)
+	}
+	return nil
+}
+
 // info shows the configuration at p.
 func (s *Session) info(ctx context.Context, p datastore.Path, format string, candidate bool) error {
 	return s.infoFrom(ctx, p, format, candidate, false)
@@ -817,7 +849,7 @@ func (s *Session) infoFrom(ctx context.Context, p datastore.Path, format string,
 		return err
 	}
 	if n == nil {
-		return nil // nothing there
+		return s.missingEntry(t, p, candidate, fromState)
 	}
 	if leaf != nil {
 		switch {
@@ -1019,14 +1051,20 @@ func (s *Session) commit(ctx context.Context, words []string) error {
 
 // showReports are show's reports, for help and completion.
 var showReports = []struct{ name, help string }{
+	{"config", "the configuration or state, as info shows it"},
 	{"interface", "the interfaces' state: all, or one's detail"},
 	{"deployments", "the commits and their deployments"},
 	{"api", "the answer of a GET of the API"},
 }
 
+// showsConfig reports whether show's args are show config, which is info.
+func showsConfig(args []token) bool {
+	return len(args) > 0 && args[0].text != "" && strings.HasPrefix("config", args[0].text)
+}
+
 func (s *Session) show(ctx context.Context, words []string) error {
 	if len(words) == 0 {
-		return errors.New("show interface [name]|deployments|api <path>")
+		return errors.New("show config|interface [name]|deployments|api <path>")
 	}
 	switch {
 	case strings.HasPrefix("interface", words[0]):
@@ -1065,7 +1103,7 @@ func (s *Session) show(ctx context.Context, words []string) error {
 		}
 		s.out.Write(append(body, '\n'))
 	default:
-		return errors.New("show interface [name]|deployments|api <path>")
+		return errors.New("show config|interface [name]|deployments|api <path>")
 	}
 	return nil
 }

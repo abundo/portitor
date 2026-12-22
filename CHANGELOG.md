@@ -14,6 +14,8 @@ here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
   such as `iot`, 192.168.1.20 to 192.168.1.39, which don't overlap. With DHCP on, the
   DHCP server also gives out a range's addresses, with the prefix's gateway and DNS
   servers. A firewall rule can match a range by its name.
+- **CLI:** `show config` shows the configuration, the same as `info`. Both now
+  say so when the entry named doesn't exist.
 
 ### Changed
 
