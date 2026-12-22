@@ -1251,9 +1251,11 @@ alone. Push only when asked.
   dissects the whole file again as it grows (Wiregasm has no incremental
   API), up to the last complete pcap record. Wiregasm (GPL-2.0-or-later, so it
   combines with the AGPL) is the npm package `@goodtools/wiregasm`, copied
-  unchanged by the Vite build into `web/static/wiregasm/` with its LICENSE and a
-  SOURCE note (`vite.config.js`), so it is embedded like the rest of the frontend
-  and served at `/wiregasm/`; the Vite dev server serves `node_modules`' copy there.
+  unchanged by the Vite build into `web/static/wiregasm/<version>/`, its LICENSE and a
+  SOURCE note in `wiregasm/` (`vite.config.js`), so it is embedded like the rest of the
+  frontend and served at `/wiregasm/<version>/`, which browsers keep like the hashed
+  `/assets/` (`cacheControl` in `web/server.go`); the Vite dev server serves
+  `node_modules`' copy there.
   Its wrapper class (camelCase API) is not used: the worker calls the Emscripten
   module's bindings directly. The worker script alone
   gets a CSP with `unsafe-eval` and `wasm-unsafe-eval` (`captureWorkerCSP`).

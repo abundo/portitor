@@ -80,14 +80,18 @@ func (s *Server) handleAgentCapture(c *echo.Context) error {
 	return nil
 }
 
+// isCaptureWorker: the frontend's file p is the packet capture's worker script.
+func isCaptureWorker(p string) bool {
+	return strings.HasPrefix(p, "assets/capture.worker-") && strings.HasSuffix(p, ".js")
+}
+
 // captureWorkerCSP relaxes the Content-Security-Policy for the packet
 // capture's worker script only (a dedicated worker gets the policy its own
 // script is served with). Wiregasm needs WebAssembly, and its Emscripten
 // bindings build functions from strings; the pages keep the strict policy.
 func captureWorkerCSP(next echo.HandlerFunc) echo.HandlerFunc {
 	return func(c *echo.Context) error {
-		p := c.Request().URL.Path
-		if strings.HasPrefix(p, "/assets/capture.worker-") && strings.HasSuffix(p, ".js") {
+		if isCaptureWorker(strings.TrimPrefix(c.Request().URL.Path, "/")) {
 			c.Response().Header().Set(echo.HeaderContentSecurityPolicy,
 				"default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'")
 		}

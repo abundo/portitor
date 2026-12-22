@@ -20,6 +20,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -343,6 +344,21 @@ func isPortalPrefix(p string) bool {
 	return ok && fwconfig.ValidDefaultInstanceName(name)
 }
 
+// versionedWiregasm is a file of Wiregasm's, by its version (vite.config.js).
+var versionedWiregasm = regexp.MustCompile(`^wiregasm/[0-9][^/]*/`)
+
+// cacheControl is the Cache-Control of the frontend's file p (no leading
+// slash). A name with a hash or version in it is always the same file, which
+// browsers keep; the rest they ask for again. So they do for the capture's
+// worker: its Content-Security-Policy (captureWorkerCSP) is kept with it, and
+// may change when its name doesn't.
+func cacheControl(p string) string {
+	if strings.HasPrefix(p, "assets/") && !isCaptureWorker(p) || versionedWiregasm.MatchString(p) {
+		return "public, max-age=31536000, immutable"
+	}
+	return "no-cache"
+}
+
 // serveIndex answers the SPA's routes, and every path that is not one of
 // its files, with index.html, its <base> the path portitor-manager serves this
 // firewall at (X-Forwarded-Prefix), or / without one.
@@ -355,6 +371,7 @@ func (s *Server) serveIndex(next echo.HandlerFunc) echo.HandlerFunc {
 		}
 		if p != "" && p != "index.html" {
 			if fi, err := fs.Stat(s.static, p); err == nil && !fi.IsDir() {
+				c.Response().Header().Set("Cache-Control", cacheControl(p))
 				return next(c)
 			}
 		}

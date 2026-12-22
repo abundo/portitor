@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 The Portitor contributors
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/* global importScripts, loadWiregasm */
+/* global importScripts, loadWiregasm, __WIREGASM_DIR__ */
 
 // The packet capture worker: it streams a capture from portitor-web
 // (/api/agent/capture) into Wiregasm, Wireshark compiled to WebAssembly,
@@ -20,6 +20,8 @@
 
 // The GUI's path (utils/base.js), which the page gives as the worker's name.
 const BASE = self.name || '/'
+// Wiregasm's files, by version (vite.config.js).
+const DIR = BASE + __WIREGASM_DIR__
 
 let lib = null
 let session = null
@@ -41,7 +43,7 @@ let running = false
 
 const toArray = (vec) => Array.from({ length: vec.size() }, (_, i) => vec.get(i))
 
-// fetchOk fetches a Wiregasm file (the build's wiregasm/).
+// fetchOk fetches a Wiregasm file (the build's wiregasm/<version>/).
 async function fetchOk(url) {
   const res = await fetch(url)
   if (!res.ok) throw new Error((await res.text()).trim() || `${url}: ${res.status}`)
@@ -54,11 +56,11 @@ async function gunzip(url) {
 }
 
 async function init() {
-  await fetchOk(BASE + 'wiregasm/wiregasm.js') // a clear error before importScripts' vague one
-  importScripts(BASE + 'wiregasm/wiregasm.js')
+  await fetchOk(DIR + 'wiregasm.js') // a clear error before importScripts' vague one
+  importScripts(DIR + 'wiregasm.js')
   const [wasmBinary, data] = await Promise.all([
-    gunzip(BASE + 'wiregasm/wiregasm.wasm.gz'),
-    gunzip(BASE + 'wiregasm/wiregasm.data.gz'),
+    gunzip(DIR + 'wiregasm.wasm.gz'),
+    gunzip(DIR + 'wiregasm.data.gz'),
   ])
   lib = await loadWiregasm({
     wasmBinary,

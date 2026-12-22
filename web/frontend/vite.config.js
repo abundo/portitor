@@ -11,15 +11,19 @@ import ui from '@nuxt/ui/vite'
 
 // Wiregasm (Wireshark in WebAssembly, GPL-2.0-or-later, for the packet
 // capture page) is copied as it is from the npm package into the build's
-// wiregasm/, with its LICENSE and a SOURCE note; the dev server serves the
-// package's copy at the same path. The capture worker loads it from there.
+// wiregasm/<version>/, with its LICENSE and a SOURCE note in wiregasm/; the dev
+// server serves the package's copy at the same path. The capture worker loads
+// it from there (__WIREGASM_DIR__). The version in the path lets browsers keep
+// the files (cacheControl in web/server.go).
 const wiregasmPkg = fileURLToPath(new URL('./node_modules/@goodtools/wiregasm', import.meta.url))
+const { version, license } = JSON.parse(readFileSync(join(wiregasmPkg, 'package.json')))
+const wiregasmDir = `wiregasm/${version}/`
 const wiregasmFiles = ['wiregasm.js', 'wiregasm.wasm.gz', 'wiregasm.data.gz']
 function wiregasm() {
   return {
     name: 'portitor-wiregasm',
     configureServer(server) {
-      server.middlewares.use('/wiregasm/', (req, res, next) => {
+      server.middlewares.use(`/${wiregasmDir}`, (req, res, next) => {
         const name = req.url.replace(/^\//, '').split('?')[0]
         if (!wiregasmFiles.includes(name)) return next()
         res.setHeader(
@@ -30,11 +34,10 @@ function wiregasm() {
       })
     },
     generateBundle() {
-      const { version, license } = JSON.parse(readFileSync(join(wiregasmPkg, 'package.json')))
       for (const name of wiregasmFiles) {
         this.emitFile({
           type: 'asset',
-          fileName: `wiregasm/${name}`,
+          fileName: wiregasmDir + name,
           source: readFileSync(join(wiregasmPkg, 'dist', name)),
         })
       }
@@ -94,6 +97,7 @@ function bookPages() {
 export default defineConfig(({ mode }) => ({
   // Relative, under index.html's <base> (BASE in utils/base.js).
   base: './',
+  define: { __WIREGASM_DIR__: JSON.stringify(wiregasmDir) },
   plugins: [
     vue(),
     mode === 'book' ? bookPages() : wiregasm(),

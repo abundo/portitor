@@ -42,10 +42,10 @@ certificate, rendered configs, agent state, logs, portitor-config's data directo
 go to `dev/run/`. Delete `dev/run/` (or its `*.json*` and `deployed/`) for an empty
 configuration.
 
-The packet capture page's viewer, Wiregasm (Wireshark in WebAssembly, about 20 MB
+The packet capture page's viewer, Wiregasm (Wireshark in WebAssembly, about 22 MB
 gzipped, GPL-2.0-or-later), is the npm package `@goodtools/wiregasm`: `npm run build`
-copies it into `web/static/wiregasm/` with its LICENSE, and the Vite dev server serves
-`node_modules`' copy at `/wiregasm/`. Upgrading it is an `npm install` in `web/frontend`. Captures need a real agent (the lab); a
+copies it into `web/static/wiregasm/<version>/`, its LICENSE beside that, and the Vite dev server serves
+`node_modules`' copy at `/wiregasm/<version>/`. Upgrading it is an `npm install` in `web/frontend`. Captures need a real agent (the lab); a
 dry-run agent refuses them.
 
 Render a document without an agent: `portitor-agent render --sample`, or

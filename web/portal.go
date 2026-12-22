@@ -870,12 +870,7 @@ func (p *Portal) handlePage(w http.ResponseWriter, r *http.Request) {
 // login: they are the same for everyone, and the login page needs them.
 func (p *Portal) handleAsset(w http.ResponseWriter, r *http.Request) {
 	portalHeaders(w)
-	// Hashed names: the same name is always the same file.
-	if strings.HasPrefix(r.URL.Path, "/assets/") {
-		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-	} else {
-		w.Header().Set("Cache-Control", "no-cache")
-	}
+	w.Header().Set("Cache-Control", cacheControl(strings.TrimPrefix(r.URL.Path, "/")))
 	http.FileServerFS(p.static).ServeHTTP(w, r)
 }
 
