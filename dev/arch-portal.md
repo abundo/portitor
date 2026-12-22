@@ -30,7 +30,7 @@ store), `DataGrid`, dialogs and form rules. A firewall's GUI opens in a tab of t
 portal (`src/portal/tabs.js`: an iframe of `/fw/<name>/`, kept loaded; closing it or
 logging out asks the frame's `window.portitorConfirmDiscard`; the row is
 `PortalTabs.vue`, over the portal's own AppShell or the iframe, so one menu shows at a
-time). The manager's own host (`this_host`) has no tab: it is the Manager tab's second
+time). The manager's own host (`this_host`) has no tab and no card: it is the Manager tab's second
 view, its iframe named `portitor-host` (`managerHost` in `utils/base.js`), whose menu and
 login page lead back by a `portal-home` message. A GUI opened on its own, its
 top bar leads back (`PortalLink`, hidden when framed). A firewall

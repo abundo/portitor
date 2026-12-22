@@ -3,8 +3,9 @@
 
 <script setup>
 // The portal's first page: a card per firewall and firewall cluster, as they
-// answer now. A click opens its GUI in a tab (/fw/<name>/); adding, editing
-// and deleting them is Admin → Firewalls.
+// answer now, but for the manager's own host (This host in the menu). A click
+// opens its GUI in a tab (/fw/<name>/); adding, editing and deleting them is
+// Admin → Firewalls.
 import { computed, ref } from 'vue'
 import { useToast } from '@nuxt/ui/composables'
 import AutoRefreshButton from '@/components/AutoRefreshButton.vue'
@@ -22,8 +23,9 @@ const search = ref('')
 async function load() {
   loading.value = true
   try {
-    rows.value = await portal.firewalls()
-    setKnown(rows.value)
+    const all = await portal.firewalls()
+    setKnown(all)
+    rows.value = all.filter((r) => !r.this_host)
     loaded.value = true
   } catch (e) {
     toast.add({ title: 'Could not list the firewalls', description: e.message, color: 'error' })
@@ -108,10 +110,6 @@ function open(r) {
             <div class="text-xs text-muted">
               {{ r.kind === 'ha' ? 'Firewall cluster' : 'Firewall' }}
               <template v-if="r.version"> · {{ r.version }}</template>
-              <template v-if="r.this_host"> · this host</template>
-            </div>
-            <div v-if="r.behind && !r.error" class="text-xs text-warning">
-              Older than {{ r.behind }}: update it under Updates
             </div>
           </div>
           <UIcon

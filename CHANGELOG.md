@@ -20,7 +20,8 @@ here (`dev/release-notes.sh`); the full list is `git log <previous tag>..<tag>`.
 ### Changed
 
 - **portitor-manager:** the firewalls opened are tabs at the top again, each with the
-  whole width; the manager's own host is configured in the Manager tab.
+  whole width; the manager's own host is configured in the Manager tab (*This host* in
+  its menu) and has no card on the first page.
 
 ## v1.2.0
 
